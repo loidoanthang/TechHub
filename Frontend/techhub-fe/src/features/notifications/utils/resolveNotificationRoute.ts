@@ -1,4 +1,5 @@
 import { ROUTES } from "@/lib/constants";
+import { isValidUuid } from "@/lib/utils";
 import { buyerReviewApi } from "@/features/account/api/buyerReviewApi";
 import type { NotificationResponse, PortalContext } from "../types";
 
@@ -7,13 +8,10 @@ type RouteResolver = (
   notification: NotificationResponse
 ) => string;
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function resolveBuyerShopRoute(id?: string | null): string {
   if (!id) return ROUTES.ACCOUNT.FOLLOWED_SHOPS;
   // If referenceId is a UUID, route to Followed Shops list to avoid 404 on slug-based /shops/[sellerName]
-  return UUID_REGEX.test(id) ? ROUTES.ACCOUNT.FOLLOWED_SHOPS : ROUTES.SHOPS(id);
+  return isValidUuid(id) ? ROUTES.ACCOUNT.FOLLOWED_SHOPS : ROUTES.SHOPS(id);
 }
 
 const ROUTE_STRATEGIES: Record<PortalContext, Record<string, RouteResolver>> = {

@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/constants";
+import { cleanParams } from "@/lib/utils";
 import type { ApiResponse, PageResponse } from "@/types/api";
 import type {
   AdminPayoutResponse,
@@ -18,15 +19,6 @@ import type {
   UpdatePlatformVoucherRequest,
   UpdatePlatformVoucherStatusRequest,
 } from "@/types/adminFinance";
-
-function cleanParams(params?: object): Record<string, unknown> {
-  if (!params) return {};
-  return Object.fromEntries(
-    Object.entries(params).filter(
-      ([, v]) => v !== undefined && v !== null && v !== ""
-    )
-  );
-}
 
 export const adminFinanceApi = {
   // === VOUCHERS ===

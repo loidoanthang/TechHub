@@ -22,13 +22,7 @@ import {
   useCategoriesQuery,
 } from "@/features/products/hooks/useProductQueries";
 import { mapProductSummaryToProduct } from "@/features/products/utils/productMapper";
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const isUuid = (val?: string): boolean => {
-  return typeof val === "string" && UUID_REGEX.test(val);
-};
+import { isValidUuid as isUuid } from "@/lib/utils";
 
 export function SearchContent() {
   const router = useRouter();

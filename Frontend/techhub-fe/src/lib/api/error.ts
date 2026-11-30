@@ -11,8 +11,15 @@ export function getApiErrorCode(error: unknown): string | undefined {
   if (isApiError(error)) {
     const data = error.response?.data;
     if (data && typeof data === "object" && "metadata" in data) {
-      const metadata = data.metadata as { errorCode?: string } | undefined;
-      return metadata?.errorCode;
+      const metadata = data.metadata;
+      if (
+        metadata &&
+        typeof metadata === "object" &&
+        "errorCode" in metadata &&
+        typeof metadata.errorCode === "string"
+      ) {
+        return metadata.errorCode;
+      }
     }
   }
   return undefined;
@@ -26,7 +33,7 @@ export function isBuyerSuspendedError(error: unknown): boolean {
     return (
       errorCode === "BUYER_ACCOUNT_SUSPENDED" ||
       errorCode === "ACCOUNT_SUSPENDED" ||
-      (status === 403 && (rawMsg.includes("buyer") || rawMsg.includes("suspended")))
+      (status === 403 && rawMsg.includes("buyer") && rawMsg.includes("suspended"))
     );
   }
   return false;

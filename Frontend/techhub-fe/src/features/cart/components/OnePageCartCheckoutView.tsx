@@ -36,13 +36,11 @@ import {
   useInitiateTokenLinkMutation,
 } from "@/features/account/hooks/usePaymentInfoQueries";
 import { ROUTES } from "@/lib/constants";
+import { isValidUuid as isUuid } from "@/lib/utils";
 import { isBuyerSuspendedError, getApiErrorMessage } from "@/lib/api/error";
 import type { PaymentMethod } from "@/types/enums";
 import type { PlaceOrderResponse, ShopOrderRequest } from "@/types/checkout";
 import type { CartPlatformVoucherResponse } from "@/types/voucher";
-
-const isUuid = (val: string) =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
 export function OnePageCartCheckoutView() {
   const router = useRouter();

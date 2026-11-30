@@ -1,4 +1,8 @@
-import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
+import axios, {
+  AxiosError,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
+} from "axios";
 import { API_BASE_URL, API_ENDPOINTS, ROUTES } from "@/lib/constants";
 import {
   getAccessToken,
@@ -9,13 +13,42 @@ import {
 import type { ApiResponse } from "@/types/api";
 import type { AuthTokens } from "@/types/auth";
 
-export const apiClient = axios.create({
+const rawApiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
   },
   timeout: 10000, // 10s default global timeout
 });
+
+/**
+ * Typed wrapper reflecting the response interceptor that unwraps `response.data`.
+ */
+export interface TypedApiClient {
+  <T = unknown>(config: AxiosRequestConfig): Promise<T>;
+  get<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T>;
+  delete<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T>;
+  post<T = unknown>(
+    url: string,
+    data?: unknown,
+    config?: AxiosRequestConfig
+  ): Promise<T>;
+  put<T = unknown>(
+    url: string,
+    data?: unknown,
+    config?: AxiosRequestConfig
+  ): Promise<T>;
+  patch<T = unknown>(
+    url: string,
+    data?: unknown,
+    config?: AxiosRequestConfig
+  ): Promise<T>;
+  request<T = unknown>(config: AxiosRequestConfig): Promise<T>;
+  interceptors: typeof rawApiClient.interceptors;
+  defaults: typeof rawApiClient.defaults;
+}
+
+export const apiClient = rawApiClient as unknown as TypedApiClient;
 
 // Request Interceptor: Attach Bearer Token & Immediate Offline Rejection
 apiClient.interceptors.request.use(
@@ -46,12 +79,16 @@ let failedQueue: Array<{
   reject: (error: unknown) => void;
 }> = [];
 
-const processQueue = (error: unknown, token: string | null = null) => {
+type QueueOutcome =
+  | { ok: true; token: string }
+  | { ok: false; error: unknown };
+
+const processQueue = (outcome: QueueOutcome) => {
   failedQueue.forEach((promise) => {
-    if (error) {
-      promise.reject(error);
-    } else if (token) {
-      promise.resolve(token);
+    if (outcome.ok) {
+      promise.resolve(outcome.token);
+    } else {
+      promise.reject(outcome.error);
     }
   });
   failedQueue = [];
@@ -85,16 +122,16 @@ export async function refreshAuthTokens(): Promise<string | null> {
     const newTokens = refreshResponse.data?.data;
     if (newTokens?.accessToken && newTokens?.refreshToken) {
       setTokens(newTokens.accessToken, newTokens.refreshToken);
-      processQueue(null, newTokens.accessToken);
+      processQueue({ ok: true, token: newTokens.accessToken });
       return newTokens.accessToken;
     }
 
     const err = new Error("Invalid token payload");
-    processQueue(err, null);
+    processQueue({ ok: false, error: err });
     clearTokens();
     throw err;
   } catch (refreshErr) {
-    processQueue(refreshErr, null);
+    processQueue({ ok: false, error: refreshErr });
     clearTokens();
     throw refreshErr;
   } finally {

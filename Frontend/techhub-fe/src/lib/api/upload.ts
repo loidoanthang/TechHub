@@ -21,10 +21,10 @@ async function requestPresignedUrl(
     contentType: normalizedType,
   };
 
-  const res = (await apiClient.post(
+  const res = await apiClient.post<ApiResponse<PresignedUrlResponse>>(
     endpoint,
     body
-  )) as unknown as ApiResponse<PresignedUrlResponse>;
+  );
 
   if (!res?.success || !res.data?.uploadUrl) {
     throw new Error(res?.message || "Failed to initialize image upload");
