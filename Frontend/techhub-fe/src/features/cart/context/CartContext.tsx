@@ -18,6 +18,7 @@ import {
   useDeleteCartItemMutation,
 } from "../hooks/useCartQueries";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { isValidUuid as isUuid } from "@/lib/utils";
 import type { CartItem, CartResponse } from "@/types/cart";
 
 export interface AddToCartPayload {
@@ -53,9 +54,6 @@ export interface CartContextType {
 }
 
 const LOCAL_CART_STORAGE_KEY = "techhub_cart_local_v1";
-
-const isUuid = (val: string) =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 

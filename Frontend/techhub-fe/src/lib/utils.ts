@@ -85,6 +85,15 @@ export function isValidUuid(val: string | undefined | null): boolean {
   return UUID_REGEX.test(val);
 }
 
+export function cleanParams(params?: object): Record<string, unknown> {
+  if (!params) return {};
+  return Object.fromEntries(
+    Object.entries(params).filter(
+      ([, v]) => v !== undefined && v !== null && v !== ""
+    )
+  );
+}
+
 export function formatDate(dateStr?: string | null): string {
   if (!dateStr) return "";
   try {

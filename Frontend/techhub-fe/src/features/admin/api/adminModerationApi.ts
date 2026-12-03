@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/constants";
+import { cleanParams } from "@/lib/utils";
 import type { ApiResponse, PageResponse } from "@/types/api";
 import type {
   AdminProductDetailResponse,
@@ -13,11 +14,6 @@ import type {
   AdminReviewResponse,
   AdminReviewStats,
 } from "@/types/review";
-import {
-  getMockAdminReviews,
-  getMockAdminReviewStats,
-  removeMockAdminReview,
-} from "../mock/adminReviewMock";
 import type {
   AdminSellerApprovalResponse,
   AdminSellerDetailResponse,
@@ -29,15 +25,6 @@ import type {
   AdminUpdateShopStatusRequest,
   SellerApprovalRequest,
 } from "@/types/admin";
-
-function cleanParams(params?: object): Record<string, unknown> {
-  if (!params) return {};
-  return Object.fromEntries(
-    Object.entries(params).filter(
-      ([, v]) => v !== undefined && v !== null && v !== ""
-    )
-  );
-}
 
 export const adminModerationApi = {
   // === PRODUCTS MODERATION ===
@@ -114,64 +101,19 @@ export const adminModerationApi = {
   },
 
   // === REVIEWS MODERATION ===
-  getReviews: async (
+  getReviews: (
     params?: AdminReviewQueryParams
   ): Promise<ApiResponse<PageResponse<AdminReviewResponse>>> => {
-    try {
-      const response = (await apiClient.get(
-        ENDPOINTS.ADMIN.REVIEWS,
-        {
-          params: cleanParams(params),
-        }
-      )) as ApiResponse<PageResponse<AdminReviewResponse>>;
-      if (response && response.data) {
-        return response;
-      }
-      return getMockAdminReviews(params);
-    } catch {
-      // Khi Backend chưa triển khai GET /api/admin/reviews (404/405/Network Error)
-      // Tự động fallback sang Mock Data Provider chuẩn DTO
-      return getMockAdminReviews(params);
-    }
+    return apiClient.get(ENDPOINTS.ADMIN.REVIEWS, {
+      params: cleanParams(params),
+    });
   },
 
-  getReviewStats: async (): Promise<ApiResponse<AdminReviewStats>> => {
-    try {
-      const response = (await apiClient.get(
-        `${ENDPOINTS.ADMIN.REVIEWS}/stats`
-      )) as ApiResponse<AdminReviewStats>;
-      if (response && response.data) {
-        return response;
-      }
-      return {
-        success: true,
-        message: "Review stats retrieved (Fallback Mock)",
-        data: getMockAdminReviewStats(),
-      };
-    } catch {
-      return {
-        success: true,
-        message: "Review stats retrieved (Fallback Mock)",
-        data: getMockAdminReviewStats(),
-      };
-    }
+  getReviewStats: (): Promise<ApiResponse<AdminReviewStats>> => {
+    return apiClient.get(`${ENDPOINTS.ADMIN.REVIEWS}/stats`);
   },
 
-  deleteReview: async (id: string): Promise<ApiResponse<void>> => {
-    try {
-      const response = (await apiClient.delete(
-        ENDPOINTS.ADMIN.REVIEW_DETAIL(id)
-      )) as ApiResponse<void>;
-      removeMockAdminReview(id);
-      return response;
-    } catch {
-      // Đồng thời cập nhật xóa trên mock dataset để trải nghiệm mượt mà nếu ID là mock
-      removeMockAdminReview(id);
-      return {
-        success: true,
-        message: "Review removed successfully",
-        data: undefined,
-      };
-    }
+  deleteReview: (id: string): Promise<ApiResponse<void>> => {
+    return apiClient.delete(ENDPOINTS.ADMIN.REVIEW_DETAIL(id));
   },
 };
