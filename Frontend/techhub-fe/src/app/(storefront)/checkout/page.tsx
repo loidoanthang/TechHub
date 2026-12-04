@@ -1,11 +1,11 @@
-import { OnePageCartCheckoutView } from "@/features/cart/components/OnePageCartCheckoutView";
+import { CheckoutView } from "@/features/cart/components/CheckoutView";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Giỏ hàng & Thanh toán | TechHub Marketplace",
-  description: "Kiểm tra giỏ hàng, chọn địa chỉ giao hàng, phương thức thanh toán và hoàn tất đơn hàng trên TechHub.",
+  title: "Thanh toán | TechHub Marketplace",
+  description: "Chọn địa chỉ giao hàng, áp dụng voucher, phương thức thanh toán và hoàn tất đơn hàng trên TechHub.",
 };
 
 export default function CheckoutPage() {
-  return <OnePageCartCheckoutView />;
+  return <CheckoutView />;
 }

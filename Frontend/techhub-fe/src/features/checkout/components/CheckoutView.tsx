@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -20,6 +20,12 @@ export function CheckoutView() {
   const [paymentMethod, setPaymentMethod] = useState<"vnpay" | "credit" | "cod">("vnpay");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPlaced, setIsPlaced] = useState(false);
+
+  useEffect(() => {
+    if (isPlaced) {
+      window.scrollTo(0, 0);
+    }
+  }, [isPlaced]);
 
   const formatPrice = (val: number) => {
     return new Intl.NumberFormat("vi-VN").format(val) + "₫";

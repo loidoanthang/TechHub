@@ -137,6 +137,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [isAuthenticated, serverItems, localItems]);
 
   const totalCount = useMemo(() => {
+    if (items.length > 0) {
+      return items.reduce((sum, item) => sum + item.quantity, 0);
+    }
     if (isAuthenticated) {
       if (typeof cartCountQuery.data?.totalQuantity === "number") {
         return cartCountQuery.data.totalQuantity;
@@ -145,7 +148,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return cartQuery.data.totalQuantity;
       }
     }
-    return items.reduce((sum, item) => sum + item.quantity, 0);
+    return 0;
   }, [isAuthenticated, cartCountQuery.data, cartQuery.data, items]);
 
   const subtotal = useMemo(() => {

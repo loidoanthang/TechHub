@@ -206,11 +206,11 @@ export function CartDrawer() {
 
             <div className="space-y-2 pt-1">
               <Link
-                href="/checkout"
+                href="/cart"
                 onClick={closeCart}
                 className="w-full flex items-center justify-center gap-2 py-3.5 px-4 bg-[#0045cc] hover:bg-[#0d5bff] text-white text-sm font-semibold rounded-xl shadow-md transition-all active:scale-[0.99]"
               >
-                <span>Tiến hành thanh toán</span>
+                <span>Xem giỏ hàng của bạn</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>

@@ -55,18 +55,28 @@ export interface CartPreviewRequest {
   platformVoucherId?: string | null;
 }
 
-export interface CartPreviewResponse {
+export interface ShopCartPreviewGroupResponse {
+  shopId: string;
+  shopName: string;
   subtotalAmount: number;
-  totalDiscountAmount: number;
+  shippingFee?: number;
+  discountAmount: number;
+  finalAmount: number;
+  selectedItemsCount?: number;
+}
+
+export interface CartPreviewResponse {
+  totalProductAmount: number;
+  totalShippingFee: number;
+  totalShopDiscountAmount: number;
+  totalPlatformDiscountAmount: number;
+  totalSavedAmount: number;
+  finalProductAmount: number;
+  finalShippingFee: number;
   finalTotalAmount: number;
-  totalItemsCount: number;
-  shops: Array<{
-    shopId: string;
-    shopName: string;
-    shopSubtotal: number;
-    shopDiscount: number;
-    shopFinalAmount: number;
-  }>;
+  totalSelectedItems: number;
+  shops: ShopCartPreviewGroupResponse[];
+  warnings?: string[];
 }
 
 export interface CartItem {

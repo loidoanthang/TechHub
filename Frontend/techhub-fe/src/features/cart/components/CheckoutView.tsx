@@ -26,6 +26,10 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useCart } from "@/features/cart/context/CartContext";
+import {
+  loadSelectedCartItemIds,
+  clearSelectedCartItemIds,
+} from "@/features/cart/utils/cartSelectionStorage";
 import { useAddressesQuery } from "@/features/account/hooks/useAccountQueries";
 import { usePlatformVouchersQuery } from "@/features/checkout/hooks/useVouchers";
 import { useCheckoutPreview } from "@/features/checkout/hooks/useCheckoutPreview";
@@ -42,7 +46,7 @@ import type { PaymentMethod } from "@/types/enums";
 import type { PlaceOrderResponse, ShopOrderRequest } from "@/types/checkout";
 import type { CartPlatformVoucherResponse } from "@/types/voucher";
 
-export function OnePageCartCheckoutView() {
+export function CheckoutView() {
   const router = useRouter();
   const { user, isAuthenticated } = useAuth();
   const isBuyerSuspended = user?.status === "SUSPENDED";
@@ -83,6 +87,12 @@ export function OnePageCartCheckoutView() {
   const [confirmedOrder, setConfirmedOrder] = useState<PlaceOrderResponse | null>(null);
   const [isPlaced, setIsPlaced] = useState(false);
 
+  useEffect(() => {
+    if (isPlaced) {
+      window.scrollTo(0, 0);
+    }
+  }, [isPlaced]);
+
   // Auto select default address
   useEffect(() => {
     if (addresses.length > 0 && !selectedAddressId) {
@@ -93,17 +103,42 @@ export function OnePageCartCheckoutView() {
     }
   }, [addresses, selectedAddressId]);
 
-  // Auto select all available items on initial cart load
+  // Initialize selected items from /cart sessionStorage; redirect to /cart if empty
   useEffect(() => {
     if (!hasInitializedSelection && items.length > 0) {
-      setSelectedIds(
+      const savedIds = loadSelectedCartItemIds();
+      const availableIds = new Set(
         items
           .filter((item) => !item.isOutOfStock && item.isAvailable !== false)
           .map((item) => item.id)
       );
+      const validSaved = savedIds.filter((id) => availableIds.has(id));
+      if (validSaved.length === 0) {
+        router.replace("/cart");
+        return;
+      }
+      setSelectedIds(validSaved);
       setHasInitializedSelection(true);
     }
-  }, [items, hasInitializedSelection]);
+  }, [items, hasInitializedSelection, router]);
+
+  // Sync selectedIds when cart items change to avoid stale IDs
+  useEffect(() => {
+    if (!hasInitializedSelection || isPlaced) return;
+    const availableIds = new Set(
+      items
+        .filter((item) => !item.isOutOfStock && item.isAvailable !== false)
+        .map((item) => item.id)
+    );
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => availableIds.has(id));
+      if (next.length === 0) {
+        clearSelectedCartItemIds();
+        router.replace("/cart");
+      }
+      return next.length === prev.length ? prev : next;
+    });
+  }, [items, hasInitializedSelection, isPlaced, router]);
 
   const formatPrice = (val: number) => {
     return new Intl.NumberFormat("vi-VN").format(val) + "₫";
@@ -287,19 +322,28 @@ export function OnePageCartCheckoutView() {
 
       // VNPay Payment redirect
       if (mappedPaymentMethod === "VNPAY" && res.data.paymentUrl) {
+        clearSelectedCartItemIds();
         window.location.href = res.data.paymentUrl;
         return;
       }
 
       // 1-Click Token Pay or COD success -> Open Confirmation Modal
       setConfirmedOrder(res.data);
+      clearSelectedCartItemIds();
       setIsPlaced(true);
       refetchCart();
     } catch (err: unknown) {
-      const msg = isBuyerSuspendedError(err)
+      const rawMsg = isBuyerSuspendedError(err)
         ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm. Bạn không thể đặt đơn mới vào lúc này."
         : getApiErrorMessage(err, "Đặt hàng thất bại. Vui lòng kiểm tra lại thông tin hoặc thử lại sau.");
-      setSubmitError(msg);
+
+      if (rawMsg.toLowerCase().includes("cart item not found")) {
+        clearSelectedCartItemIds();
+        await refetchCart();
+        setSubmitError("Một số sản phẩm trong giỏ hàng đã thay đổi hoặc không còn tồn tại. Vui lòng quay lại giỏ hàng để chọn lại.");
+      } else {
+        setSubmitError(rawMsg);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -389,22 +433,43 @@ export function OnePageCartCheckoutView() {
             </a>
           </div>
 
-          <div className="flex items-center text-xs text-[#737688] gap-1.5">
-            <Link href="/" className="hover:text-[#0045cc] transition-colors">
-              Trang chủ
-            </Link>
-            <span>/</span>
-            <span className="text-[#0b1c30] font-medium">Giỏ hàng &amp; Thanh toán</span>
-          </div>
+          {/* Stepper synced with CartView */}
+          <nav aria-label="Tiến trình mua hàng" className="pt-2 mb-2">
+            <ol className="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm font-medium">
+              <li className="flex items-center gap-2 text-[#0045cc] font-semibold">
+                <Link href="/cart" className="flex items-center gap-2 hover:underline">
+                  <span className="w-6 h-6 rounded-full bg-[#eff4ff] text-[#0045cc] flex items-center justify-center text-xs font-bold">
+                    ✓
+                  </span>
+                  <span>Giỏ hàng</span>
+                </Link>
+              </li>
+              <span className="text-[#c5c7d3]">/</span>
+              <li className="flex items-center gap-2 text-[#0045cc] font-semibold">
+                <span className="w-6 h-6 rounded-full bg-[#0045cc] text-white flex items-center justify-center text-xs font-bold">
+                  2
+                </span>
+                <span>Thanh toán</span>
+              </li>
+              <span className="text-[#c5c7d3]">/</span>
+              <li className="flex items-center gap-2 text-[#737688]">
+                <span className="w-6 h-6 rounded-full bg-[#eff4ff] text-[#737688] flex items-center justify-center text-xs font-semibold">
+                  3
+                </span>
+                <span>Hoàn tất</span>
+              </li>
+            </ol>
+          </nav>
+
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#0b1c30] tracking-tight">
-              Giỏ hàng &amp; Thanh toán
+              Thanh toán đơn hàng
             </h1>
             <Link
-              href="/search"
-              className="text-xs sm:text-sm font-bold text-[#0045cc] hover:underline inline-flex items-center gap-1"
+              href="/cart"
+              className="text-xs sm:text-sm font-semibold text-[#0045cc] hover:underline inline-flex items-center gap-1"
             >
-              Tiếp tục chọn hàng <ArrowRight className="w-4 h-4" />
+              ← Quay lại giỏ hàng
             </Link>
           </div>
         </div>
@@ -440,48 +505,25 @@ export function OnePageCartCheckoutView() {
             <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Column (8 cols): Cart Items + Shipping Address + Shipping Service + Payment */}
             <div className="lg:col-span-8 flex flex-col gap-5">
-              {/* Select All Header */}
+              {/* Selected Items Summary Header (Read-only) */}
               <div className="bg-white rounded-xl p-4 px-6 border border-[#c3c5d9]/30 shadow-sm flex items-center justify-between">
-                <label className="flex items-center gap-3 cursor-pointer select-none text-xs sm:text-sm font-semibold text-[#0b1c30]">
-                  <input
-                    type="checkbox"
-                    checked={isAllSelected}
-                    onChange={toggleSelectAll}
-                    className="w-4 h-4 rounded text-[#0d5bff] accent-[#0d5bff] cursor-pointer"
-                  />
-                  <span>Chọn tất cả ({totalCount} sản phẩm)</span>
-                </label>
-                <span className="text-xs text-[#737688]">
-                  Đã chọn:{" "}
-                  <strong className="text-[#0045cc] font-bold">
-                    {selectedItems.length}
-                  </strong>
+                <span className="text-xs sm:text-sm font-semibold text-[#0b1c30]">
+                  Sản phẩm đã chọn mua ({selectedItems.length} sản phẩm)
                 </span>
+                <Link
+                  href="/cart"
+                  className="text-xs font-semibold text-[#0045cc] hover:underline"
+                >
+                  Thay đổi sản phẩm
+                </Link>
               </div>
 
-              {/* Cart Items by Store */}
+              {/* Selected Cart Items by Store (Read-only) */}
               {Object.entries(groupedStores).map(([storeName, storeItems]) => {
-                const storeAllSelected = storeItems.every((i) =>
+                const selectedStoreItems = storeItems.filter((i) =>
                   selectedIds.includes(i.id)
                 );
-
-                const toggleStore = () => {
-                  if (storeAllSelected) {
-                    setSelectedIds(
-                      selectedIds.filter(
-                        (id) => !storeItems.some((si) => si.id === id)
-                      )
-                    );
-                  } else {
-                    const newIds = [
-                      ...selectedIds,
-                      ...storeItems
-                        .map((si) => si.id)
-                        .filter((id) => !selectedIds.includes(id)),
-                    ];
-                    setSelectedIds(newIds);
-                  }
-                };
+                if (selectedStoreItems.length === 0) return null;
 
                 return (
                   <div
@@ -490,31 +532,21 @@ export function OnePageCartCheckoutView() {
                   >
                     {/* Store Header */}
                     <div className="px-6 py-3.5 border-b border-[#c3c5d9]/20 flex items-center justify-between bg-white">
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={storeAllSelected}
-                          onChange={toggleStore}
-                          className="w-4 h-4 rounded text-[#0d5bff] accent-[#0d5bff] cursor-pointer"
-                        />
-                        <div className="flex items-center gap-2">
-                          <Store className="w-4 h-4 text-[#0045cc]" />
-                          <Link
-                            href={`/shops/${storeName}`}
-                            className="text-sm font-bold text-[#0b1c30] hover:text-[#0045cc] transition-colors hover:underline"
-                          >
-                            {storeName}
-                          </Link>
-                        </div>
+                      <div className="flex items-center gap-2">
+                        <Store className="w-4 h-4 text-[#0045cc]" />
+                        <Link
+                          href={`/shops/${storeName}`}
+                          className="text-sm font-bold text-[#0b1c30] hover:text-[#0045cc] transition-colors hover:underline"
+                        >
+                          {storeName}
+                        </Link>
                       </div>
                     </div>
 
                     {/* Store Items List */}
                     <div className="divide-y divide-[#c3c5d9]/20">
-                      {storeItems.map((item) => {
+                      {selectedStoreItems.map((item) => {
                         const isUnavailable = Boolean(item.isOutOfStock || item.isAvailable === false);
-                        const isMaxStock =
-                          item.stockQuantity !== undefined && item.quantity >= item.stockQuantity;
 
                         return (
                           <div
@@ -524,14 +556,6 @@ export function OnePageCartCheckoutView() {
                             }`}
                           >
                             <div className="flex items-center gap-3">
-                              <input
-                                type="checkbox"
-                                checked={selectedIds.includes(item.id)}
-                                disabled={isUnavailable}
-                                onChange={() => toggleSelectItem(item.id)}
-                                aria-label={`Chọn ${item.title}`}
-                                className="w-4 h-4 rounded text-[#0d5bff] accent-[#0d5bff] cursor-pointer flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
-                              />
                               <ProductThumbnail
                                 src={item.imageUrl}
                                 alt={item.title}
@@ -560,41 +584,12 @@ export function OnePageCartCheckoutView() {
                             </div>
 
                             <div className="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto mt-2 sm:mt-0 flex-shrink-0">
-                              {/* Quantity Controls */}
-                              <div className="flex items-center border border-[#c3c5d9]/40 rounded-lg overflow-hidden bg-white">
-                                <button
-                                  type="button"
-                                  disabled={isUnavailable || item.quantity <= 1}
-                                  onClick={() => updateQuantity(item.id, -1)}
-                                  aria-label={`Giảm số lượng ${item.title}`}
-                                  className="w-8 h-8 flex items-center justify-center text-[#737688] hover:text-[#0b1c30] hover:bg-[#eff4ff] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                                >
-                                  <Minus className="w-3.5 h-3.5" />
-                                </button>
-                                <span className="w-8 text-center text-xs font-bold text-[#0b1c30]">
-                                  {item.quantity}
-                                </span>
-                                <button
-                                  type="button"
-                                  disabled={isUnavailable || isMaxStock}
-                                  onClick={() => updateQuantity(item.id, 1)}
-                                  aria-label={`Tăng số lượng ${item.title}`}
-                                  className="w-8 h-8 flex items-center justify-center text-[#737688] hover:text-[#0b1c30] hover:bg-[#eff4ff] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                                >
-                                  <Plus className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-
-                              {/* Delete Item */}
-                              <button
-                                type="button"
-                                onClick={() => removeItem(item.id)}
-                                className="text-[#737688] hover:text-[#ba1a1a] transition-colors p-1.5 rounded-lg hover:bg-[#eff4ff] cursor-pointer"
-                                title="Xóa sản phẩm"
-                                aria-label={`Xóa ${item.title}`}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                              <span className="text-xs font-semibold text-[#434656] bg-[#eff4ff] px-2.5 py-1 rounded-lg font-mono">
+                                x{item.quantity}
+                              </span>
+                              <span className="text-sm font-bold text-[#0b1c30] font-mono">
+                                {formatPrice(item.price * item.quantity)}
+                              </span>
                             </div>
                           </div>
                         );
