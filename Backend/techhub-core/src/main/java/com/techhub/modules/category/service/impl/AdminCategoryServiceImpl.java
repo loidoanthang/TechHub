@@ -144,25 +144,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
                 throw new BusinessException(ErrorCode.DUPLICATE_ATTRIBUTE_NAME);
             }
 
-            List<String> options = null;
-            if (attrReq.dataType() == CategoryAttributeDataType.SELECT) {
-                if (attrReq.options() == null || attrReq.options().isEmpty()) {
-                    throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
-                }
-                options = attrReq.options().stream()
-                        .filter(opt -> opt != null && !opt.trim().isEmpty())
-                        .map(String::trim)
-                        .distinct()
-                        .toList();
-                if (options.isEmpty() || options.size() > 100) {
-                    throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
-                }
-                for (String opt : options) {
-                    if (opt.length() > 100) {
-                        throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
-                    }
-                }
-            }
+            List<String> options = validateAndNormalizeOptions(attrReq.dataType(), attrReq.options());
 
             String sampleVal = (attrReq.sampleValue() != null && !attrReq.sampleValue().trim().isEmpty())
                     ? attrReq.sampleValue().trim()
@@ -220,7 +202,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
     @Override
     @Transactional(readOnly = true)
     public CategoryDetailResponse getCategoryDetail(UUID categoryId) {
-        Category category = categoryRepository.findById(categoryId)
+        Category category = categoryRepository.findByIdAndIsDeletedFalse(categoryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
 
         List<CategoryAttribute> attributes = categoryAttributeRepository
@@ -255,7 +237,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         String trimmedName = request.name();
         String trimmedDesc = request.description();
 
-        Category category = categoryRepository.findById(categoryId)
+        Category category = categoryRepository.findByIdAndIsDeletedFalse(categoryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
 
         if (categoryRepository.existsByNameIgnoreCaseAndIdNot(trimmedName, categoryId)) {
@@ -300,8 +282,8 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
     public CategoryDetailResponse updateCategoryStatus(UUID categoryId, UpdateCategoryStatusRequest request) {
         log.info("Processing updateCategoryStatus for categoryId={}, targetStatus={}", categoryId, request.status());
 
-        // 1. Find Category
-        Category category = categoryRepository.findById(categoryId)
+        // 1. Find Category (exclude soft-deleted)
+        Category category = categoryRepository.findByIdAndIsDeletedFalse(categoryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
 
         // 2. Idempotency Check (BR-11A)
@@ -362,8 +344,8 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         log.info("Admin creating attribute for category id={}: name='{}', dataType={}",
                 categoryId, request.name(), request.dataType());
 
-        // 1. Kiểm tra Category tồn tại
-        Category category = categoryRepository.findById(categoryId)
+        // 1. Kiểm tra Category tồn tại và chưa bị xóa mềm
+        Category category = categoryRepository.findByIdAndIsDeletedFalse(categoryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
 
         // 2. Kiểm tra giới hạn tối đa 50 thuộc tính (BR-11A)
@@ -379,25 +361,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         }
 
         // 4. Validate và chuẩn hóa options cho kiểu SELECT
-        List<String> options = null;
-        if (request.dataType() == CategoryAttributeDataType.SELECT) {
-            if (request.options() == null || request.options().isEmpty()) {
-                throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
-            }
-            options = request.options().stream()
-                    .filter(opt -> opt != null && !opt.trim().isEmpty())
-                    .map(String::trim)
-                    .distinct()
-                    .toList();
-            if (options.isEmpty()) {
-                throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
-            }
-            for (String opt : options) {
-                if (opt.length() > 100) {
-                    throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
-                }
-            }
-        }
+        List<String> options = validateAndNormalizeOptions(request.dataType(), request.options());
 
         // 5. Chuẩn hóa sampleValue
         String sampleValue = request.sampleValue();
@@ -433,8 +397,8 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
     public CategoryAttributeResponse updateCategoryAttribute(
             UUID categoryId, UUID attributeId, UpdateCategoryAttributeRequest request
     ) {
-        // 1. Kiểm tra danh mục tồn tại
-        if (!categoryRepository.existsById(categoryId)) {
+        // 1. Kiểm tra danh mục tồn tại và chưa bị xóa mềm
+        if (!categoryRepository.existsByIdAndIsDeletedFalse(categoryId)) {
             throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
         }
 
@@ -453,25 +417,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         }
 
         // 4. Validate và chuẩn hóa options cho kiểu SELECT
-        List<String> options = null;
-        if (request.dataType() == CategoryAttributeDataType.SELECT) {
-            if (request.options() == null || request.options().isEmpty()) {
-                throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
-            }
-            options = request.options().stream()
-                    .filter(opt -> opt != null && !opt.trim().isEmpty())
-                    .map(String::trim)
-                    .distinct()
-                    .toList();
-            if (options.isEmpty()) {
-                throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
-            }
-            for (String opt : options) {
-                if (opt.length() > 100) {
-                    throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
-                }
-            }
-        }
+        List<String> options = validateAndNormalizeOptions(request.dataType(), request.options());
 
         // 5. Cập nhật các trường thông tin
         attribute.setName(trimmedName);
@@ -499,8 +445,8 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteCategoryAttribute(UUID categoryId, UUID attributeId) {
-        // 1. Kiểm tra danh mục tồn tại và khóa Aggregate Root chống race condition (Pessimistic Write Lock)
-        categoryRepository.findByIdForUpdate(categoryId)
+        // 1. Kiểm tra danh mục tồn tại (chưa xóa mềm) và khóa Aggregate Root chống race condition (Pessimistic Write Lock)
+        categoryRepository.findByIdAndIsDeletedFalseForUpdate(categoryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
 
         // 2. Kiểm tra thuộc tính tồn tại và thuộc về danh mục chỉ định
@@ -556,5 +502,31 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         categoryRepository.save(category);
 
         log.info("Category id={} soft-deleted successfully (status=INACTIVE, isDeleted=true)", categoryId);
+    }
+
+    /**
+     * Validate and normalize SELECT options (1 to 100 distinct non-blank values, each <= 100 chars).
+     */
+    private List<String> validateAndNormalizeOptions(CategoryAttributeDataType dataType, List<String> rawOptions) {
+        if (dataType != CategoryAttributeDataType.SELECT) {
+            return null;
+        }
+        if (rawOptions == null || rawOptions.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
+        }
+        List<String> options = rawOptions.stream()
+                .filter(opt -> opt != null && !opt.trim().isEmpty())
+                .map(String::trim)
+                .distinct()
+                .toList();
+        if (options.isEmpty() || options.size() > 100) {
+            throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
+        }
+        for (String opt : options) {
+            if (opt.length() > 100) {
+                throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_OPTIONS);
+            }
+        }
+        return options;
     }
 }

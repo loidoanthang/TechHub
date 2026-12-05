@@ -9,8 +9,13 @@ public final class CategorySpecification {
     private CategorySpecification() {}
 
     public static Specification<Category> filterCategories(String keyword, CategoryStatus status) {
-        return Specification.where(hasStatus(status))
+        return Specification.where(isNotDeleted())
+                .and(hasStatus(status))
                 .and(hasKeyword(keyword));
+    }
+
+    public static Specification<Category> isNotDeleted() {
+        return (root, query, cb) -> cb.isFalse(root.get("isDeleted"));
     }
 
     public static Specification<Category> hasStatus(CategoryStatus status) {

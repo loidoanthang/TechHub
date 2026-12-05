@@ -680,7 +680,7 @@ class AdminCategoryServiceImplTest {
                 CategoryAttribute.builder().id(attrId3).category(category).name("Hỗ trợ 5G").dataType(CategoryAttributeDataType.BOOLEAN).options(null).sampleValue("true").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId)).thenReturn(attributes);
 
         // Act
@@ -731,7 +731,7 @@ class AdminCategoryServiceImplTest {
                 .updatedAt(LocalDateTime.now())
                 .build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId)).thenReturn(List.of(attr));
 
         // Act
@@ -756,7 +756,7 @@ class AdminCategoryServiceImplTest {
                 .updatedAt(LocalDateTime.now())
                 .build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId)).thenReturn(List.of());
 
         // Act
@@ -772,7 +772,7 @@ class AdminCategoryServiceImplTest {
     void getCategoryDetail_Throws_CategoryNotFound() {
         // Arrange
         UUID categoryId = UUID.randomUUID();
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.empty());
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.empty());
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -795,7 +795,7 @@ class AdminCategoryServiceImplTest {
         CategoryAttribute attr1 = CategoryAttribute.builder().id(UUID.randomUUID()).name("Attr 1").dataType(CategoryAttributeDataType.TEXT).createdAt(t1).updatedAt(t1).build();
         CategoryAttribute attr2 = CategoryAttribute.builder().id(UUID.randomUUID()).name("Attr 2").dataType(CategoryAttributeDataType.TEXT).createdAt(t2).updatedAt(t2).build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId)).thenReturn(List.of(attr1, attr2));
 
         // Act
@@ -827,7 +827,7 @@ class AdminCategoryServiceImplTest {
 
         UpdateCategoryRequest request = new UpdateCategoryRequest("Laptop & PC", "Mô tả mới");
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Laptop & PC", categoryId)).thenReturn(false);
         when(categoryRepository.save(any(Category.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -872,7 +872,7 @@ class AdminCategoryServiceImplTest {
 
         UpdateCategoryRequest request = new UpdateCategoryRequest("Laptop", "Chỉ sửa mô tả");
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Laptop", categoryId)).thenReturn(false);
         when(categoryRepository.save(any(Category.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId)).thenReturn(List.of());
@@ -903,7 +903,7 @@ class AdminCategoryServiceImplTest {
 
         UpdateCategoryRequest request = new UpdateCategoryRequest("LAPTOP", "Mô tả");
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryRepository.existsByNameIgnoreCaseAndIdNot("LAPTOP", categoryId)).thenReturn(false);
         when(categoryRepository.save(any(Category.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId)).thenReturn(List.of());
@@ -933,7 +933,7 @@ class AdminCategoryServiceImplTest {
 
         UpdateCategoryRequest request = new UpdateCategoryRequest("Laptop", "   ");
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Laptop", categoryId)).thenReturn(false);
         when(categoryRepository.save(any(Category.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId)).thenReturn(List.of());
@@ -963,7 +963,7 @@ class AdminCategoryServiceImplTest {
 
         UpdateCategoryRequest request = new UpdateCategoryRequest("Laptop Thanh Lý", "Mô tả mới");
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Laptop Thanh Lý", categoryId)).thenReturn(false);
         when(categoryRepository.save(any(Category.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId)).thenReturn(List.of());
@@ -985,7 +985,7 @@ class AdminCategoryServiceImplTest {
         UUID categoryId = UUID.randomUUID();
         UpdateCategoryRequest request = new UpdateCategoryRequest("Laptop Mới", "Mô tả");
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.empty());
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.empty());
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -1011,7 +1011,7 @@ class AdminCategoryServiceImplTest {
 
         UpdateCategoryRequest request = new UpdateCategoryRequest("Điện thoại", "Mô tả");
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Điện thoại", categoryId)).thenReturn(true);
 
         // Act & Assert
@@ -1047,7 +1047,7 @@ class AdminCategoryServiceImplTest {
                 "Bluetooth 5.2"
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(10L);
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCase(categoryId, "Chuẩn Bluetooth")).thenReturn(false);
         when(categoryAttributeRepository.save(any(CategoryAttribute.class))).thenAnswer(invocation -> {
@@ -1097,7 +1097,7 @@ class AdminCategoryServiceImplTest {
                 "67"
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(5L);
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCase(categoryId, "Công suất sạc (W)")).thenReturn(false);
         when(categoryAttributeRepository.save(any(CategoryAttribute.class))).thenAnswer(invocation -> {
@@ -1139,7 +1139,7 @@ class AdminCategoryServiceImplTest {
                 "   "
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(2L);
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCase(categoryId, "Chất liệu khung")).thenReturn(false);
         when(categoryAttributeRepository.save(any(CategoryAttribute.class))).thenAnswer(invocation -> {
@@ -1180,7 +1180,7 @@ class AdminCategoryServiceImplTest {
                 "12 tháng"
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(0L);
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCase(categoryId, "Thời gian bảo hành")).thenReturn(false);
         when(categoryAttributeRepository.save(any(CategoryAttribute.class))).thenAnswer(invocation -> {
@@ -1212,7 +1212,7 @@ class AdminCategoryServiceImplTest {
                 "8GB"
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.empty());
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.empty());
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -1237,7 +1237,7 @@ class AdminCategoryServiceImplTest {
                 "Test"
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(50L);
 
         // Act & Assert
@@ -1263,7 +1263,7 @@ class AdminCategoryServiceImplTest {
                 "8GB"
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(5L);
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCase(categoryId, "RAM")).thenReturn(true);
 
@@ -1289,7 +1289,7 @@ class AdminCategoryServiceImplTest {
                 "8GB"
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(5L);
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCase(categoryId, "ram")).thenReturn(true);
 
@@ -1315,7 +1315,7 @@ class AdminCategoryServiceImplTest {
                 "8GB"
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(5L);
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCase(categoryId, "RAM")).thenReturn(false);
 
@@ -1352,7 +1352,7 @@ class AdminCategoryServiceImplTest {
                 "8GB"
         );
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(5L);
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCase(categoryId, "RAM")).thenReturn(false);
 
@@ -1393,7 +1393,7 @@ class AdminCategoryServiceImplTest {
                 "16GB"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(categoryId, "RAM", attributeId)).thenReturn(false);
         when(categoryAttributeRepository.save(any(CategoryAttribute.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -1433,7 +1433,7 @@ class AdminCategoryServiceImplTest {
                 "16GB"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(categoryId, "Bộ nhớ RAM", attributeId)).thenReturn(false);
         when(categoryAttributeRepository.save(any(CategoryAttribute.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -1468,7 +1468,7 @@ class AdminCategoryServiceImplTest {
                 "16GB"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(categoryId, "RAM", attributeId)).thenReturn(false);
         when(categoryAttributeRepository.save(any(CategoryAttribute.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -1504,7 +1504,7 @@ class AdminCategoryServiceImplTest {
                 "15.6 inch"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(categoryId, "Kích thước màn hình", attributeId)).thenReturn(false);
         when(categoryAttributeRepository.save(any(CategoryAttribute.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -1540,7 +1540,7 @@ class AdminCategoryServiceImplTest {
                 "Full HD"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(categoryId, "Độ phân giải", attributeId)).thenReturn(false);
         when(categoryAttributeRepository.save(any(CategoryAttribute.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -1577,7 +1577,7 @@ class AdminCategoryServiceImplTest {
                 "   "
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(categoryId, "Thời gian bảo hành", attributeId)).thenReturn(false);
         when(categoryAttributeRepository.save(any(CategoryAttribute.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -1604,7 +1604,7 @@ class AdminCategoryServiceImplTest {
                 "8GB"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(false);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(false);
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -1627,7 +1627,7 @@ class AdminCategoryServiceImplTest {
                 "8GB"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.empty());
 
         // Act & Assert
@@ -1660,7 +1660,7 @@ class AdminCategoryServiceImplTest {
                 "8GB"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
 
         // Act & Assert
@@ -1692,7 +1692,7 @@ class AdminCategoryServiceImplTest {
                 "Core i7"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(categoryId, "CPU", attributeId)).thenReturn(true);
 
@@ -1725,7 +1725,7 @@ class AdminCategoryServiceImplTest {
                 "8GB"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(categoryId, "RAM", attributeId)).thenReturn(false);
 
@@ -1769,7 +1769,7 @@ class AdminCategoryServiceImplTest {
                 "8GB"
         );
 
-        when(categoryRepository.existsById(categoryId)).thenReturn(true);
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(categoryId, "RAM", attributeId)).thenReturn(false);
 
@@ -1799,7 +1799,7 @@ class AdminCategoryServiceImplTest {
                 .dataType(CategoryAttributeDataType.TEXT)
                 .build();
 
-        when(categoryRepository.findByIdForUpdate(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalseForUpdate(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(3L);
 
@@ -1824,7 +1824,7 @@ class AdminCategoryServiceImplTest {
                 .dataType(CategoryAttributeDataType.TEXT)
                 .build();
 
-        when(categoryRepository.findByIdForUpdate(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalseForUpdate(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(2L);
 
@@ -1842,7 +1842,7 @@ class AdminCategoryServiceImplTest {
         UUID categoryId = UUID.randomUUID();
         UUID attributeId = UUID.randomUUID();
 
-        when(categoryRepository.findByIdForUpdate(categoryId)).thenReturn(java.util.Optional.empty());
+        when(categoryRepository.findByIdAndIsDeletedFalseForUpdate(categoryId)).thenReturn(java.util.Optional.empty());
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -1860,7 +1860,7 @@ class AdminCategoryServiceImplTest {
         UUID attributeId = UUID.randomUUID();
         Category category = Category.builder().id(categoryId).name("Laptop").status(CategoryStatus.ACTIVE).build();
 
-        when(categoryRepository.findByIdForUpdate(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalseForUpdate(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.empty());
 
         // Act & Assert
@@ -1886,7 +1886,7 @@ class AdminCategoryServiceImplTest {
                 .name("Camera trước")
                 .build();
 
-        when(categoryRepository.findByIdForUpdate(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalseForUpdate(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
 
         // Act & Assert
@@ -1911,7 +1911,7 @@ class AdminCategoryServiceImplTest {
                 .dataType(CategoryAttributeDataType.SELECT)
                 .build();
 
-        when(categoryRepository.findByIdForUpdate(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalseForUpdate(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
         when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(1L);
 
@@ -1948,7 +1948,7 @@ class AdminCategoryServiceImplTest {
 
         UpdateCategoryStatusRequest request = new UpdateCategoryStatusRequest(CategoryStatus.INACTIVE);
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryRepository.save(any(Category.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(productRepository.hibernateProductsByCategoryId(
                 eq(categoryId),
@@ -1991,7 +1991,7 @@ class AdminCategoryServiceImplTest {
 
         UpdateCategoryStatusRequest request = new UpdateCategoryStatusRequest(CategoryStatus.ACTIVE);
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryRepository.save(any(Category.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId)).thenReturn(List.of());
 
@@ -2023,7 +2023,7 @@ class AdminCategoryServiceImplTest {
 
         UpdateCategoryStatusRequest request = new UpdateCategoryStatusRequest(CategoryStatus.ACTIVE);
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId)).thenReturn(List.of());
 
         // Act
@@ -2045,7 +2045,7 @@ class AdminCategoryServiceImplTest {
         UUID categoryId = UUID.randomUUID();
         UpdateCategoryStatusRequest request = new UpdateCategoryStatusRequest(CategoryStatus.INACTIVE);
 
-        when(categoryRepository.findById(categoryId)).thenReturn(java.util.Optional.empty());
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.empty());
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -2332,5 +2332,56 @@ class AdminCategoryServiceImplTest {
                 adminCategoryService.deleteCategory(categoryId));
 
         assertEquals("Database connection dropped", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("TC-82: createCategoryAttribute_Fail_SelectOptionsExceed100 - Chặn khi SELECT có quá 100 options")
+    void createCategoryAttribute_Fail_SelectOptionsExceed100() {
+        UUID categoryId = UUID.randomUUID();
+        Category category = Category.builder().id(categoryId).name("Laptop").status(CategoryStatus.ACTIVE).build();
+        List<String> tooManyOptions = new ArrayList<>();
+        for (int i = 1; i <= 101; i++) {
+            tooManyOptions.add("Option " + i);
+        }
+        CreateCategoryAttributeRequest request = new CreateCategoryAttributeRequest(
+                "Dung lượng", CategoryAttributeDataType.SELECT, tooManyOptions, "Option 1"
+        );
+
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
+        when(categoryAttributeRepository.countByCategoryId(categoryId)).thenReturn(2L);
+        when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCase(categoryId, "Dung lượng")).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                adminCategoryService.createCategoryAttribute(categoryId, request));
+
+        assertEquals(ErrorCode.INVALID_ATTRIBUTE_OPTIONS, ex.getErrorCode());
+        verify(categoryAttributeRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("TC-83: updateCategoryAttribute_Fail_SelectOptionsExceed100 - Chặn cập nhật khi SELECT có quá 100 options")
+    void updateCategoryAttribute_Fail_SelectOptionsExceed100() {
+        UUID categoryId = UUID.randomUUID();
+        UUID attributeId = UUID.randomUUID();
+        Category category = Category.builder().id(categoryId).name("Laptop").status(CategoryStatus.ACTIVE).build();
+        CategoryAttribute attribute = CategoryAttribute.builder()
+                .id(attributeId).category(category).name("Dung lượng").dataType(CategoryAttributeDataType.SELECT).build();
+        List<String> tooManyOptions = new ArrayList<>();
+        for (int i = 1; i <= 101; i++) {
+            tooManyOptions.add("Option " + i);
+        }
+        UpdateCategoryAttributeRequest request = new UpdateCategoryAttributeRequest(
+                "Dung lượng", CategoryAttributeDataType.SELECT, tooManyOptions, "Option 1"
+        );
+
+        when(categoryRepository.existsByIdAndIsDeletedFalse(categoryId)).thenReturn(true);
+        when(categoryAttributeRepository.findById(attributeId)).thenReturn(java.util.Optional.of(attribute));
+        when(categoryAttributeRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(categoryId, "Dung lượng", attributeId)).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                adminCategoryService.updateCategoryAttribute(categoryId, attributeId, request));
+
+        assertEquals(ErrorCode.INVALID_ATTRIBUTE_OPTIONS, ex.getErrorCode());
+        verify(categoryAttributeRepository, never()).save(any());
     }
 }

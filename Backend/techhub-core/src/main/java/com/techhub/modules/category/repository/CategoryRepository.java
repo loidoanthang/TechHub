@@ -19,8 +19,15 @@ public interface CategoryRepository extends JpaRepository<Category, UUID>, JpaSp
     boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);
     Optional<Category> findByNameIgnoreCase(String name);
 
+    Optional<Category> findByIdAndIsDeletedFalse(UUID id);
+    boolean existsByIdAndIsDeletedFalse(UUID id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Category c WHERE c.id = :id")
     Optional<Category> findByIdForUpdate(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Category c WHERE c.id = :id AND c.isDeleted = false")
+    Optional<Category> findByIdAndIsDeletedFalseForUpdate(@Param("id") UUID id);
 }
 

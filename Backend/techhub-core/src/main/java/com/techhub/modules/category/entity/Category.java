@@ -21,7 +21,8 @@ import java.util.UUID;
                 @UniqueConstraint(name = "uk_categories_name", columnNames = {"name"})
         },
         indexes = {
-                @Index(name = "idx_categories_name", columnList = "name")
+                @Index(name = "idx_categories_name", columnList = "name"),
+                @Index(name = "idx_categories_is_deleted", columnList = "is_deleted")
         }
 )
 public class Category {

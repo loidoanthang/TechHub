@@ -319,7 +319,7 @@ class CategoryServiceImplTest {
                 .updatedAt(LocalDateTime.now())
                 .build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(List.of(attr1, attr2, attr3));
 
@@ -350,7 +350,7 @@ class CategoryServiceImplTest {
     @DisplayName("TC-02: getCategoryAttributes_CategoryNotFound_Throws404")
     void getCategoryAttributes_CategoryNotFound_Throws404() {
         UUID categoryId = UUID.randomUUID();
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.empty());
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 categoryService.getCategoryAttributes(categoryId)
@@ -370,7 +370,7 @@ class CategoryServiceImplTest {
                 .status(CategoryStatus.INACTIVE)
                 .build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(inactiveCategory));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(inactiveCategory));
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 categoryService.getCategoryAttributes(categoryId)
@@ -390,7 +390,7 @@ class CategoryServiceImplTest {
                 .status(CategoryStatus.ACTIVE)
                 .build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(Collections.emptyList());
 
@@ -421,7 +421,7 @@ class CategoryServiceImplTest {
                 .updatedAt(LocalDateTime.now())
                 .build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(List.of(attr));
 
@@ -454,7 +454,7 @@ class CategoryServiceImplTest {
                 .updatedAt(LocalDateTime.now())
                 .build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(List.of(attr));
 
@@ -475,7 +475,7 @@ class CategoryServiceImplTest {
                 .status(CategoryStatus.ACTIVE)
                 .build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(Collections.emptyList());
 
@@ -505,7 +505,7 @@ class CategoryServiceImplTest {
                 .updatedAt(LocalDateTime.now())
                 .build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(List.of(attr));
 
@@ -538,14 +538,14 @@ class CategoryServiceImplTest {
                     .build());
         }
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(attributes);
 
         List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId);
 
         assertEquals(5, result.size());
-        verify(categoryRepository, times(1)).findById(categoryId);
+        verify(categoryRepository, times(1)).findByIdAndIsDeletedFalse(categoryId);
         verify(categoryAttributeRepository, times(1)).findByCategoryIdOrderByCreatedAtAsc(categoryId);
     }
 
@@ -575,7 +575,7 @@ class CategoryServiceImplTest {
                 .id(UUID.randomUUID()).category(category).name("Color")
                 .dataType(CategoryAttributeDataType.SELECT).options(List.of("Red", "Blue")).createdAt(LocalDateTime.now()).build();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(List.of(textAttr, numAttr, boolAttr, selectAttr));
 

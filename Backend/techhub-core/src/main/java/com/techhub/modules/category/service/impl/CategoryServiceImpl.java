@@ -79,7 +79,7 @@ public class CategoryServiceImpl implements CategoryService {
     public List<CategoryAttributeResponse> getCategoryAttributes(UUID categoryId) {
         log.info("Public fetching attributes for categoryId='{}'", categoryId);
 
-        Category category = categoryRepository.findById(categoryId)
+        Category category = categoryRepository.findByIdAndIsDeletedFalse(categoryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
 
         if (category.getStatus() == CategoryStatus.INACTIVE) {
