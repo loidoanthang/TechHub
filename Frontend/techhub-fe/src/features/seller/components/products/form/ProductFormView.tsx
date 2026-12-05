@@ -623,14 +623,6 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
         </div>
       )}
 
-      {/* Global Error Alert */}
-      {globalError && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-3 shadow-2xs animate-in fade-in">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-          <div className="flex-1 font-medium leading-relaxed">{globalError}</div>
-        </div>
-      )}
-
       {/* Main 4 Form Cards */}
       <div className="flex flex-col gap-6">
         {/* Card 1: Basic Information */}

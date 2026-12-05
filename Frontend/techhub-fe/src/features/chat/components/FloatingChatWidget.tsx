@@ -117,17 +117,7 @@ function FloatingBubble({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed bottom-5 right-5 z-[70] flex items-center gap-2">
-      {minimized ? (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Đóng chat"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-500 shadow-md border border-slate-100 hover:text-slate-700"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      ) : null}
+    <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2">
       <button
         type="button"
         onClick={onOpen}

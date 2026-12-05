@@ -119,9 +119,9 @@ export const sellerProductApi = {
   /**
    * Lấy danh sách danh mục để làm bộ lọc động
    */
-  getCategories: (): Promise<ApiResponse<CategorySummaryResponse[]>> => {
+  getCategories: (): Promise<ApiResponse<PageResponse<CategorySummaryResponse>>> => {
     return apiClient.get(ENDPOINTS.CATEGORIES.BASE, {
-      params: { sortBy: "name", sortDir: "asc" },
+      params: { page: 0, size: 100 },
     });
   },
 

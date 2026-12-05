@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { toast } from "@/lib/toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -72,8 +73,7 @@ export function OrdersListView() {
   const [reorderingOrderId, setReorderingOrderId] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    toast.success(msg);
   };
 
   const handleReorder = async (orderId: string) => {
@@ -514,17 +514,6 @@ export function OrdersListView() {
         />
       )}
 
-      {/* Floating Toast Notification */}
-      <div
-        className={`fixed bottom-8 right-8 z-50 bg-[#0b1c30] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 transform transition-all duration-300 ${
-          toastMessage
-            ? "translate-y-0 opacity-100 pointer-events-auto"
-            : "translate-y-12 opacity-0 pointer-events-none"
-        }`}
-      >
-        <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-        <span className="text-xs font-semibold">{toastMessage}</span>
-      </div>
     </div >
   );
 }

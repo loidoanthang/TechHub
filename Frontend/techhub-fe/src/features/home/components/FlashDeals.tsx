@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Zap, Heart, ShieldCheck, ShoppingCart } from "lucide-react";
+import { Zap, Heart, ShoppingCart } from "lucide-react";
 import { MOCK_FLASH_DEALS } from "@/mocks";
 
 export function FlashDeals() {
@@ -63,9 +63,6 @@ export function FlashDeals() {
 
                 <div className="flex items-center gap-1.5 text-[11px] text-[#434656] mb-1">
                   <span className="font-semibold truncate">{deal.vendorName}</span>
-                  {deal.isVerifiedVendor && (
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#0045cc] flex-shrink-0" />
-                  )}
                 </div>
 
                 <h3 className="text-sm font-semibold text-[#0b1c30] line-clamp-2 hover:text-[#0045cc] transition-colors mb-3 leading-snug">

@@ -6,7 +6,7 @@ export const PRODUCT_KEYS = {
   productDetail: (slug: string) => ["products", "detail", slug] as const,
   similarProducts: (id: string) => ["products", id, "similar"] as const,
   recentlyViewed: () => ["products", "recently-viewed"] as const,
-  categories: (params?: { keyword?: string; sortBy?: string; sortDir?: string }) =>
+  categories: (params?: { page?: number; size?: number }) =>
     ["categories", params] as const,
   categoryAttributes: (id: string) => ["categories", id, "attributes"] as const,
 };
@@ -33,15 +33,14 @@ export function useProductDetailQuery(slug: string) {
 }
 
 export function useCategoriesQuery(params?: {
-  keyword?: string;
-  sortBy?: string;
-  sortDir?: string;
+  page?: number;
+  size?: number;
 }) {
   return useQuery({
     queryKey: PRODUCT_KEYS.categories(params),
     queryFn: async () => {
       const res = await productApi.getCategories(params);
-      return res.data;
+      return res.data?.content ?? [];
     },
   });
 }

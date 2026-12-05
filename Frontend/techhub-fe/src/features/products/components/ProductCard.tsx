@@ -2,7 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
-import { Star, ShieldCheck, ChevronRight, Heart } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Star, ChevronRight, Heart } from "lucide-react";
 import type { Product } from "@/types/product";
 import { useToggleWishlist } from "@/features/account/api/wishlistApi";
 import { formatPrice } from "@/lib/utils";
@@ -13,6 +14,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
+  const router = useRouter();
   const { isWishlisted, toggleWishlist, isPending } = useToggleWishlist(product.id);
 
   const formattedPrice = formatPrice(product.price);
@@ -23,7 +25,10 @@ export function ProductCard({ product }: ProductCardProps) {
   const productUrl = `/products/${product.slug}`;
 
   return (
-    <div className="bg-white rounded-xl shadow-xs p-2.5 sm:p-4 flex flex-col justify-between hover:shadow-lg hover:-translate-y-1 transition-all duration-200 group relative border border-slate-100 hover:border-slate-200">
+    <div
+      onClick={() => router.push(productUrl)}
+      className="bg-white rounded-xl shadow-xs p-2.5 sm:p-4 flex flex-col justify-between hover:shadow-lg hover:-translate-y-1 transition-all duration-200 group relative border border-slate-100 hover:border-slate-200 cursor-pointer"
+    >
       {/* Product Image viewport */}
       <div className="relative w-full aspect-square rounded-lg bg-slate-50/60 overflow-hidden mb-2 sm:mb-3 flex items-center justify-center group/img border border-slate-100">
         <Link
@@ -49,7 +54,10 @@ export function ProductCard({ product }: ProductCardProps) {
         {/* Wishlist Floating Button */}
         <button
           type="button"
-          onClick={toggleWishlist}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleWishlist(e);
+          }}
           disabled={isPending}
           className={`absolute top-2 right-2 z-20 w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md transition-all duration-200 shadow-sm cursor-pointer ${
             isWishlisted
@@ -81,9 +89,6 @@ export function ProductCard({ product }: ProductCardProps) {
             </Link>
           ) : (
             <span className="font-semibold truncate">{product.vendorName}</span>
-          )}
-          {product.isVerifiedVendor && (
-            <ShieldCheck className="w-3.5 h-3.5 text-[#0045cc] flex-shrink-0" />
           )}
         </div>
 

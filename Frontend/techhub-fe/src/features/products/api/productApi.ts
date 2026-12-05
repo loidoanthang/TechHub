@@ -37,11 +37,12 @@ export const productApi = {
   },
 
   getCategories: (params?: {
-    keyword?: string;
-    sortBy?: string;
-    sortDir?: string;
-  }): Promise<ApiResponse<CategorySummaryResponse[]>> => {
-    return apiClient.get(API_ENDPOINTS.CATEGORIES.BASE, { params });
+    page?: number;
+    size?: number;
+  }): Promise<ApiResponse<PageResponse<CategorySummaryResponse>>> => {
+    return apiClient.get(API_ENDPOINTS.CATEGORIES.BASE, {
+      params: { page: params?.page ?? 0, size: params?.size ?? 100 },
+    });
   },
 
   getCategoryAttributes: (

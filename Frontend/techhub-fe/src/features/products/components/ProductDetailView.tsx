@@ -378,7 +378,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     setActionError(null);
     setActionSuccess(null);
     if (!activeVariant) {
-      setActionError("Vui lòng chọn phân loại sản phẩm.");
+      toast.error("Vui lòng chọn phân loại sản phẩm.");
       return;
     }
     try {
@@ -398,26 +398,20 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         storeId: product.merchant.id,
       });
 
-      if (toastTimeoutRef.current) {
-        clearTimeout(toastTimeoutRef.current);
-      }
-
       const variantDesc = activeVariant.name || Object.values(selectedAttributes).join(", ");
-      setCartToast({
-        message: "Đã thêm vào giỏ hàng thành công!",
-        itemInfo: `${product.title}${variantDesc ? ` • ${variantDesc}` : ""} (x${quantity})`,
+      toast.success("Đã thêm vào giỏ hàng thành công!", {
+        description: `${product.title}${variantDesc ? ` • ${variantDesc}` : ""} (x${quantity})`,
+        action: {
+          label: "Xem giỏ",
+          onClick: () => openCart(),
+        },
+        duration: 5000,
       });
-
-      // Tự động đóng thông báo sau đúng 5 giây
-      toastTimeoutRef.current = setTimeout(() => {
-        setCartToast(null);
-      }, 5000);
     } catch (err: unknown) {
       const msg = isBuyerSuspendedError(err)
         ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
         : getApiErrorMessage(err, "Không thể thêm sản phẩm vào giỏ hàng. Vui lòng thử lại.");
-      setActionError(msg);
-      setTimeout(() => setActionError(null), 5000);
+      toast.error(msg);
     }
   };
 
@@ -426,7 +420,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     setActionError(null);
     setActionSuccess(null);
     if (!activeVariant) {
-      setActionError("Vui lòng chọn phân loại sản phẩm.");
+      toast.error("Vui lòng chọn phân loại sản phẩm.");
       return;
     }
     setIsBuyNowPending(true);
@@ -451,8 +445,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       const msg = isBuyerSuspendedError(err)
         ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
         : getApiErrorMessage(err, "Không thể tiến hành mua ngay. Vui lòng thử lại.");
-      setActionError(msg);
-      setTimeout(() => setActionError(null), 5000);
+      toast.error(msg);
       setIsBuyNowPending(false);
     }
   };
@@ -844,14 +837,6 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                 </div>
               </div>
             </div>
-
-            {/* Action Feedback */}
-            {actionError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{actionError}</span>
-              </div>
-            )}
 
             {/* Action Buttons */}
             <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1664,38 +1649,6 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                 ))}
           </div>
         </section>
-      )}
-
-      {/* Floating 5-Second Toast Notification */}
-      {cartToast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-[#0b1c30] text-white px-4 py-3.5 rounded-2xl shadow-2xl border border-slate-700/60 animate-in fade-in slide-in-from-bottom-5 duration-300">
-          <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-            <Check className="w-4 h-4 stroke-[2.5]" />
-          </div>
-          <div className="text-xs">
-            <p className="font-bold text-white">{cartToast.message}</p>
-            {cartToast.itemInfo && (
-              <p className="text-slate-300 text-[11px] truncate max-w-[240px] mt-0.5">
-                {cartToast.itemInfo}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => openCart()}
-            className="ml-2 px-2.5 py-1 rounded-lg bg-[#0045cc] hover:bg-[#0d5bff] text-white text-[11px] font-bold shrink-0 transition-colors cursor-pointer"
-          >
-            Xem giỏ
-          </button>
-          <button
-            type="button"
-            onClick={() => setCartToast(null)}
-            className="text-slate-400 hover:text-white p-1 rounded cursor-pointer"
-            aria-label="Đóng thông báo"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
       )}
 
       {/* Sticky Mobile Action Bar at bottom with iOS safe-area support */}

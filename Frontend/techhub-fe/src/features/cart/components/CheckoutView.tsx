@@ -1019,13 +1019,6 @@ export function CheckoutView() {
                   Tóm tắt đơn hàng
                 </h3>
 
-                {submitError && (
-                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{submitError}</span>
-                  </div>
-                )}
-
                 <div className="flex flex-col gap-2.5 text-xs">
                   <div className="flex items-center justify-between text-[#434656]">
                     <span>Tạm tính ({selectedItems.length} sản phẩm):</span>

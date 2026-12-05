@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { toast } from "@/lib/toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AxiosError } from "axios";
@@ -67,8 +68,7 @@ export function ProfileView() {
   }, [profile, reset, isDirty]);
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    toast.success("Cập nhật hồ sơ", { description: msg });
   };
 
   const handleCancel = () => {
@@ -341,19 +341,6 @@ export function ProfileView() {
         </div>
       </form>
 
-      <div
-        className={`fixed bottom-8 right-8 z-50 bg-[#0b1c30] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 transform transition-all duration-300 ${
-          toastMessage
-            ? "translate-y-0 opacity-100 pointer-events-auto"
-            : "translate-y-12 opacity-0 pointer-events-none"
-        }`}
-      >
-        <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-        <div className="flex flex-col text-left">
-          <span className="text-xs font-bold">Cập nhật hồ sơ</span>
-          <span className="text-[11px] text-neutral-300">{toastMessage}</span>
-        </div>
-      </div>
     </div>
   );
 }

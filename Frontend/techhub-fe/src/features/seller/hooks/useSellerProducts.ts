@@ -39,7 +39,7 @@ export function useSellerCategoriesQuery() {
     queryKey: SELLER_PRODUCT_KEYS.categories,
     queryFn: async () => {
       const res = await sellerProductApi.getCategories();
-      return res.data;
+      return res.data?.content ?? [];
     },
     staleTime: 5 * 60 * 1000,
   });

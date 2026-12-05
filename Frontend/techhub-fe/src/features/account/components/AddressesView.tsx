@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast as sharedToast } from "@/lib/toast";
 import {
   Plus,
   Edit2,
@@ -64,10 +65,8 @@ export function AddressesView() {
   const [toast, setToast] = useState<{ message: string; type?: "success" | "error" } | null>(null);
 
   const triggerToast = (msg: string, type: "success" | "error" = "success") => {
-    setToast({ message: msg, type });
-    setTimeout(() => {
-      setToast(null);
-    }, 4000);
+    if (type === "error") sharedToast.error(msg);
+    else sharedToast.success(msg);
   };
 
   const handleOpenAdd = () => {
@@ -452,33 +451,6 @@ export function AddressesView() {
         </div>
       )}
 
-      {/* Floating Toast Notification */}
-      {toast && (
-        <div
-          className={`fixed bottom-8 right-8 z-50 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 duration-300 ${
-            toast.type === "error"
-              ? "bg-rose-900 border border-rose-700"
-              : "bg-[#0b1c30] border border-slate-700"
-          }`}
-        >
-          {toast.type === "error" ? (
-            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
-          ) : (
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-          )}
-          <span className="text-xs font-semibold max-w-sm leading-snug">
-            {toast.message}
-          </span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="text-slate-400 hover:text-white ml-1 p-0.5"
-            aria-label="Đóng thông báo"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
     </main>
   );
 }
