@@ -1,9 +1,10 @@
 package com.techhub.modules.category.service;
 
+import com.techhub.common.PageResponse;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.category.dto.response.CategoryAttributeResponse;
-import com.techhub.modules.category.dto.response.CategorySummaryResponse;
+import com.techhub.modules.category.dto.response.PublicCategoryResponse;
 import com.techhub.modules.category.entity.Category;
 import com.techhub.modules.category.entity.CategoryAttribute;
 import com.techhub.modules.category.enums.CategoryAttributeDataType;
@@ -18,8 +19,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -43,7 +47,7 @@ class CategoryServiceImplTest {
     private CategoryServiceImpl categoryService;
 
     @Test
-    @DisplayName("TC-01: Lấy danh mục thành công - Chỉ trả về danh mục ACTIVE")
+    @DisplayName("TC-01: Lấy danh mục thành công - Trả về PublicCategoryResponse phân trang trong 1 query")
     void getCategories_Success_ReturnActiveOnly() {
         UUID cat1Id = UUID.randomUUID();
         UUID cat2Id = UUID.randomUUID();
@@ -53,8 +57,6 @@ class CategoryServiceImplTest {
                 .name("Bàn phím cơ")
                 .description("Bàn phím cơ cao cấp")
                 .status(CategoryStatus.ACTIVE)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
                 .build();
 
         Category cat2 = Category.builder()
@@ -62,214 +64,112 @@ class CategoryServiceImplTest {
                 .name("Laptop")
                 .description("Laptop văn phòng & gaming")
                 .status(CategoryStatus.ACTIVE)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
                 .build();
 
-        when(categoryRepository.findAll(any(Specification.class), any(Sort.class)))
-                .thenReturn(List.of(cat1, cat2));
+        Page<Category> page = new PageImpl<>(List.of(cat1, cat2), PageRequest.of(0, 10), 2);
+        when(categoryRepository.findByStatusAndIsDeletedFalse(eq(CategoryStatus.ACTIVE), any(Pageable.class)))
+                .thenReturn(page);
 
-        List<Object[]> counts = new ArrayList<>();
-        counts.add(new Object[]{cat1Id, 4L});
-        counts.add(new Object[]{cat2Id, 6L});
-        when(categoryAttributeRepository.countByCategoryIdIn(anyList()))
-                .thenReturn(counts);
-
-        List<CategorySummaryResponse> result = categoryService.getCategories(null, "name", "asc");
+        PageResponse<PublicCategoryResponse> result = categoryService.getCategories(0, 10);
 
         assertNotNull(result);
-        assertEquals(2, result.size());
+        assertEquals(2, result.content().size());
+        assertEquals(1, result.totalPages());
+        assertEquals(2, result.totalElements());
+        assertTrue(result.last());
 
-        CategorySummaryResponse r1 = result.get(0);
+        PublicCategoryResponse r1 = result.content().get(0);
         assertEquals(cat1Id, r1.id());
         assertEquals("Bàn phím cơ", r1.name());
-        assertEquals(CategoryStatus.ACTIVE, r1.status());
-        assertEquals(4L, r1.attributesCount());
+        assertEquals("Bàn phím cơ cao cấp", r1.description());
 
-        CategorySummaryResponse r2 = result.get(1);
+        PublicCategoryResponse r2 = result.content().get(1);
         assertEquals(cat2Id, r2.id());
         assertEquals("Laptop", r2.name());
-        assertEquals(CategoryStatus.ACTIVE, r2.status());
-        assertEquals(6L, r2.attributesCount());
+        assertEquals("Laptop văn phòng & gaming", r2.description());
+        verifyNoInteractions(categoryAttributeRepository);
     }
 
     @Test
-    @DisplayName("TC-02: Không có danh mục nào phù hợp - Trả về List rỗng, không gọi query đếm")
-    void getCategories_EmptyResult_ReturnEmptyList() {
-        when(categoryRepository.findAll(any(Specification.class), any(Sort.class)))
-                .thenReturn(Collections.emptyList());
+    @DisplayName("TC-02: Trang rỗng - Trả về PageResponse content rỗng")
+    void getCategories_EmptyPage_ReturnEmptyPageResponse() {
+        Page<Category> emptyPage = new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 10), 0);
+        when(categoryRepository.findByStatusAndIsDeletedFalse(eq(CategoryStatus.ACTIVE), any(Pageable.class)))
+                .thenReturn(emptyPage);
 
-        List<CategorySummaryResponse> result = categoryService.getCategories(null, "name", "asc");
+        PageResponse<PublicCategoryResponse> result = categoryService.getCategories(0, 10);
 
         assertNotNull(result);
-        assertTrue(result.isEmpty());
-        verify(categoryAttributeRepository, never()).countByCategoryIdIn(any());
+        assertTrue(result.content().isEmpty());
+        assertEquals(0, result.totalElements());
+        assertEquals(0, result.totalPages());
+        verifyNoInteractions(categoryAttributeRepository);
     }
 
     @Test
-    @DisplayName("TC-03: Tìm kiếm theo keyword - Trả về danh mục khớp từ khóa")
-    void getCategories_WithKeyword_ReturnMatchingActive() {
-        UUID catId = UUID.randomUUID();
-        Category cat = Category.builder()
-                .id(catId)
-                .name("Laptop Gaming")
-                .description("Laptop chuyên đồ họa")
-                .status(CategoryStatus.ACTIVE)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
-                .build();
+    @DisplayName("TC-03: Luôn sắp xếp tăng dần theo bảng chữ cái (name ASC) kèm tie-breaker id ASC")
+    void getCategories_AlwaysSortedByNameAscAndIdAsc() {
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        Page<Category> emptyPage = new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 10), 0);
+        when(categoryRepository.findByStatusAndIsDeletedFalse(eq(CategoryStatus.ACTIVE), pageableCaptor.capture()))
+                .thenReturn(emptyPage);
 
-        when(categoryRepository.findAll(any(Specification.class), any(Sort.class)))
-                .thenReturn(List.of(cat));
+        categoryService.getCategories(0, 10);
 
-        List<Object[]> counts = Collections.singletonList(new Object[]{catId, 5L});
-        when(categoryAttributeRepository.countByCategoryIdIn(anyList()))
-                .thenReturn(counts);
-
-        List<CategorySummaryResponse> result = categoryService.getCategories("laptop", "name", "asc");
-
-        assertEquals(1, result.size());
-        assertEquals("Laptop Gaming", result.get(0).name());
-        assertEquals(5L, result.get(0).attributesCount());
+        Pageable captured = pageableCaptor.getValue();
+        Sort.Order nameOrder = captured.getSort().getOrderFor("name");
+        Sort.Order idOrder = captured.getSort().getOrderFor("id");
+        assertNotNull(nameOrder);
+        assertEquals(Sort.Direction.ASC, nameOrder.getDirection());
+        assertNotNull(idOrder);
+        assertEquals(Sort.Direction.ASC, idOrder.getDirection());
     }
 
     @Test
-    @DisplayName("TC-04: Keyword không khớp danh mục nào - Trả về List rỗng")
-    void getCategories_KeywordNoMatch_ReturnEmptyList() {
-        when(categoryRepository.findAll(any(Specification.class), any(Sort.class)))
-                .thenReturn(Collections.emptyList());
+    @DisplayName("TC-04: Giới hạn tối đa 10 categories mỗi trang khi client truyền size > 10")
+    void getCategories_SizeCappedAt10() {
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        Page<Category> emptyPage = new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 10), 0);
+        when(categoryRepository.findByStatusAndIsDeletedFalse(eq(CategoryStatus.ACTIVE), pageableCaptor.capture()))
+                .thenReturn(emptyPage);
 
-        List<CategorySummaryResponse> result = categoryService.getCategories("khong_ton_tai", "name", "asc");
+        categoryService.getCategories(0, 50);
 
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
+        assertEquals(10, pageableCaptor.getValue().getPageSize());
     }
 
     @Test
-    @DisplayName("TC-05: Ánh xạ chính xác attributesCount kể cả khi danh mục không có thuộc tính mẫu (0 attributes)")
-    void getCategories_AttributesCount_MappedCorrectly() {
-        UUID cat1Id = UUID.randomUUID();
-        UUID cat2Id = UUID.randomUUID();
+    @DisplayName("TC-05: Tham số page âm hoặc size <= 0 được chuẩn hóa an toàn")
+    void getCategories_NegativePageAndZeroSize_NormalizedSafely() {
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        Page<Category> emptyPage = new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 1), 0);
+        when(categoryRepository.findByStatusAndIsDeletedFalse(eq(CategoryStatus.ACTIVE), pageableCaptor.capture()))
+                .thenReturn(emptyPage);
 
-        Category cat1 = Category.builder()
-                .id(cat1Id)
-                .name("Danh mục có thuộc tính")
-                .status(CategoryStatus.ACTIVE)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
-                .build();
+        categoryService.getCategories(-3, 0);
 
-        Category cat2 = Category.builder()
-                .id(cat2Id)
-                .name("Danh mục chưa có thuộc tính")
-                .status(CategoryStatus.ACTIVE)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
-                .build();
-
-        when(categoryRepository.findAll(any(Specification.class), any(Sort.class)))
-                .thenReturn(List.of(cat1, cat2));
-
-        // cat2 không xuất hiện trong bảng đếm GROUP BY (count = 0)
-        List<Object[]> counts = Collections.singletonList(new Object[]{cat1Id, 3L});
-        when(categoryAttributeRepository.countByCategoryIdIn(anyList()))
-                .thenReturn(counts);
-
-        List<CategorySummaryResponse> result = categoryService.getCategories(null, "name", "asc");
-
-        assertEquals(2, result.size());
-        assertEquals(3L, result.get(0).attributesCount());
-        assertEquals(0L, result.get(1).attributesCount()); // Không NPE, mặc định 0L
+        assertEquals(0, pageableCaptor.getValue().getPageNumber());
+        assertEquals(1, pageableCaptor.getValue().getPageSize());
     }
 
     @Test
-    @DisplayName("TC-06: Sắp xếp theo createdAt DESC")
-    void getCategories_SortByCreatedAt_Desc() {
-        ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
-
-        when(categoryRepository.findAll(any(Specification.class), sortCaptor.capture()))
-                .thenReturn(Collections.emptyList());
-
-        categoryService.getCategories(null, "createdAt", "desc");
-
-        Sort capturedSort = sortCaptor.getValue();
-        Sort.Order order = capturedSort.getOrderFor("createdAt");
-        assertNotNull(order);
-        assertEquals(Sort.Direction.DESC, order.getDirection());
-    }
-
-    @Test
-    @DisplayName("TC-07: Tham số sortBy không hợp lệ - Fallback an toàn về 'name'")
-    void getCategories_InvalidSortBy_FallbackToName() {
-        ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
-
-        when(categoryRepository.findAll(any(Specification.class), sortCaptor.capture()))
-                .thenReturn(Collections.emptyList());
-
-        categoryService.getCategories(null, "invalid_column", "asc");
-
-        Sort capturedSort = sortCaptor.getValue();
-        Sort.Order order = capturedSort.getOrderFor("name");
-        assertNotNull(order);
-        assertEquals(Sort.Direction.ASC, order.getDirection());
-    }
-
-    @Test
-    @DisplayName("TC-08: Tham số sortDir không hợp lệ - Fallback an toàn về 'asc'")
-    void getCategories_InvalidSortDir_FallbackToAsc() {
-        ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
-
-        when(categoryRepository.findAll(any(Specification.class), sortCaptor.capture()))
-                .thenReturn(Collections.emptyList());
-
-        categoryService.getCategories(null, "name", "random_dir");
-
-        Sort capturedSort = sortCaptor.getValue();
-        Sort.Order order = capturedSort.getOrderFor("name");
-        assertNotNull(order);
-        assertEquals(Sort.Direction.ASC, order.getDirection());
-    }
-
-    @Test
-    @DisplayName("TC-09: Keyword chỉ chứa khoảng trắng - Bỏ qua lọc keyword và trả về kết quả")
-    void getCategories_WhitespaceKeyword_Ignored() {
-        when(categoryRepository.findAll(any(Specification.class), any(Sort.class)))
-                .thenReturn(Collections.emptyList());
-
-        List<CategorySummaryResponse> result = categoryService.getCategories("    ", "name", "asc");
-
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
-    }
-
-    @Test
-    @DisplayName("TC-10: Kiểm thử Zero N+1 Query - Batch count được gọi duy nhất 1 lần với toàn bộ IDs")
-    void getCategories_ZeroNPlusOne_BatchQueryVerified() {
-        List<Category> categories = new ArrayList<>();
-        List<Object[]> counts = new ArrayList<>();
-
-        for (int i = 0; i < 5; i++) {
-            UUID id = UUID.randomUUID();
-            categories.add(Category.builder()
-                    .id(id)
-                    .name("Category " + i)
-                    .status(CategoryStatus.ACTIVE)
-                    .createdAt(LocalDateTime.now())
-                    .updatedAt(LocalDateTime.now())
-                    .build());
-            counts.add(new Object[]{id, (long) (i + 1)});
+    @DisplayName("TC-06: Tính đúng tổng số trang tối đa từ tổng số category và size=10")
+    void getCategories_ComputesTotalPagesCorrectly() {
+        List<Category> cats = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            cats.add(Category.builder().id(UUID.randomUUID()).name("Cat " + i).status(CategoryStatus.ACTIVE).build());
         }
+        Page<Category> page = new PageImpl<>(cats, PageRequest.of(0, 10), 25);
+        when(categoryRepository.findByStatusAndIsDeletedFalse(eq(CategoryStatus.ACTIVE), any(Pageable.class)))
+                .thenReturn(page);
 
-        when(categoryRepository.findAll(any(Specification.class), any(Sort.class)))
-                .thenReturn(categories);
-        when(categoryAttributeRepository.countByCategoryIdIn(anyList()))
-                .thenReturn(counts);
+        PageResponse<PublicCategoryResponse> result = categoryService.getCategories(0, 10);
 
-        List<CategorySummaryResponse> result = categoryService.getCategories(null, "name", "asc");
-
-        assertEquals(5, result.size());
-        // Batch query chỉ gọi đúng 1 lần duy nhất cho toàn bộ 5 category
-        verify(categoryAttributeRepository, times(1)).countByCategoryIdIn(anyList());
+        assertEquals(25, result.totalElements());
+        assertEquals(3, result.totalPages());
+        assertEquals(10, result.pageSize());
+        assertFalse(result.last());
+        verifyNoInteractions(categoryAttributeRepository);
     }
 
     // =========================================================================

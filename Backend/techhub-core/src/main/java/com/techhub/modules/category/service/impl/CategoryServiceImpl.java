@@ -1,77 +1,62 @@
 package com.techhub.modules.category.service.impl;
 
+import com.techhub.common.PageResponse;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.category.dto.response.CategoryAttributeResponse;
-import com.techhub.modules.category.dto.response.CategorySummaryResponse;
+import com.techhub.modules.category.dto.response.PublicCategoryResponse;
 import com.techhub.modules.category.entity.Category;
 import com.techhub.modules.category.entity.CategoryAttribute;
 import com.techhub.modules.category.enums.CategoryStatus;
 import com.techhub.modules.category.repository.CategoryAttributeRepository;
 import com.techhub.modules.category.repository.CategoryRepository;
 import com.techhub.modules.category.service.CategoryService;
-import com.techhub.modules.category.specification.CategorySpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
-import com.techhub.modules.category.service.CategoryService;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class CategoryServiceImpl implements CategoryService {
 
+    private static final int MAX_PAGE_SIZE = 10;
+
     private final CategoryRepository categoryRepository;
     private final CategoryAttributeRepository categoryAttributeRepository;
 
     @Override
     @Transactional(readOnly = true)
-    public List<CategorySummaryResponse> getCategories(String keyword, String sortBy, String sortDir) {
-        log.info("Public fetching categories: keyword='{}', sortBy='{}', sortDir='{}'", keyword, sortBy, sortDir);
+    public PageResponse<PublicCategoryResponse> getCategories(int page, int size) {
+        int validPage = Math.max(page, 0);
+        int validSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        log.info("Public fetching categories: page={}, size={}", validPage, validSize);
 
-        // 1. Sanitize sort parameters
-        String sanitizedSortBy = ("createdAt".equalsIgnoreCase(sortBy)) ? "createdAt" : "name";
-        Sort.Direction direction = ("desc".equalsIgnoreCase(sortDir)) ? Sort.Direction.DESC : Sort.Direction.ASC;
-        Sort sort = Sort.by(direction, sanitizedSortBy);
+        // 1. Always sort alphabetically A-Z (name ASC) with deterministic tie-breaker (id ASC)
+        Sort sort = Sort.by(Sort.Direction.ASC, "name").and(Sort.by(Sort.Direction.ASC, "id"));
+        Pageable pageable = PageRequest.of(validPage, validSize, sort);
 
-        // 2. Build Specification: Always enforce status = ACTIVE (BR-11A Active Category Filter Guard)
-        Specification<Category> spec = CategorySpecification.filterCategories(keyword, CategoryStatus.ACTIVE);
+        // 2. Query active, non-deleted categories with pagination (BR-11A) in a single SQL query
+        Page<Category> categoryPage = categoryRepository.findByStatusAndIsDeletedFalse(CategoryStatus.ACTIVE, pageable);
 
-        // 3. Query categories
-        List<Category> categories = categoryRepository.findAll(spec, sort);
-
-        // 4. Handle empty result
-        if (categories.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        // 5. Batch count attributes in 1 query (O(1) SQL - zero N+1 query)
-        List<UUID> categoryIds = categories.stream().map(Category::getId).toList();
-        List<Object[]> countResults = categoryAttributeRepository.countByCategoryIdIn(categoryIds);
-        Map<UUID, Long> countMap = countResults.stream()
-                .collect(Collectors.toMap(
-                        row -> (UUID) row[0],
-                        row -> ((Number) row[1]).longValue()
-                ));
-
-        // 6. Map to CategorySummaryResponse
-        return categories.stream()
-                .map(cat -> new CategorySummaryResponse(
+        // 3. Map to lean PublicCategoryResponse inside PageResponse (auto-computes totalPages)
+        List<PublicCategoryResponse> content = categoryPage.getContent().stream()
+                .map(cat -> new PublicCategoryResponse(
                         cat.getId(),
                         cat.getName(),
-                        cat.getDescription(),
-                        cat.getStatus(),
-                        countMap.getOrDefault(cat.getId(), 0L),
-                        cat.getCreatedAt(),
-                        cat.getUpdatedAt()
+                        cat.getDescription()
                 ))
                 .toList();
+
+        return PageResponse.from(categoryPage, content);
     }
 
     @Override

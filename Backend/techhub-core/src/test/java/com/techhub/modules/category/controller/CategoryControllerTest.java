@@ -1,12 +1,12 @@
 package com.techhub.modules.category.controller;
 
 import com.techhub.common.ApiResponse;
+import com.techhub.common.PageResponse;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.category.dto.response.CategoryAttributeResponse;
-import com.techhub.modules.category.dto.response.CategorySummaryResponse;
+import com.techhub.modules.category.dto.response.PublicCategoryResponse;
 import com.techhub.modules.category.enums.CategoryAttributeDataType;
-import com.techhub.modules.category.enums.CategoryStatus;
 import com.techhub.modules.category.service.CategoryService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,71 +43,77 @@ class CategoryControllerTest {
     @DisplayName("TC-11: Lấy danh mục công khai thành công - Không yêu cầu đăng nhập")
     void getCategories_PublicAccess_NoAuth_Success() {
         UUID catId = UUID.randomUUID();
-        CategorySummaryResponse summary = new CategorySummaryResponse(
+        PublicCategoryResponse summary = new PublicCategoryResponse(
                 catId,
                 "Bàn phím cơ",
-                "Mô tả bàn phím",
-                CategoryStatus.ACTIVE,
-                4L,
-                LocalDateTime.now(),
-                LocalDateTime.now()
+                "Mô tả bàn phím"
+        );
+        PageResponse<PublicCategoryResponse> pageResponse = new PageResponse<>(
+                List.of(summary), 0, 10, 1, 1, true
         );
 
-        when(categoryService.getCategories(null, "name", "asc"))
-                .thenReturn(List.of(summary));
+        when(categoryService.getCategories(0, 10))
+                .thenReturn(pageResponse);
 
-        ApiResponse<List<CategorySummaryResponse>> response = categoryController.getCategories(null, "name", "asc");
+        ApiResponse<PageResponse<PublicCategoryResponse>> response = categoryController.getCategories(0, 10);
 
         assertNotNull(response);
         assertTrue(response.isSuccess());
         assertEquals("Fetched categories successfully", response.getMessage());
         assertNotNull(response.getData());
-        assertEquals(1, response.getData().size());
-        assertEquals("Bàn phím cơ", response.getData().get(0).name());
-        verify(categoryService, times(1)).getCategories(null, "name", "asc");
+        assertEquals(1, response.getData().content().size());
+        assertEquals("Bàn phím cơ", response.getData().content().get(0).name());
+        assertEquals(1, response.getData().totalPages());
+        verify(categoryService, times(1)).getCategories(0, 10);
     }
 
     @Test
-    @DisplayName("TC-12: Lấy danh mục có tham số keyword, sortBy và sortDir thành công")
-    void getCategories_WithKeywordAndSort_Success() {
-        when(categoryService.getCategories("laptop", "createdAt", "desc"))
-                .thenReturn(Collections.emptyList());
+    @DisplayName("TC-12: Lấy danh mục với tham số phân trang page và size thành công")
+    void getCategories_WithPaginationParams_Success() {
+        PageResponse<PublicCategoryResponse> pageResponse = new PageResponse<>(
+                Collections.emptyList(), 1, 10, 10, 1, true
+        );
+        when(categoryService.getCategories(1, 10))
+                .thenReturn(pageResponse);
 
-        ApiResponse<List<CategorySummaryResponse>> response = categoryController.getCategories("laptop", "createdAt", "desc");
+        ApiResponse<PageResponse<PublicCategoryResponse>> response = categoryController.getCategories(1, 10);
 
         assertNotNull(response);
         assertTrue(response.isSuccess());
         assertEquals("Fetched categories successfully", response.getMessage());
-        verify(categoryService, times(1)).getCategories("laptop", "createdAt", "desc");
+        assertEquals(1, response.getData().pageNumber());
+        assertEquals(10, response.getData().pageSize());
+        verify(categoryService, times(1)).getCategories(1, 10);
     }
 
     @Test
-    @DisplayName("TC-13: Danh sách rỗng - Trả về HTTP 200 OK với mảng rỗng")
-    void getCategories_EmptyList_Returns200WithEmptyArray() {
-        when(categoryService.getCategories(null, "name", "asc"))
-                .thenReturn(Collections.emptyList());
+    @DisplayName("TC-13: Trang rỗng - Trả về HTTP 200 OK với PageResponse content rỗng")
+    void getCategories_EmptyPage_Returns200WithEmptyContent() {
+        PageResponse<PublicCategoryResponse> emptyPage = new PageResponse<>(
+                Collections.emptyList(), 0, 10, 0, 0, true
+        );
+        when(categoryService.getCategories(0, 10))
+                .thenReturn(emptyPage);
 
-        ApiResponse<List<CategorySummaryResponse>> response = categoryController.getCategories(null, "name", "asc");
+        ApiResponse<PageResponse<PublicCategoryResponse>> response = categoryController.getCategories(0, 10);
 
         assertNotNull(response);
         assertTrue(response.isSuccess());
         assertNotNull(response.getData());
-        assertTrue(response.getData().isEmpty());
+        assertTrue(response.getData().content().isEmpty());
+        assertEquals(0, response.getData().totalElements());
     }
 
     @Test
     @DisplayName("TC-14: Kiểm tra tính chất Public - Controller không gắn @PreAuthorize ở cả class và method")
     void getCategories_PublicAccess_NoPreAuthorizeAnnotation() throws NoSuchMethodException {
-        // Kiểm tra class không bị khóa bởi @PreAuthorize
         assertFalse(CategoryController.class.isAnnotationPresent(PreAuthorize.class),
                 "CategoryController không được gắn @PreAuthorize ở class level");
 
-        // Kiểm tra method getCategories không bị khóa bởi @PreAuthorize
-        Method method = CategoryController.class.getMethod("getCategories", String.class, String.class, String.class);
+        Method method = CategoryController.class.getMethod("getCategories", int.class, int.class);
         assertFalse(method.isAnnotationPresent(PreAuthorize.class),
                 "Method getCategories không được gắn @PreAuthorize để đảm bảo truy cập Public");
 
-        // Kiểm tra Mapping
         assertTrue(CategoryController.class.isAnnotationPresent(RestController.class));
         RequestMapping reqMapping = CategoryController.class.getAnnotation(RequestMapping.class);
         assertNotNull(reqMapping);
@@ -116,35 +122,32 @@ class CategoryControllerTest {
     }
 
     @Test
-    @DisplayName("TC-15: Cấu trúc response đúng chuẩn hợp đồng DTO CategorySummaryResponse")
+    @DisplayName("TC-15: Cấu trúc response đúng chuẩn hợp đồng PageResponse<PublicCategoryResponse>")
     void getCategories_ResponseStructureMatchesContract() {
         UUID id = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        CategorySummaryResponse item = new CategorySummaryResponse(
+        PublicCategoryResponse item = new PublicCategoryResponse(
                 id,
                 "Chuột máy tính",
-                "Chuột văn phòng & gaming",
-                CategoryStatus.ACTIVE,
-                3L,
-                now,
-                now
+                "Chuột văn phòng & gaming"
+        );
+        PageResponse<PublicCategoryResponse> pageResponse = new PageResponse<>(
+                List.of(item), 0, 10, 25, 3, false
         );
 
-        when(categoryService.getCategories(null, "name", "asc"))
-                .thenReturn(List.of(item));
+        when(categoryService.getCategories(0, 10))
+                .thenReturn(pageResponse);
 
-        ApiResponse<List<CategorySummaryResponse>> response = categoryController.getCategories(null, "name", "asc");
+        ApiResponse<PageResponse<PublicCategoryResponse>> response = categoryController.getCategories(0, 10);
 
         assertNotNull(response.getData());
-        assertEquals(1, response.getData().size());
-        CategorySummaryResponse dataItem = response.getData().get(0);
+        assertEquals(1, response.getData().content().size());
+        assertEquals(25, response.getData().totalElements());
+        assertEquals(3, response.getData().totalPages());
+        assertFalse(response.getData().last());
+        PublicCategoryResponse dataItem = response.getData().content().get(0);
         assertEquals(id, dataItem.id());
         assertEquals("Chuột máy tính", dataItem.name());
         assertEquals("Chuột văn phòng & gaming", dataItem.description());
-        assertEquals(CategoryStatus.ACTIVE, dataItem.status());
-        assertEquals(3L, dataItem.attributesCount());
-        assertEquals(now, dataItem.createdAt());
-        assertEquals(now, dataItem.updatedAt());
     }
 
     // =========================================================================

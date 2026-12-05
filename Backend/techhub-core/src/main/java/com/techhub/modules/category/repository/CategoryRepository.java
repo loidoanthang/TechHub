@@ -1,7 +1,10 @@
 package com.techhub.modules.category.repository;
 
 import com.techhub.modules.category.entity.Category;
+import com.techhub.modules.category.enums.CategoryStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -21,6 +24,7 @@ public interface CategoryRepository extends JpaRepository<Category, UUID>, JpaSp
 
     Optional<Category> findByIdAndIsDeletedFalse(UUID id);
     boolean existsByIdAndIsDeletedFalse(UUID id);
+    Page<Category> findByStatusAndIsDeletedFalse(CategoryStatus status, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Category c WHERE c.id = :id")
