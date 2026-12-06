@@ -7,13 +7,43 @@ import {
   ArrowUpRight,
   Loader2,
 } from "lucide-react";
-import { useRef } from "react";
-import { useCategoriesQuery } from "@/features/products/hooks/useProductQueries";
+import { useEffect, useRef, useState } from "react";
+import { useCategoriesPageQuery } from "@/features/products/hooks/useProductQueries";
 import { MOCK_HOME_CATEGORIES } from "@/mocks";
+import type { CategorySummaryResponse } from "@/types/category";
 
 export function CategoryGrid() {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { data: serverCategories = [], isLoading } = useCategoriesQuery();
+  const [page, setPage] = useState(0);
+  const [loadedCategories, setLoadedCategories] = useState<
+    CategorySummaryResponse[]
+  >([]);
+  const { data: categoriesPage, isLoading, isFetching } = useCategoriesPageQuery({
+    page,
+    size: 10,
+  });
+  const totalPages = categoriesPage?.totalPages ?? 1;
+
+  useEffect(() => {
+    const content = categoriesPage?.content;
+    if (!content?.length) return;
+    setLoadedCategories((prev) => {
+      if (page === 0) return content;
+      const existingIds = new Set(prev.map((c) => c.id));
+      const nextItems = content.filter((c) => !existingIds.has(c.id));
+      return nextItems.length > 0 ? [...prev, ...nextItems] : prev;
+    });
+  }, [categoriesPage, page]);
+
+  const serverCategories = loadedCategories;
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el || isFetching || page + 1 >= totalPages) return;
+    if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 120) {
+      setPage((p) => p + 1);
+    }
+  };
 
   const scroll = (direction: "left" | "right") => {
     if (scrollRef.current) {
@@ -62,6 +92,7 @@ export function CategoryGrid() {
         {/* Carousel Row */}
         <div
           ref={scrollRef}
+          onScroll={handleScroll}
           className="flex gap-4 overflow-x-auto scroll-smooth pb-4 pt-1"
           style={{ scrollbarWidth: "none" }}
         >
@@ -75,7 +106,7 @@ export function CategoryGrid() {
               return (
                 <Link
                   key={cat.id}
-                  href={`/search?categoryId=${cat.id}`}
+                  href={cat.slug ? `/categories/${cat.slug}` : `/search?categoryId=${cat.id}`}
                   className="group relative flex-shrink-0 w-44 sm:w-48 bg-white rounded-2xl p-5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border border-slate-200/80 hover:border-primary/40 flex flex-col justify-between overflow-hidden"
                 >
                   {/* Subtle Brand Accent Bar - Only active on hover */}
@@ -136,6 +167,11 @@ export function CategoryGrid() {
                 </Link>
               );
             })
+          )}
+          {isFetching && page > 0 && (
+            <div className="flex-shrink-0 w-24 flex items-center justify-center">
+              <Loader2 className="w-5 h-5 animate-spin text-[#0045cc]" />
+            </div>
           )}
         </div>
       </div>

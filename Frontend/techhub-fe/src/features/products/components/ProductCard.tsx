@@ -118,14 +118,14 @@ export function ProductCard({ product }: ProductCardProps) {
         {/* Rating */}
         <div className="flex items-center gap-1 text-[11px] sm:text-xs text-[#434656] mt-auto mb-2 sm:mb-3">
           <Star className="w-3 sm:w-3.5 h-3 sm:h-3.5 fill-amber-400 text-amber-400" />
-          <span className="font-bold text-[#0b1c30]">{product.rating.toFixed(1)}</span>
-          <span className="text-[10px] sm:text-[11px]">({product.reviewsCount})</span>
+          <span className="font-bold text-[#0b1c30]">{(product.rating ?? 0).toFixed(1)}</span>
+          <span className="text-[10px] sm:text-[11px]">({product.reviewsCount ?? 0})</span>
         </div>
 
-        {/* Price & Action button */}
-        <div className="pt-2 border-t border-[#eff4ff] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2">
+        {/* Price & Action icon */}
+        <div className="pt-2 border-t border-[#eff4ff] flex items-center justify-between gap-2">
           <div className="flex flex-col min-w-0">
-            <span className="text-[13px] sm:text-base font-bold text-[#0b1c30] font-mono tabular-nums whitespace-nowrap">
+            <span className="text-[13px] sm:text-sm font-bold text-[#0b1c30] font-mono tabular-nums whitespace-nowrap">
               {formattedPrice}
             </span>
             {formattedOriginalPrice && (
@@ -135,9 +135,8 @@ export function ProductCard({ product }: ProductCardProps) {
             )}
           </div>
 
-          <span className="text-[11px] sm:text-xs font-semibold text-[#0045cc] group-hover:underline flex items-center gap-0.5 shrink-0 whitespace-nowrap self-end sm:self-auto">
-            Chi tiết
-            <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          <span className="text-[#0045cc] flex items-center shrink-0">
+            <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
           </span>
         </div>
       </div>

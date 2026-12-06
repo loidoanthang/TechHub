@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { productApi, type GetProductsParams } from "../api/productApi";
+import type { CategoryProductsParams } from "@/types/category";
 
 export const PRODUCT_KEYS = {
   products: (params?: GetProductsParams) => ["products", params] as const,
@@ -8,7 +9,10 @@ export const PRODUCT_KEYS = {
   recentlyViewed: () => ["products", "recently-viewed"] as const,
   categories: (params?: { page?: number; size?: number }) =>
     ["categories", params] as const,
-  categoryAttributes: (id: string) => ["categories", id, "attributes"] as const,
+  categoryProducts: (slug: string, params?: CategoryProductsParams) =>
+    ["categories", "slug", slug, params] as const,
+  categoryAttributes: (id: string, filterableOnly?: boolean) =>
+    ["categories", id, "attributes", { filterableOnly }] as const,
 };
 
 export function useProductsQuery(params?: GetProductsParams) {
@@ -45,11 +49,41 @@ export function useCategoriesQuery(params?: {
   });
 }
 
-export function useCategoryAttributesQuery(id: string) {
+export function useCategoriesPageQuery(params?: {
+  page?: number;
+  size?: number;
+}) {
   return useQuery({
-    queryKey: PRODUCT_KEYS.categoryAttributes(id),
+    queryKey: PRODUCT_KEYS.categories(params),
     queryFn: async () => {
-      const res = await productApi.getCategoryAttributes(id);
+      const res = await productApi.getCategories(params);
+      return res.data;
+    },
+  });
+}
+
+export function useCategoryProductsQuery(
+  slug: string,
+  params?: CategoryProductsParams
+) {
+  return useQuery({
+    queryKey: PRODUCT_KEYS.categoryProducts(slug, params),
+    queryFn: async () => {
+      const res = await productApi.getCategoryProductsBySlug(slug, params);
+      return res.data;
+    },
+    enabled: !!slug,
+  });
+}
+
+export function useCategoryAttributesQuery(
+  id: string,
+  filterableOnly?: boolean
+) {
+  return useQuery({
+    queryKey: PRODUCT_KEYS.categoryAttributes(id, filterableOnly),
+    queryFn: async () => {
+      const res = await productApi.getCategoryAttributes(id, filterableOnly);
       return res.data;
     },
     enabled: !!id,

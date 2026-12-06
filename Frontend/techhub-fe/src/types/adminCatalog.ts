@@ -103,6 +103,7 @@ export interface CategoryAttributeResponse {
   dataType: CategoryAttributeDataType;
   options?: string[] | null;
   sampleValue?: string | null;
+  isFilterable: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -110,6 +111,7 @@ export interface CategoryAttributeResponse {
 export interface CategorySummaryResponse {
   id: string;
   name: string;
+  slug: string;
   description?: string | null;
   status: CategoryStatus;
   attributesCount: number;
@@ -120,6 +122,7 @@ export interface CategorySummaryResponse {
 export interface CategoryDetailResponse {
   id: string;
   name: string;
+  slug: string;
   description?: string | null;
   status: CategoryStatus;
   attributes: CategoryAttributeResponse[];
@@ -132,6 +135,7 @@ export interface CreateCategoryAttributeRequest {
   dataType: CategoryAttributeDataType;
   options?: string[];
   sampleValue?: string;
+  isFilterable?: boolean;
 }
 
 export interface UpdateCategoryAttributeRequest {
@@ -139,6 +143,7 @@ export interface UpdateCategoryAttributeRequest {
   dataType: CategoryAttributeDataType;
   options?: string[];
   sampleValue?: string;
+  isFilterable?: boolean;
 }
 
 export interface CreateCategoryRequest {

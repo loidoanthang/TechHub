@@ -14,6 +14,7 @@ export const categoryAttributeSchema = z
       .max(255, "Giá trị mẫu tối đa 255 ký tự")
       .optional()
       .or(z.literal("")),
+    isFilterable: z.boolean().optional(),
   })
   .refine(
     (data) => {

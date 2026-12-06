@@ -86,8 +86,6 @@ export function SearchContent() {
         return "price_asc";
       case "price-desc":
         return "price_desc";
-      case "popular":
-        return "popular";
       case "newest":
       default:
         return "newest";
@@ -244,7 +242,6 @@ export function SearchContent() {
             <div className="flex flex-wrap sm:inline-flex p-1 bg-white rounded-xl text-xs font-medium border border-[#dce9ff] shadow-2xs max-w-full">
               {[
                 { key: "newest", label: "Mới nhất" },
-                { key: "popular", label: "Bán chạy" },
                 { key: "price-asc", label: "Giá thấp" },
                 { key: "price-desc", label: "Giá cao" },
               ].map((tab) => (
@@ -335,7 +332,7 @@ export function SearchContent() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
               {serverProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}

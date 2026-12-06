@@ -65,6 +65,7 @@ export function CategoryAttributesDrawer({
       dataType: "TEXT",
       optionsText: "",
       sampleValue: "",
+      isFilterable: false,
     },
   });
 
@@ -80,6 +81,7 @@ export function CategoryAttributesDrawer({
       dataType: "TEXT",
       optionsText: "",
       sampleValue: "",
+      isFilterable: false,
     });
     setShowAddForm(true);
   };
@@ -92,6 +94,7 @@ export function CategoryAttributesDrawer({
       dataType: attr.dataType,
       optionsText: (attr.options || []).join(", "),
       sampleValue: attr.sampleValue || "",
+      isFilterable: attr.isFilterable,
     });
     setShowAddForm(true);
   };
@@ -109,6 +112,7 @@ export function CategoryAttributesDrawer({
               .filter(Boolean)
           : undefined,
       sampleValue: values.sampleValue?.trim() || undefined,
+      isFilterable: values.isFilterable,
     };
 
     try {
@@ -321,6 +325,15 @@ export function CategoryAttributesDrawer({
                     className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs"
                   />
 
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      {...register("isFilterable")}
+                      className="rounded border-slate-300 text-[#0045cc] focus:ring-[#0045cc]"
+                    />
+                    <span>Cho phép lọc ở trang danh mục (Filterable)</span>
+                  </label>
+
                   <div className="flex justify-end gap-2">
                     <button
                       type="submit"
@@ -355,6 +368,11 @@ export function CategoryAttributesDrawer({
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-mono font-bold">
                           {attr.dataType}
                         </span>
+                        {attr.isFilterable && (
+                          <span className="px-2 py-0.5 rounded-md bg-blue-50 text-[#0045cc] text-[10px] font-semibold">
+                            Filterable
+                          </span>
+                        )}
                       </div>
                       {attr.sampleValue && (
                         <p className="text-[11px] text-slate-500 mt-1">

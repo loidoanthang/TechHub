@@ -46,6 +46,7 @@ export const API_ENDPOINTS = {
   },
   CATEGORIES: {
     BASE: "/api/categories",
+    BY_SLUG: (slug: string) => `/api/categories/${slug}`,
     ATTRIBUTES: (id: string) => `/api/categories/${id}/attributes`,
   },
   PRODUCTS: {

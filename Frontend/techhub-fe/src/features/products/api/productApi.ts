@@ -9,6 +9,7 @@ import type {
 import type {
   CategorySummaryResponse,
   CategoryAttributeResponse,
+  CategoryProductsParams,
 } from "@/types/category";
 
 export interface GetProductsParams {
@@ -41,14 +42,40 @@ export const productApi = {
     size?: number;
   }): Promise<ApiResponse<PageResponse<CategorySummaryResponse>>> => {
     return apiClient.get(API_ENDPOINTS.CATEGORIES.BASE, {
-      params: { page: params?.page ?? 0, size: params?.size ?? 100 },
+      params: { page: params?.page ?? 0, size: params?.size ?? 10 },
     });
   },
 
+  getCategoryProductsBySlug: (
+    slug: string,
+    params?: CategoryProductsParams
+  ): Promise<ApiResponse<PageResponse<ProductSummaryResponse>>> => {
+    const searchParams = new URLSearchParams();
+    if (params?.brandName) searchParams.set("brandName", params.brandName);
+    if (params?.minPrice !== undefined) searchParams.set("minPrice", String(params.minPrice));
+    if (params?.maxPrice !== undefined) searchParams.set("maxPrice", String(params.maxPrice));
+    if (params?.specs?.length) {
+      params.specs.forEach((spec) => searchParams.append("specs", spec));
+    }
+    if (params?.sortBy) searchParams.set("sortBy", params.sortBy);
+    if (params?.page !== undefined) searchParams.set("page", String(params.page));
+    if (params?.size !== undefined) searchParams.set("size", String(params.size));
+
+    const queryString = searchParams.toString();
+    const url = queryString
+      ? `${API_ENDPOINTS.CATEGORIES.BY_SLUG(slug)}?${queryString}`
+      : API_ENDPOINTS.CATEGORIES.BY_SLUG(slug);
+
+    return apiClient.get(url);
+  },
+
   getCategoryAttributes: (
-    id: string
+    id: string,
+    filterableOnly?: boolean
   ): Promise<ApiResponse<CategoryAttributeResponse[]>> => {
-    return apiClient.get(API_ENDPOINTS.CATEGORIES.ATTRIBUTES(id));
+    return apiClient.get(API_ENDPOINTS.CATEGORIES.ATTRIBUTES(id), {
+      params: filterableOnly !== undefined ? { filterableOnly } : undefined,
+    });
   },
 
   getShopInfo: (sellerName: string): Promise<ApiResponse<unknown>> => {

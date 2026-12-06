@@ -3,11 +3,12 @@ import { CategoryAttributeDataType, CategoryStatus } from "./enums";
 export interface CategorySummaryResponse {
   id: string;
   name: string;
+  slug: string;
   description: string | null;
-  status: CategoryStatus;
-  attributesCount: number;
-  createdAt: string;
-  updatedAt: string;
+  status?: CategoryStatus;
+  attributesCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface CategoryAttributeResponse {
@@ -16,6 +17,17 @@ export interface CategoryAttributeResponse {
   dataType: CategoryAttributeDataType;
   options: string[];
   sampleValue?: string | null;
+  isFilterable: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CategoryProductsParams {
+  brandName?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  specs?: string[];
+  sortBy?: "newest" | "price_asc" | "price_desc";
+  page?: number;
+  size?: number;
 }
