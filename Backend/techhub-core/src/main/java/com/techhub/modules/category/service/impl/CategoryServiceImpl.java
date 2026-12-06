@@ -52,6 +52,7 @@ public class CategoryServiceImpl implements CategoryService {
                 .map(cat -> new PublicCategoryResponse(
                         cat.getId(),
                         cat.getName(),
+                        cat.getSlug(),
                         cat.getDescription()
                 ))
                 .toList();
@@ -61,8 +62,8 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CategoryAttributeResponse> getCategoryAttributes(UUID categoryId) {
-        log.info("Public fetching attributes for categoryId='{}'", categoryId);
+    public List<CategoryAttributeResponse> getCategoryAttributes(UUID categoryId, Boolean filterableOnly) {
+        log.info("Public fetching attributes for categoryId='{}', filterableOnly={}", categoryId, filterableOnly);
 
         Category category = categoryRepository.findByIdAndIsDeletedFalse(categoryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
@@ -72,7 +73,9 @@ public class CategoryServiceImpl implements CategoryService {
             throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
         }
 
-        List<CategoryAttribute> attributes = categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId);
+        List<CategoryAttribute> attributes = Boolean.TRUE.equals(filterableOnly)
+                ? categoryAttributeRepository.findByCategoryIdAndIsFilterableTrueOrderByCreatedAtAsc(categoryId)
+                : categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId);
 
         return attributes.stream()
                 .map(attr -> new CategoryAttributeResponse(
@@ -81,6 +84,7 @@ public class CategoryServiceImpl implements CategoryService {
                         attr.getDataType(),
                         attr.getOptions() != null ? attr.getOptions() : Collections.emptyList(),
                         attr.getSampleValue(),
+                        attr.isFilterable(),
                         attr.getCreatedAt(),
                         attr.getUpdatedAt()
                 ))

@@ -14,6 +14,7 @@ import com.techhub.modules.category.entity.CategoryAttribute;
 public interface CategoryAttributeRepository extends JpaRepository<CategoryAttribute, UUID> {
     List<CategoryAttribute> findByCategoryId(UUID categoryId);
     List<CategoryAttribute> findByCategoryIdOrderByCreatedAtAsc(UUID categoryId);
+    List<CategoryAttribute> findByCategoryIdAndIsFilterableTrueOrderByCreatedAtAsc(UUID categoryId);
     boolean existsByCategoryIdAndNameIgnoreCase(UUID categoryId, String name);
     boolean existsByCategoryIdAndNameIgnoreCaseAndIdNot(UUID categoryId, String name, UUID id);
     long countByCategoryId(UUID categoryId);

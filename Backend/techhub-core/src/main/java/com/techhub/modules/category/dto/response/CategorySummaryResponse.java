@@ -8,6 +8,7 @@ import java.util.UUID;
 public record CategorySummaryResponse(
         UUID id,
         String name,
+        String slug,
         String description,
         CategoryStatus status,
         long attributesCount,

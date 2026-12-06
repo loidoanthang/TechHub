@@ -3,6 +3,9 @@ package com.techhub.modules.product.service.impl;
 import com.techhub.common.PageResponse;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
+import com.techhub.modules.category.entity.Category;
+import com.techhub.modules.category.enums.CategoryStatus;
+import com.techhub.modules.category.repository.CategoryRepository;
 import com.techhub.modules.product.dto.response.ProductImageResponse;
 import com.techhub.modules.product.dto.response.ProductSummaryResponse;
 import com.techhub.modules.product.dto.response.ProductVariantMetrics;
@@ -45,6 +48,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final ProductVariantRepository productVariantRepository;
+    private final CategoryRepository categoryRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -62,11 +66,71 @@ public class ProductServiceImpl implements ProductService {
         log.info("Public search products: keyword='{}', categoryId='{}', brandName='{}', minPrice='{}', maxPrice='{}', inStockOnly='{}', sortBy='{}', page={}, size={}",
                 keyword, categoryId, brandName, minPrice, maxPrice, inStockOnly, sortBy, page, size);
 
-        // 1. Sanitize & Validate Pagination
-        int sanitizedPage = Math.max(0, page);
-        int sanitizedSize = Math.min(Math.max(1, size), 100);
+        validatePriceRange(minPrice, maxPrice);
+        String sanitizedSortBy = sanitizeSortBy(sortBy);
+        Pageable pageable = buildPageable(page, size, sanitizedSortBy);
 
-        // 2. Validate Price Range
+        Specification<Product> spec = ProductSpecification.filterPublicProducts(
+                keyword,
+                categoryId,
+                brandName,
+                minPrice,
+                maxPrice,
+                inStockOnly,
+                null,
+                sanitizedSortBy
+        );
+
+        return executePublicProductQuery(spec, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<ProductSummaryResponse> getProductsByCategorySlug(
+            String slug,
+            String brandName,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            List<String> specs,
+            String sortBy,
+            int page,
+            int size
+    ) {
+        log.info("Public filter products by category slug='{}', brandName='{}', minPrice='{}', maxPrice='{}', specs={}, sortBy='{}', page={}, size={}",
+                slug, brandName, minPrice, maxPrice, specs, sortBy, page, size);
+
+        if (slug == null || slug.trim().isEmpty()) {
+            throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+
+        Category category = categoryRepository.findBySlugAndIsDeletedFalse(slug.trim().toLowerCase())
+                .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+
+        if (category.getStatus() == CategoryStatus.INACTIVE) {
+            log.warn("Category {} (slug='{}') is INACTIVE. Public access blocked (BR-11A).", category.getId(), slug);
+            throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
+        }
+
+        validatePriceRange(minPrice, maxPrice);
+        String sanitizedSortBy = sanitizeSortBy(sortBy);
+        Pageable pageable = buildPageable(page, size, sanitizedSortBy);
+        Map<String, List<String>> parsedSpecs = parseSpecs(specs);
+
+        Specification<Product> spec = ProductSpecification.filterPublicProducts(
+                null,
+                category.getId(),
+                brandName,
+                minPrice,
+                maxPrice,
+                false,
+                parsedSpecs,
+                sanitizedSortBy
+        );
+
+        return executePublicProductQuery(spec, pageable);
+    }
+
+    private void validatePriceRange(BigDecimal minPrice, BigDecimal maxPrice) {
         if (minPrice != null && minPrice.compareTo(BigDecimal.ZERO) < 0) {
             throw new BusinessException(ErrorCode.INVALID_PRICE_RANGE);
         }
@@ -76,36 +140,51 @@ public class ProductServiceImpl implements ProductService {
         if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
             throw new BusinessException(ErrorCode.INVALID_PRICE_RANGE);
         }
+    }
 
-        // 3. Whitelist & Sanitize Sort By
-        String sanitizedSortBy = "newest";
-        if (sortBy != null) {
-            String lowerSort = sortBy.trim().toLowerCase();
-            if (lowerSort.equals("price_asc") || lowerSort.equals("price_desc") || lowerSort.equals("popular")) {
-                sanitizedSortBy = lowerSort;
+    private String sanitizeSortBy(String sortBy) {
+        if (sortBy == null) {
+            return "newest";
+        }
+        String lowerSort = sortBy.trim().toLowerCase();
+        if ("price_asc".equals(lowerSort) || "price_desc".equals(lowerSort)) {
+            return lowerSort;
+        }
+        return "newest";
+    }
+
+    private Pageable buildPageable(int page, int size, String sanitizedSortBy) {
+        int sanitizedPage = Math.max(0, page);
+        int sanitizedSize = Math.min(Math.max(1, size), 100);
+        if ("price_asc".equals(sanitizedSortBy) || "price_desc".equals(sanitizedSortBy)) {
+            return PageRequest.of(sanitizedPage, sanitizedSize, Sort.unsorted());
+        }
+        return PageRequest.of(sanitizedPage, sanitizedSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private Map<String, List<String>> parseSpecs(List<String> specs) {
+        if (specs == null || specs.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, List<String>> result = new LinkedHashMap<>();
+        for (String entry : specs) {
+            if (entry == null) {
+                continue;
+            }
+            int idx = entry.indexOf(':');
+            if (idx <= 0 || idx >= entry.length() - 1) {
+                continue;
+            }
+            String key = entry.substring(0, idx).trim();
+            String value = entry.substring(idx + 1).trim();
+            if (!key.isEmpty() && !value.isEmpty()) {
+                result.computeIfAbsent(key, k -> new ArrayList<>()).add(value);
             }
         }
+        return result;
+    }
 
-        // 4. Construct Pageable
-        Pageable pageable;
-        if ("price_asc".equals(sanitizedSortBy) || "price_desc".equals(sanitizedSortBy)) {
-            pageable = PageRequest.of(sanitizedPage, sanitizedSize, Sort.unsorted());
-        } else {
-            pageable = PageRequest.of(sanitizedPage, sanitizedSize, Sort.by(Sort.Direction.DESC, "createdAt"));
-        }
-
-        // 5. Build Specification (Gatekeeper 5-tier + Filters + Subquery Ordering)
-        Specification<Product> spec = ProductSpecification.filterPublicProducts(
-                keyword,
-                categoryId,
-                brandName,
-                minPrice,
-                maxPrice,
-                inStockOnly,
-                sanitizedSortBy
-        );
-
-        // 6. Query Products
+    private PageResponse<ProductSummaryResponse> executePublicProductQuery(Specification<Product> spec, Pageable pageable) {
         Page<Product> productPage = productRepository.findAll(spec, pageable);
 
         if (productPage.isEmpty()) {
@@ -116,14 +195,14 @@ public class ProductServiceImpl implements ProductService {
                 .map(Product::getId)
                 .toList();
 
-        // 7. Batch Fetch Cover Images (1 Query O(1))
+        // Batch Fetch Cover Images (1 Query O(1))
         Map<UUID, String> coverImageMap = new HashMap<>();
         List<Object[]> coverImageRows = productImageRepository.findCoverImagesByProductIds(productIds);
         for (Object[] row : coverImageRows) {
             coverImageMap.put((UUID) row[0], (String) row[1]);
         }
 
-        // 8. Batch Fetch Active Variant Metrics (1 Query O(1))
+        // Batch Fetch Active Variant Metrics (1 Query O(1))
         Map<UUID, ProductVariantMetrics> metricsMap = new HashMap<>();
         List<Object[]> metricRows = productVariantRepository.aggregateActiveVariantMetricsByProductIds(productIds);
         for (Object[] row : metricRows) {
@@ -135,7 +214,7 @@ public class ProductServiceImpl implements ProductService {
             metricsMap.put(pId, new ProductVariantMetrics(pId, count, variantMinPrice, variantMaxPrice, totalStock));
         }
 
-        // 9. In-Memory Assembly to ProductSummaryResponse
+        // In-Memory Assembly to ProductSummaryResponse
         List<ProductSummaryResponse> dtoList = productPage.getContent().stream()
                 .map(product -> {
                     ProductVariantMetrics metrics = metricsMap.get(product.getId());

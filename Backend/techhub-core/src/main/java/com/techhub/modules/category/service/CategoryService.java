@@ -9,5 +9,5 @@ import java.util.UUID;
 
 public interface CategoryService {
     PageResponse<PublicCategoryResponse> getCategories(int page, int size);
-    List<CategoryAttributeResponse> getCategoryAttributes(UUID categoryId);
+    List<CategoryAttributeResponse> getCategoryAttributes(UUID categoryId, Boolean filterableOnly);
 }

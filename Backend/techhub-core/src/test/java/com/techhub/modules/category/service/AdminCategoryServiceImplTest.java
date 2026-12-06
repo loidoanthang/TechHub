@@ -2384,4 +2384,34 @@ class AdminCategoryServiceImplTest {
         assertEquals(ErrorCode.INVALID_ATTRIBUTE_OPTIONS, ex.getErrorCode());
         verify(categoryAttributeRepository, never()).save(any());
     }
+
+    @Test
+    @DisplayName("TC-84: createCategory_GeneratesUniqueSlugAndDefaultIsFilterable - Tự sinh slug duy nhất và gán mặc định isFilterable")
+    void createCategory_GeneratesUniqueSlugAndDefaultIsFilterable() {
+        CreateCategoryRequest request = new CreateCategoryRequest(
+                "Laptop & Máy tính",
+                "Mô tả",
+                List.of(
+                        new CreateCategoryAttributeRequest("RAM", CategoryAttributeDataType.SELECT, List.of("8GB", "16GB"), "16GB"),
+                        new CreateCategoryAttributeRequest("Cổng kết nối", CategoryAttributeDataType.TEXT, null, "USB-C")
+                )
+        );
+
+        when(categoryRepository.existsByNameIgnoreCase("Laptop & Máy tính")).thenReturn(false);
+        when(categoryRepository.existsBySlugIgnoreCase("laptop-may-tinh")).thenReturn(true);
+        when(categoryRepository.existsBySlugIgnoreCase("laptop-may-tinh-2")).thenReturn(false);
+        when(categoryRepository.save(any(Category.class))).thenAnswer(inv -> {
+            Category c = inv.getArgument(0);
+            c.setId(UUID.randomUUID());
+            return c;
+        });
+        when(categoryAttributeRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        CategoryDetailResponse result = adminCategoryService.createCategory(request);
+
+        assertEquals("laptop-may-tinh-2", result.slug());
+        assertEquals(2, result.attributes().size());
+        assertTrue(result.attributes().get(0).isFilterable(), "SELECT mặc định isFilterable = true");
+        assertFalse(result.attributes().get(1).isFilterable(), "TEXT mặc định isFilterable = false");
+    }
 }

@@ -18,10 +18,21 @@ public record UpdateCategoryAttributeRequest(
         List<String> options,
 
         @Size(max = 255, message = "Sample value cannot exceed 255 characters")
-        String sampleValue
+        String sampleValue,
+
+        Boolean isFilterable
 ) {
     public UpdateCategoryAttributeRequest {
         name = name != null ? name.trim() : null;
         sampleValue = (sampleValue != null && !sampleValue.trim().isEmpty()) ? sampleValue.trim() : null;
+    }
+
+    public UpdateCategoryAttributeRequest(
+            String name,
+            CategoryAttributeDataType dataType,
+            List<String> options,
+            String sampleValue
+    ) {
+        this(name, dataType, options, sampleValue, null);
     }
 }

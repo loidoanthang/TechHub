@@ -1,6 +1,7 @@
 package com.techhub.modules.category.service.impl;
 
 import com.techhub.common.PageResponse;
+import com.techhub.common.SlugUtils;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.category.dto.request.CreateCategoryAttributeRequest;
@@ -104,6 +105,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
                 .map(cat -> new CategorySummaryResponse(
                         cat.getId(),
                         cat.getName(),
+                        cat.getSlug(),
                         cat.getDescription(),
                         cat.getStatus(),
                         countMap.getOrDefault(cat.getId(), 0L),
@@ -155,12 +157,15 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
                     .dataType(attrReq.dataType())
                     .options(options)
                     .sampleValue(sampleVal)
+                    .isFilterable(resolveIsFilterable(attrReq.dataType(), attrReq.isFilterable()))
                     .build());
         }
 
-        // 4. Lưu Category Entity
+        // 4. Lưu Category Entity (kèm slug sạch duy nhất)
+        String uniqueSlug = generateUniqueSlug(trimmedName, null);
         Category category = Category.builder()
                 .name(trimmedName)
+                .slug(uniqueSlug)
                 .description(trimmedDesc)
                 .status(CategoryStatus.ACTIVE)
                 .build();
@@ -172,25 +177,18 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         }
         List<CategoryAttribute> savedAttributes = categoryAttributeRepository.saveAll(attributesToSave);
 
-        log.info("Admin created category: id={}, name='{}', attributesCount={}",
-                savedCategory.getId(), savedCategory.getName(), savedAttributes.size());
+        log.info("Admin created category: id={}, name='{}', slug='{}', attributesCount={}",
+                savedCategory.getId(), savedCategory.getName(), savedCategory.getSlug(), savedAttributes.size());
 
         // 6. Map sang Response DTO
         List<CategoryAttributeResponse> attributeResponses = savedAttributes.stream()
-                .map(attr -> new CategoryAttributeResponse(
-                        attr.getId(),
-                        attr.getName(),
-                        attr.getDataType(),
-                        attr.getOptions(),
-                        attr.getSampleValue(),
-                        attr.getCreatedAt(),
-                        attr.getUpdatedAt()
-                ))
+                .map(this::toAttributeResponse)
                 .toList();
 
         return new CategoryDetailResponse(
                 savedCategory.getId(),
                 savedCategory.getName(),
+                savedCategory.getSlug(),
                 savedCategory.getDescription(),
                 savedCategory.getStatus(),
                 attributeResponses,
@@ -205,30 +203,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         Category category = categoryRepository.findByIdAndIsDeletedFalse(categoryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
 
-        List<CategoryAttribute> attributes = categoryAttributeRepository
-                .findByCategoryIdOrderByCreatedAtAsc(categoryId);
-
-        List<CategoryAttributeResponse> attributeResponses = attributes.stream()
-                .map(attr -> new CategoryAttributeResponse(
-                        attr.getId(),
-                        attr.getName(),
-                        attr.getDataType(),
-                        attr.getOptions(),
-                        attr.getSampleValue(),
-                        attr.getCreatedAt(),
-                        attr.getUpdatedAt()
-                ))
-                .toList();
-
-        return new CategoryDetailResponse(
-                category.getId(),
-                category.getName(),
-                category.getDescription(),
-                category.getStatus(),
-                attributeResponses,
-                category.getCreatedAt(),
-                category.getUpdatedAt()
-        );
+        return buildCategoryDetailResponse(category);
     }
 
     @Override
@@ -244,37 +219,18 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
             throw new BusinessException(ErrorCode.CATEGORY_NAME_ALREADY_EXISTS);
         }
 
+        if (!trimmedName.equalsIgnoreCase(category.getName())
+                || category.getSlug() == null || category.getSlug().isBlank()) {
+            category.setSlug(generateUniqueSlug(trimmedName, categoryId));
+        }
         category.setName(trimmedName);
         category.setDescription(trimmedDesc);
         Category savedCategory = categoryRepository.save(category);
 
-        List<CategoryAttribute> attributes = categoryAttributeRepository
-                .findByCategoryIdOrderByCreatedAtAsc(categoryId);
+        log.info("Admin updated category: id={}, name='{}', slug='{}', status={}",
+                savedCategory.getId(), savedCategory.getName(), savedCategory.getSlug(), savedCategory.getStatus());
 
-        List<CategoryAttributeResponse> attributeResponses = attributes.stream()
-                .map(attr -> new CategoryAttributeResponse(
-                        attr.getId(),
-                        attr.getName(),
-                        attr.getDataType(),
-                        attr.getOptions(),
-                        attr.getSampleValue(),
-                        attr.getCreatedAt(),
-                        attr.getUpdatedAt()
-                ))
-                .toList();
-
-        log.info("Admin updated category: id={}, name='{}', status={}",
-                savedCategory.getId(), savedCategory.getName(), savedCategory.getStatus());
-
-        return new CategoryDetailResponse(
-                savedCategory.getId(),
-                savedCategory.getName(),
-                savedCategory.getDescription(),
-                savedCategory.getStatus(),
-                attributeResponses,
-                savedCategory.getCreatedAt(),
-                savedCategory.getUpdatedAt()
-        );
+        return buildCategoryDetailResponse(savedCategory);
     }
 
     @Override
@@ -316,25 +272,31 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
                 .findByCategoryIdOrderByCreatedAtAsc(category.getId());
 
         List<CategoryAttributeResponse> attributeResponses = attributes.stream()
-                .map(attr -> new CategoryAttributeResponse(
-                        attr.getId(),
-                        attr.getName(),
-                        attr.getDataType(),
-                        attr.getOptions(),
-                        attr.getSampleValue(),
-                        attr.getCreatedAt(),
-                        attr.getUpdatedAt()
-                ))
+                .map(this::toAttributeResponse)
                 .toList();
 
         return new CategoryDetailResponse(
                 category.getId(),
                 category.getName(),
+                category.getSlug(),
                 category.getDescription(),
                 category.getStatus(),
                 attributeResponses,
                 category.getCreatedAt(),
                 category.getUpdatedAt()
+        );
+    }
+
+    private CategoryAttributeResponse toAttributeResponse(CategoryAttribute attr) {
+        return new CategoryAttributeResponse(
+                attr.getId(),
+                attr.getName(),
+                attr.getDataType(),
+                attr.getOptions(),
+                attr.getSampleValue(),
+                attr.isFilterable(),
+                attr.getCreatedAt(),
+                attr.getUpdatedAt()
         );
     }
 
@@ -363,8 +325,9 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         // 4. Validate và chuẩn hóa options cho kiểu SELECT
         List<String> options = validateAndNormalizeOptions(request.dataType(), request.options());
 
-        // 5. Chuẩn hóa sampleValue
+        // 5. Chuẩn hóa sampleValue & isFilterable
         String sampleValue = request.sampleValue();
+        boolean isFilterable = resolveIsFilterable(request.dataType(), request.isFilterable());
 
         // 6. Xây dựng và lưu CategoryAttribute entity
         CategoryAttribute attribute = CategoryAttribute.builder()
@@ -373,23 +336,16 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
                 .dataType(request.dataType())
                 .options(options)
                 .sampleValue(sampleValue)
+                .isFilterable(isFilterable)
                 .build();
 
         CategoryAttribute savedAttribute = categoryAttributeRepository.save(attribute);
 
-        log.info("Admin created attribute for category id={}: attrId={}, name='{}', dataType={}",
-                categoryId, savedAttribute.getId(), savedAttribute.getName(), savedAttribute.getDataType());
+        log.info("Admin created attribute for category id={}: attrId={}, name='{}', dataType={}, isFilterable={}",
+                categoryId, savedAttribute.getId(), savedAttribute.getName(), savedAttribute.getDataType(), savedAttribute.isFilterable());
 
         // 7. Map sang CategoryAttributeResponse
-        return new CategoryAttributeResponse(
-                savedAttribute.getId(),
-                savedAttribute.getName(),
-                savedAttribute.getDataType(),
-                savedAttribute.getOptions(),
-                savedAttribute.getSampleValue(),
-                savedAttribute.getCreatedAt(),
-                savedAttribute.getUpdatedAt()
-        );
+        return toAttributeResponse(savedAttribute);
     }
 
     @Override
@@ -424,22 +380,15 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         attribute.setDataType(request.dataType());
         attribute.setOptions(options);
         attribute.setSampleValue(request.sampleValue());
+        attribute.setFilterable(resolveIsFilterable(request.dataType(), request.isFilterable()));
 
         CategoryAttribute savedAttribute = categoryAttributeRepository.save(attribute);
 
-        log.info("Admin updated attribute for category id={}: attrId={}, name='{}', dataType={}",
-                categoryId, savedAttribute.getId(), savedAttribute.getName(), savedAttribute.getDataType());
+        log.info("Admin updated attribute for category id={}: attrId={}, name='{}', dataType={}, isFilterable={}",
+                categoryId, savedAttribute.getId(), savedAttribute.getName(), savedAttribute.getDataType(), savedAttribute.isFilterable());
 
         // 6. Map sang CategoryAttributeResponse
-        return new CategoryAttributeResponse(
-                savedAttribute.getId(),
-                savedAttribute.getName(),
-                savedAttribute.getDataType(),
-                savedAttribute.getOptions(),
-                savedAttribute.getSampleValue(),
-                savedAttribute.getCreatedAt(),
-                savedAttribute.getUpdatedAt()
-        );
+        return toAttributeResponse(savedAttribute);
     }
 
     @Override
@@ -528,5 +477,24 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
             }
         }
         return options;
+    }
+
+    private boolean resolveIsFilterable(CategoryAttributeDataType dataType, Boolean requested) {
+        if (requested != null) {
+            return requested;
+        }
+        return dataType == CategoryAttributeDataType.SELECT || dataType == CategoryAttributeDataType.BOOLEAN;
+    }
+
+    private String generateUniqueSlug(String name, UUID excludeCategoryId) {
+        String baseSlug = SlugUtils.slugify(name);
+        String candidate = baseSlug;
+        int suffix = 2;
+        while (excludeCategoryId == null
+                ? categoryRepository.existsBySlugIgnoreCase(candidate)
+                : categoryRepository.existsBySlugIgnoreCaseAndIdNot(candidate, excludeCategoryId)) {
+            candidate = baseSlug + "-" + suffix++;
+        }
+        return candidate;
     }
 }

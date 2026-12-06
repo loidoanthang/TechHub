@@ -22,6 +22,10 @@ public interface CategoryRepository extends JpaRepository<Category, UUID>, JpaSp
     boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);
     Optional<Category> findByNameIgnoreCase(String name);
 
+    boolean existsBySlugIgnoreCase(String slug);
+    boolean existsBySlugIgnoreCaseAndIdNot(String slug, UUID id);
+    Optional<Category> findBySlugAndIsDeletedFalse(String slug);
+
     Optional<Category> findByIdAndIsDeletedFalse(UUID id);
     boolean existsByIdAndIsDeletedFalse(UUID id);
     Page<Category> findByStatusAndIsDeletedFalse(CategoryStatus status, Pageable pageable);

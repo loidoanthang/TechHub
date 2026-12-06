@@ -9,6 +9,7 @@ import java.util.UUID;
 public record CategoryDetailResponse(
         UUID id,
         String name,
+        String slug,
         String description,
         CategoryStatus status,
         List<CategoryAttributeResponse> attributes,

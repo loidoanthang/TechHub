@@ -18,10 +18,21 @@ public record CreateCategoryAttributeRequest(
         List<String> options,
 
         @Size(max = 255, message = "Sample value cannot exceed 255 characters")
-        String sampleValue
+        String sampleValue,
+
+        Boolean isFilterable
 ) {
     public CreateCategoryAttributeRequest {
         name = name != null ? name.trim() : null;
         sampleValue = (sampleValue != null && !sampleValue.trim().isEmpty()) ? sampleValue.trim() : null;
+    }
+
+    public CreateCategoryAttributeRequest(
+            String name,
+            CategoryAttributeDataType dataType,
+            List<String> options,
+            String sampleValue
+    ) {
+        this(name, dataType, options, sampleValue, null);
     }
 }

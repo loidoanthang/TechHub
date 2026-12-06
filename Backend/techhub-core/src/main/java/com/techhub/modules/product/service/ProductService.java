@@ -22,6 +22,17 @@ public interface ProductService {
             int size
     );
 
+    PageResponse<ProductSummaryResponse> getProductsByCategorySlug(
+            String slug,
+            String brandName,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            List<String> specs,
+            String sortBy,
+            int page,
+            int size
+    );
+
     PublicProductDetailResponse getPublicProductBySlug(String slug);
 
     List<ProductSummaryResponse> getSimilarProducts(UUID productId);

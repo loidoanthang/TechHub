@@ -3,6 +3,7 @@ package com.techhub.modules.product.service;
 import com.techhub.common.PageResponse;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
+import com.techhub.modules.category.repository.CategoryRepository;
 import com.techhub.modules.product.dto.response.ProductSummaryResponse;
 import com.techhub.modules.product.repository.ProductImageRepository;
 import com.techhub.modules.product.repository.ProductRepository;
@@ -47,6 +48,9 @@ class ProductServiceImplTest {
 
     @Mock
     private ProductVariantRepository productVariantRepository;
+
+    @Mock
+    private CategoryRepository categoryRepository;
 
     @InjectMocks
     private ProductServiceImpl productService;
@@ -887,5 +891,87 @@ class ProductServiceImplTest {
         assertNotNull(result);
         assertEquals(1, result.size());
         assertNull(result.get(0).coverImageUrl());
+    }
+
+    @Test
+    @DisplayName("TC-36: getProductsByCategorySlug_Success_WithSpecsAndPriceAscSort")
+    void getProductsByCategorySlug_Success_WithSpecsAndPriceAscSort() {
+        category.setSlug("laptop-may-tinh");
+        Page<Product> page = new PageImpl<>(List.of(product1), PageRequest.of(0, 20), 1);
+
+        when(categoryRepository.findBySlugAndIsDeletedFalse("laptop-may-tinh"))
+                .thenReturn(Optional.of(category));
+        when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(page);
+        when(productImageRepository.findCoverImagesByProductIds(anyList()))
+                .thenReturn(List.<Object[]>of(new Object[]{product1.getId(), "https://cdn.techhub.com/p1.jpg"}));
+        when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList()))
+                .thenReturn(List.<Object[]>of(new Object[]{product1.getId(), 1L, new BigDecimal("27490000"), new BigDecimal("27490000"), 10L}));
+
+        PageResponse<ProductSummaryResponse> result = productService.getProductsByCategorySlug(
+                "laptop-may-tinh",
+                "Apple",
+                new BigDecimal("10000000"),
+                new BigDecimal("50000000"),
+                List.of("RAM:16GB", "RAM:32GB"),
+                "price_asc",
+                0,
+                20
+        );
+
+        assertNotNull(result);
+        assertEquals(1, result.content().size());
+        assertEquals("MacBook Air M3", result.content().get(0).name());
+        verify(categoryRepository).findBySlugAndIsDeletedFalse("laptop-may-tinh");
+        verify(productRepository).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("TC-37: getProductsByCategorySlug_CategoryNotFound_Throws404")
+    void getProductsByCategorySlug_CategoryNotFound_Throws404() {
+        when(categoryRepository.findBySlugAndIsDeletedFalse("missing-slug"))
+                .thenReturn(Optional.empty());
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                productService.getProductsByCategorySlug("missing-slug", null, null, null, null, "newest", 0, 20)
+        );
+
+        assertEquals(ErrorCode.CATEGORY_NOT_FOUND, ex.getErrorCode());
+        verify(productRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("TC-38: getProductsByCategorySlug_CategoryInactive_Throws400")
+    void getProductsByCategorySlug_CategoryInactive_Throws400() {
+        category.setSlug("laptop-cu");
+        category.setStatus(CategoryStatus.INACTIVE);
+        when(categoryRepository.findBySlugAndIsDeletedFalse("laptop-cu"))
+                .thenReturn(Optional.of(category));
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                productService.getProductsByCategorySlug("laptop-cu", null, null, null, null, "newest", 0, 20)
+        );
+
+        assertEquals(ErrorCode.CATEGORY_INACTIVE, ex.getErrorCode());
+        verify(productRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("TC-39: getProductsByCategorySlug_PopularSortRemoved_FallsBackToNewest")
+    void getProductsByCategorySlug_PopularSortRemoved_FallsBackToNewest() {
+        category.setSlug("laptop");
+        Page<Product> emptyPage = new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 20), 0);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+
+        when(categoryRepository.findBySlugAndIsDeletedFalse("laptop"))
+                .thenReturn(Optional.of(category));
+        when(productRepository.findAll(any(Specification.class), pageableCaptor.capture()))
+                .thenReturn(emptyPage);
+
+        productService.getProductsByCategorySlug("laptop", null, null, null, null, "popular", 0, 20);
+
+        Sort.Order createdAtOrder = pageableCaptor.getValue().getSort().getOrderFor("createdAt");
+        assertNotNull(createdAtOrder);
+        assertEquals(Sort.Direction.DESC, createdAtOrder.getDirection());
     }
 }

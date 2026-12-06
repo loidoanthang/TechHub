@@ -54,6 +54,10 @@ public class CategoryAttribute {
     @Column(name = "sample_value", length = 255)
     private String sampleValue;
 
+    @Column(name = "is_filterable", nullable = false, columnDefinition = "boolean not null default false")
+    @Builder.Default
+    private boolean isFilterable = false;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

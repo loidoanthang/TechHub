@@ -8,6 +8,8 @@ import com.techhub.modules.category.dto.response.CategoryAttributeResponse;
 import com.techhub.modules.category.dto.response.PublicCategoryResponse;
 import com.techhub.modules.category.enums.CategoryAttributeDataType;
 import com.techhub.modules.category.service.CategoryService;
+import com.techhub.modules.product.dto.response.ProductSummaryResponse;
+import com.techhub.modules.product.service.ProductService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -36,6 +39,9 @@ class CategoryControllerTest {
     @Mock
     private CategoryService categoryService;
 
+    @Mock
+    private ProductService productService;
+
     @InjectMocks
     private CategoryController categoryController;
 
@@ -46,6 +52,7 @@ class CategoryControllerTest {
         PublicCategoryResponse summary = new PublicCategoryResponse(
                 catId,
                 "Bàn phím cơ",
+                "ban-phim-co",
                 "Mô tả bàn phím"
         );
         PageResponse<PublicCategoryResponse> pageResponse = new PageResponse<>(
@@ -128,6 +135,7 @@ class CategoryControllerTest {
         PublicCategoryResponse item = new PublicCategoryResponse(
                 id,
                 "Chuột máy tính",
+                "chuot-may-tinh",
                 "Chuột văn phòng & gaming"
         );
         PageResponse<PublicCategoryResponse> pageResponse = new PageResponse<>(
@@ -147,11 +155,12 @@ class CategoryControllerTest {
         PublicCategoryResponse dataItem = response.getData().content().get(0);
         assertEquals(id, dataItem.id());
         assertEquals("Chuột máy tính", dataItem.name());
+        assertEquals("chuot-may-tinh", dataItem.slug());
         assertEquals("Chuột văn phòng & gaming", dataItem.description());
     }
 
     // =========================================================================
-    // Tests cho getCategoryAttributes (API 28: GET /api/categories/{id}/attributes)
+    // Tests cho getCategoryAttributes (GET /api/categories/{id}/attributes)
     // =========================================================================
 
     @Test
@@ -164,6 +173,7 @@ class CategoryControllerTest {
                 CategoryAttributeDataType.SELECT,
                 List.of("8GB", "16GB"),
                 "16GB",
+                true,
                 LocalDateTime.now(),
                 LocalDateTime.now()
         );
@@ -173,14 +183,15 @@ class CategoryControllerTest {
                 CategoryAttributeDataType.TEXT,
                 Collections.emptyList(),
                 "RTX 4060",
+                false,
                 LocalDateTime.now(),
                 LocalDateTime.now()
         );
 
-        when(categoryService.getCategoryAttributes(categoryId))
+        when(categoryService.getCategoryAttributes(categoryId, null))
                 .thenReturn(List.of(attr1, attr2));
 
-        ApiResponse<List<CategoryAttributeResponse>> response = categoryController.getCategoryAttributes(categoryId);
+        ApiResponse<List<CategoryAttributeResponse>> response = categoryController.getCategoryAttributes(categoryId, null);
 
         assertNotNull(response);
         assertTrue(response.isSuccess());
@@ -188,44 +199,46 @@ class CategoryControllerTest {
         assertNotNull(response.getData());
         assertEquals(2, response.getData().size());
         assertEquals("RAM", response.getData().get(0).name());
+        assertTrue(response.getData().get(0).isFilterable());
         assertEquals("GPU", response.getData().get(1).name());
-        verify(categoryService, times(1)).getCategoryAttributes(categoryId);
+        assertFalse(response.getData().get(1).isFilterable());
+        verify(categoryService, times(1)).getCategoryAttributes(categoryId, null);
     }
 
     @Test
     @DisplayName("TC-12: getCategoryAttributes_CategoryNotFound_Returns404")
     void getCategoryAttributes_CategoryNotFound_Returns404() {
         UUID categoryId = UUID.randomUUID();
-        when(categoryService.getCategoryAttributes(categoryId))
+        when(categoryService.getCategoryAttributes(categoryId, null))
                 .thenThrow(new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
-                categoryController.getCategoryAttributes(categoryId)
+                categoryController.getCategoryAttributes(categoryId, null)
         );
 
         assertEquals(ErrorCode.CATEGORY_NOT_FOUND, ex.getErrorCode());
-        verify(categoryService, times(1)).getCategoryAttributes(categoryId);
+        verify(categoryService, times(1)).getCategoryAttributes(categoryId, null);
     }
 
     @Test
     @DisplayName("TC-13: getCategoryAttributes_CategoryInactive_Returns400")
     void getCategoryAttributes_CategoryInactive_Returns400() {
         UUID categoryId = UUID.randomUUID();
-        when(categoryService.getCategoryAttributes(categoryId))
+        when(categoryService.getCategoryAttributes(categoryId, null))
                 .thenThrow(new BusinessException(ErrorCode.CATEGORY_INACTIVE));
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
-                categoryController.getCategoryAttributes(categoryId)
+                categoryController.getCategoryAttributes(categoryId, null)
         );
 
         assertEquals(ErrorCode.CATEGORY_INACTIVE, ex.getErrorCode());
-        verify(categoryService, times(1)).getCategoryAttributes(categoryId);
+        verify(categoryService, times(1)).getCategoryAttributes(categoryId, null);
     }
 
     @Test
     @DisplayName("TC-14: getCategoryAttributes_PublicAccess_NoPreAuthorizeAnnotation")
     void getCategoryAttributes_PublicAccess_NoPreAuthorizeAnnotation() throws NoSuchMethodException {
-        Method method = CategoryController.class.getMethod("getCategoryAttributes", UUID.class);
+        Method method = CategoryController.class.getMethod("getCategoryAttributes", UUID.class, Boolean.class);
 
         // Đảm bảo không có @PreAuthorize trên method
         assertFalse(method.isAnnotationPresent(PreAuthorize.class),
@@ -250,14 +263,15 @@ class CategoryControllerTest {
                 CategoryAttributeDataType.SELECT,
                 List.of("8GB", "16GB", "32GB"),
                 "16GB",
+                true,
                 now,
                 now
         );
 
-        when(categoryService.getCategoryAttributes(catId))
+        when(categoryService.getCategoryAttributes(catId, true))
                 .thenReturn(List.of(item));
 
-        ApiResponse<List<CategoryAttributeResponse>> response = categoryController.getCategoryAttributes(catId);
+        ApiResponse<List<CategoryAttributeResponse>> response = categoryController.getCategoryAttributes(catId, true);
 
         assertNotNull(response.getData());
         assertEquals(1, response.getData().size());
@@ -267,8 +281,80 @@ class CategoryControllerTest {
         assertEquals(CategoryAttributeDataType.SELECT, dataItem.dataType());
         assertEquals(List.of("8GB", "16GB", "32GB"), dataItem.options());
         assertEquals("16GB", dataItem.sampleValue());
+        assertTrue(dataItem.isFilterable());
         assertEquals(now, dataItem.createdAt());
         assertEquals(now, dataItem.updatedAt());
+    }
+
+    // =========================================================================
+    // Tests cho getCategoryProducts (GET /api/categories/{slug})
+    // =========================================================================
+
+    @Test
+    @DisplayName("TC-16: getCategoryProducts_PublicAccess_Success")
+    void getCategoryProducts_PublicAccess_Success() {
+        ProductSummaryResponse item = new ProductSummaryResponse(
+                UUID.randomUUID(),
+                "MacBook Pro 14",
+                "macbook-pro-14",
+                "Apple",
+                UUID.randomUUID(),
+                "Laptop & Máy tính",
+                UUID.randomUUID(),
+                "Apple Store",
+                "apple-store",
+                false,
+                "https://cdn.techhub.com/mbp.jpg",
+                new BigDecimal("49990000"),
+                true,
+                LocalDateTime.now()
+        );
+        PageResponse<ProductSummaryResponse> page = new PageResponse<>(List.of(item), 0, 20, 1, 1, true);
+        List<String> specs = List.of("RAM:18GB Unified Memory");
+
+        when(productService.getProductsByCategorySlug(
+                "laptop-may-tinh", "Apple", new BigDecimal("10000000"), new BigDecimal("60000000"),
+                specs, "price_asc", 0, 20
+        )).thenReturn(page);
+
+        ApiResponse<PageResponse<ProductSummaryResponse>> response = categoryController.getCategoryProducts(
+                "laptop-may-tinh", "Apple", new BigDecimal("10000000"), new BigDecimal("60000000"),
+                specs, "price_asc", 0, 20
+        );
+
+        assertNotNull(response);
+        assertTrue(response.isSuccess());
+        assertEquals("Fetched category products successfully", response.getMessage());
+        assertEquals(1, response.getData().content().size());
+        verify(productService).getProductsByCategorySlug(
+                "laptop-may-tinh", "Apple", new BigDecimal("10000000"), new BigDecimal("60000000"),
+                specs, "price_asc", 0, 20
+        );
+    }
+
+    @Test
+    @DisplayName("TC-17: getCategoryProducts_PublicAccess_NoPreAuthorizeAndMappingCheck")
+    void getCategoryProducts_PublicAccess_NoPreAuthorizeAndMappingCheck() throws NoSuchMethodException {
+        Method method = CategoryController.class.getMethod(
+                "getCategoryProducts",
+                String.class, String.class, BigDecimal.class, BigDecimal.class, List.class, String.class, int.class, int.class
+        );
+        assertFalse(method.isAnnotationPresent(PreAuthorize.class));
+        assertTrue(method.isAnnotationPresent(GetMapping.class));
+        assertArrayEquals(new String[]{"/{slug}"}, method.getAnnotation(GetMapping.class).value());
+    }
+
+    @Test
+    @DisplayName("TC-18: getCategoryProducts_CategoryNotFound_Throws404")
+    void getCategoryProducts_CategoryNotFound_Throws404() {
+        when(productService.getProductsByCategorySlug("unknown", null, null, null, null, "newest", 0, 20))
+                .thenThrow(new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                categoryController.getCategoryProducts("unknown", null, null, null, null, "newest", 0, 20)
+        );
+
+        assertEquals(ErrorCode.CATEGORY_NOT_FOUND, ex.getErrorCode());
     }
 }
 

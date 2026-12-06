@@ -2,6 +2,7 @@ package com.techhub.modules.product.specification;
 
 import com.techhub.modules.product.entity.Product;
 import com.techhub.modules.product.entity.ProductVariant;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.domain.Specification;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import com.techhub.modules.category.enums.CategoryStatus;
 import com.techhub.modules.product.enums.ProductApprovalStatus;
@@ -31,6 +33,19 @@ public final class ProductSpecification {
             Boolean inStockOnly,
             String sortBy
     ) {
+        return filterPublicProducts(keyword, categoryId, brandName, minPrice, maxPrice, inStockOnly, null, sortBy);
+    }
+
+    public static Specification<Product> filterPublicProducts(
+            String keyword,
+            UUID categoryId,
+            String brandName,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Boolean inStockOnly,
+            Map<String, List<String>> specs,
+            String sortBy
+    ) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
@@ -45,8 +60,9 @@ public final class ProductSpecification {
             predicates.add(cb.isFalse(root.get("isSuspended")));
             predicates.add(cb.isFalse(root.get("isDeleted")));
 
-            // Category status = ACTIVE (BR-11A)
+            // Category status = ACTIVE and not soft-deleted (BR-11A)
             predicates.add(cb.equal(root.get("category").get("status"), CategoryStatus.ACTIVE));
+            predicates.add(cb.isFalse(root.get("category").get("isDeleted")));
 
             // Shop status IN (ACTIVE, PAUSED) (BR-07)
             predicates.add(root.get("shop").get("status").in(ShopStatus.ACTIVE, ShopStatus.PAUSED));
@@ -114,6 +130,32 @@ public final class ProductSpecification {
                         cb.greaterThan(pvStock.get("stockQuantity"), 0)
                 );
                 predicates.add(cb.exists(stockSub));
+            }
+
+            // Dynamic technical specs JSON filter on products.attributes (PostgreSQL json_extract_path_text)
+            if (specs != null && !specs.isEmpty()) {
+                for (Map.Entry<String, List<String>> entry : specs.entrySet()) {
+                    String attrName = entry.getKey();
+                    List<String> attrValues = entry.getValue();
+                    if (attrName == null || attrName.isBlank() || attrValues == null || attrValues.isEmpty()) {
+                        continue;
+                    }
+                    Expression<String> jsonValExpr = cb.function(
+                            "json_extract_path_text",
+                            String.class,
+                            root.get("attributes"),
+                            cb.literal(attrName)
+                    );
+                    List<Predicate> valuePredicates = new ArrayList<>();
+                    for (String val : attrValues) {
+                        if (val != null && !val.isBlank()) {
+                            valuePredicates.add(cb.equal(cb.lower(jsonValExpr), val.trim().toLowerCase()));
+                        }
+                    }
+                    if (!valuePredicates.isEmpty()) {
+                        predicates.add(cb.or(valuePredicates.toArray(new Predicate[0])));
+                    }
+                }
             }
 
             // 3. Sorting by active variant price if requested (only for selectQuery, NOT countQuery)

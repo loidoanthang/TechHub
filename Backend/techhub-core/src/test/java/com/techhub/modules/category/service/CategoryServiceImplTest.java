@@ -223,7 +223,7 @@ class CategoryServiceImplTest {
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(List.of(attr1, attr2, attr3));
 
-        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId);
+        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId, null);
 
         assertNotNull(result);
         assertEquals(3, result.size());
@@ -253,7 +253,7 @@ class CategoryServiceImplTest {
         when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
-                categoryService.getCategoryAttributes(categoryId)
+                categoryService.getCategoryAttributes(categoryId, null)
         );
 
         assertEquals(ErrorCode.CATEGORY_NOT_FOUND, ex.getErrorCode());
@@ -273,7 +273,7 @@ class CategoryServiceImplTest {
         when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(inactiveCategory));
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
-                categoryService.getCategoryAttributes(categoryId)
+                categoryService.getCategoryAttributes(categoryId, null)
         );
 
         assertEquals(ErrorCode.CATEGORY_INACTIVE, ex.getErrorCode());
@@ -294,7 +294,7 @@ class CategoryServiceImplTest {
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(Collections.emptyList());
 
-        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId);
+        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId, null);
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
@@ -325,7 +325,7 @@ class CategoryServiceImplTest {
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(List.of(attr));
 
-        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId);
+        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId, null);
 
         assertNotNull(result);
         assertEquals(1, result.size());
@@ -358,7 +358,7 @@ class CategoryServiceImplTest {
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(List.of(attr));
 
-        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId);
+        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId, null);
 
         assertEquals(1, result.size());
         assertEquals(3, result.get(0).options().size());
@@ -379,7 +379,7 @@ class CategoryServiceImplTest {
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(Collections.emptyList());
 
-        categoryService.getCategoryAttributes(categoryId);
+        categoryService.getCategoryAttributes(categoryId, null);
 
         verify(categoryAttributeRepository, times(1)).findByCategoryIdOrderByCreatedAtAsc(categoryId);
     }
@@ -409,7 +409,7 @@ class CategoryServiceImplTest {
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(List.of(attr));
 
-        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId);
+        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId, null);
 
         assertEquals("RTX 4060", result.get(0).sampleValue());
     }
@@ -442,7 +442,7 @@ class CategoryServiceImplTest {
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(attributes);
 
-        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId);
+        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId, null);
 
         assertEquals(5, result.size());
         verify(categoryRepository, times(1)).findByIdAndIsDeletedFalse(categoryId);
@@ -479,13 +479,47 @@ class CategoryServiceImplTest {
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
                 .thenReturn(List.of(textAttr, numAttr, boolAttr, selectAttr));
 
-        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId);
+        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId, null);
 
         assertEquals(4, result.size());
         assertEquals(CategoryAttributeDataType.TEXT, result.get(0).dataType());
         assertEquals(CategoryAttributeDataType.NUMBER, result.get(1).dataType());
         assertEquals(CategoryAttributeDataType.BOOLEAN, result.get(2).dataType());
         assertEquals(CategoryAttributeDataType.SELECT, result.get(3).dataType());
+    }
+
+    @Test
+    @DisplayName("TC-11: getCategoryAttributes_FilterableOnlyTrue_ReturnsOnlyFilterableAttributes")
+    void getCategoryAttributes_FilterableOnlyTrue_ReturnsOnlyFilterableAttributes() {
+        UUID categoryId = UUID.randomUUID();
+        Category category = Category.builder()
+                .id(categoryId)
+                .name("Laptop")
+                .slug("laptop")
+                .status(CategoryStatus.ACTIVE)
+                .build();
+
+        CategoryAttribute ramAttr = CategoryAttribute.builder()
+                .id(UUID.randomUUID())
+                .category(category)
+                .name("RAM")
+                .dataType(CategoryAttributeDataType.SELECT)
+                .options(List.of("8GB", "16GB"))
+                .isFilterable(true)
+                .build();
+
+        when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(category));
+        when(categoryAttributeRepository.findByCategoryIdAndIsFilterableTrueOrderByCreatedAtAsc(categoryId))
+                .thenReturn(List.of(ramAttr));
+
+        List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId, true);
+
+        assertEquals(1, result.size());
+        assertEquals("RAM", result.get(0).name());
+        assertTrue(result.get(0).isFilterable());
+        verify(categoryAttributeRepository, times(1))
+                .findByCategoryIdAndIsFilterableTrueOrderByCreatedAtAsc(categoryId);
+        verify(categoryAttributeRepository, never()).findByCategoryIdOrderByCreatedAtAsc(any());
     }
 }
 

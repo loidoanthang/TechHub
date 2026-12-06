@@ -69,9 +69,10 @@ class AdminCategoryControllerTest {
         CategoryDetailResponse detailResponse = new CategoryDetailResponse(
                 categoryId,
                 "Điện thoại",
+                "dien-thoai",
                 "Mô tả",
                 CategoryStatus.ACTIVE,
-                List.of(new CategoryAttributeResponse(UUID.randomUUID(), "Chipset", CategoryAttributeDataType.TEXT, null, "A16", LocalDateTime.now(), LocalDateTime.now())),
+                List.of(new CategoryAttributeResponse(UUID.randomUUID(), "Chipset", CategoryAttributeDataType.TEXT, null, "A16", false, LocalDateTime.now(), LocalDateTime.now())),
                 LocalDateTime.now(),
                 LocalDateTime.now()
         );
@@ -189,6 +190,7 @@ class AdminCategoryControllerTest {
         com.techhub.modules.category.dto.response.CategorySummaryResponse summary = new com.techhub.modules.category.dto.response.CategorySummaryResponse(
                 UUID.randomUUID(),
                 "Điện thoại",
+                "dien-thoai",
                 "Mô tả",
                 CategoryStatus.ACTIVE,
                 4L,
@@ -225,6 +227,7 @@ class AdminCategoryControllerTest {
         CategoryDetailResponse detail = new CategoryDetailResponse(
                 categoryId,
                 "Điện thoại & Phụ kiện",
+                "dien-thoai-phu-kien",
                 "Mô tả chi tiết",
                 CategoryStatus.ACTIVE,
                 List.of(
@@ -234,6 +237,7 @@ class AdminCategoryControllerTest {
                                 CategoryAttributeDataType.SELECT,
                                 List.of("4GB", "8GB"),
                                 "8GB",
+                                true,
                                 LocalDateTime.now(),
                                 LocalDateTime.now()
                         )
@@ -287,6 +291,7 @@ class AdminCategoryControllerTest {
         CategoryDetailResponse detail = new CategoryDetailResponse(
                 categoryId,
                 "Laptop Mới",
+                "laptop-moi",
                 "Mô tả mới",
                 CategoryStatus.ACTIVE,
                 List.of(),
@@ -407,6 +412,7 @@ class AdminCategoryControllerTest {
                 CategoryAttributeDataType.SELECT,
                 List.of("Bluetooth 5.0", "Bluetooth 5.2"),
                 "Bluetooth 5.2",
+                true,
                 LocalDateTime.now(),
                 LocalDateTime.now()
         );
@@ -568,6 +574,7 @@ class AdminCategoryControllerTest {
                 CategoryAttributeDataType.SELECT,
                 List.of("8GB", "16GB", "32GB"),
                 "16GB",
+                true,
                 LocalDateTime.now(),
                 LocalDateTime.now()
         );
@@ -831,6 +838,7 @@ class AdminCategoryControllerTest {
         CategoryDetailResponse detail = new CategoryDetailResponse(
                 categoryId,
                 "Laptop & Máy tính",
+                "laptop-may-tinh",
                 "Mô tả laptop",
                 CategoryStatus.INACTIVE,
                 List.of(),

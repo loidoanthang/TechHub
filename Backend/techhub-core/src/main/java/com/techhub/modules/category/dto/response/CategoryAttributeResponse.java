@@ -12,6 +12,7 @@ public record CategoryAttributeResponse(
         CategoryAttributeDataType dataType,
         List<String> options,
         String sampleValue,
+        boolean isFilterable,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {}
