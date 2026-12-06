@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 
 export interface SelectDropdownOption {
@@ -41,7 +42,9 @@ export function SelectDropdown({
   leadingIcon,
 }: SelectDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const generatedId = useId();
   const listboxId = `${id || generatedId}-listbox`;
 
@@ -52,9 +55,11 @@ export function SelectDropdown({
     if (!isOpen) return;
 
     const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
       if (
         containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
+        !containerRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
       ) {
         setIsOpen(false);
       }
@@ -66,20 +71,24 @@ export function SelectDropdown({
       }
     };
 
+    const handleScrollOrResize = (event: Event) => {
+      if (menuRef.current && menuRef.current.contains(event.target as Node)) {
+        return;
+      }
+      setIsOpen(false);
+    };
+
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleScrollOrResize, true);
+    window.addEventListener("resize", handleScrollOrResize);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleScrollOrResize, true);
+      window.removeEventListener("resize", handleScrollOrResize);
     };
   }, [isOpen]);
-
-  const positionClasses =
-    placement === "top"
-      ? "bottom-full mb-1.5"
-      : "top-full mt-1.5";
-
-  const alignClasses = align === "right" ? "right-0" : "left-0";
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -92,7 +101,25 @@ export function SelectDropdown({
         aria-expanded={isOpen}
         aria-controls={isOpen ? listboxId : undefined}
         onClick={() => {
-          if (!disabled) setIsOpen((prev) => !prev);
+          if (disabled) return;
+          if (!isOpen && containerRef.current) {
+            const rect = containerRef.current.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom;
+            const openTop =
+              placement === "top" || (spaceBelow < 220 && rect.top > 220);
+
+            setMenuStyle({
+              position: "fixed",
+              minWidth: rect.width,
+              ...(align === "right"
+                ? { right: window.innerWidth - rect.right }
+                : { left: rect.left }),
+              ...(openTop
+                ? { bottom: window.innerHeight - rect.top + 6 }
+                : { top: rect.bottom + 6 }),
+            });
+          }
+          setIsOpen((prev) => !prev);
         }}
         className={`w-full flex items-center justify-between gap-2 text-left transition-colors ${
           disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
@@ -115,44 +142,49 @@ export function SelectDropdown({
         />
       </button>
 
-      {isOpen && (
-        <div
-          id={listboxId}
-          role="listbox"
-          aria-label={ariaLabel}
-          className={`absolute ${positionClasses} ${alignClasses} min-w-full w-max max-w-[min(22rem,calc(100vw-2rem))] max-h-64 overflow-y-auto bg-white rounded-xl border border-[#dce9ff] shadow-[0_12px_30px_-8px_rgba(11,28,48,0.14)] py-1.5 z-40 animate-in fade-in zoom-in-95 duration-150 ${menuClassName}`}
-        >
-          {options.map((opt) => {
-            const isSelected = opt.value === value;
-            return (
-              <button
-                key={`${opt.value}-${opt.label}`}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                disabled={opt.disabled}
-                onClick={() => {
-                  if (opt.disabled) return;
-                  onChange(opt.value);
-                  setIsOpen(false);
-                }}
-                className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-3 transition-colors ${
-                  opt.disabled
-                    ? "opacity-40 cursor-not-allowed text-slate-400"
-                    : isSelected
-                    ? "bg-[#eff4ff] text-[#0045cc] font-bold cursor-pointer"
-                    : "text-[#434656] hover:bg-[#f8f9ff] hover:text-[#0b1c30] font-medium cursor-pointer"
-                }`}
-              >
-                <span className="truncate">{opt.label}</span>
-                {isSelected && (
-                  <Check className="w-3.5 h-3.5 text-[#0045cc] shrink-0" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {isOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={menuRef}
+            id={listboxId}
+            role="listbox"
+            aria-label={ariaLabel}
+            style={menuStyle}
+            className={`w-max max-w-[min(22rem,calc(100vw-2rem))] max-h-64 overflow-y-auto bg-white rounded-xl border border-[#dce9ff] shadow-[0_12px_30px_-8px_rgba(11,28,48,0.14)] py-1.5 z-[70] animate-in fade-in zoom-in-95 duration-150 ${menuClassName}`}
+          >
+            {options.map((opt) => {
+              const isSelected = opt.value === value;
+              return (
+                <button
+                  key={`${opt.value}-${opt.label}`}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  disabled={opt.disabled}
+                  onClick={() => {
+                    if (opt.disabled) return;
+                    onChange(opt.value);
+                    setIsOpen(false);
+                  }}
+                  className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-3 transition-colors ${
+                    opt.disabled
+                      ? "opacity-40 cursor-not-allowed text-slate-400"
+                      : isSelected
+                      ? "bg-[#eff4ff] text-[#0045cc] font-bold cursor-pointer"
+                      : "text-[#434656] hover:bg-[#f8f9ff] hover:text-[#0b1c30] font-medium cursor-pointer"
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {isSelected && (
+                    <Check className="w-3.5 h-3.5 text-[#0045cc] shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -153,9 +153,6 @@ export function ProductVariantsCard({
                 {variants.length} Phân loại (Tối đa 50)
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">
-              Thiết lập mã phân loại (SKU), mức giá niêm yết và số lượng hàng sẵn sàng giao trong kho
-            </p>
           </div>
         </div>
 

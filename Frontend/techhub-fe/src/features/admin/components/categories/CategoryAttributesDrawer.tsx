@@ -25,6 +25,8 @@ import {
 } from "../../schemas/categorySchema";
 import type { CategoryAttributeResponse } from "@/types/adminCatalog";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
+import { SelectOptionsInput } from "@/components/shared/SelectOptionsInput";
+import { ConfirmDeleteModal } from "@/components/shared/ConfirmDeleteModal";
 
 interface CategoryAttributesDrawerProps {
   categoryId: string | null;
@@ -48,6 +50,8 @@ export function CategoryAttributesDrawer({
     useState<CategoryAttributeResponse | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [deleteConfirmAttr, setDeleteConfirmAttr] =
+    useState<CategoryAttributeResponse | null>(null);
 
   useAdminDialogA11y(Boolean(categoryId), onClose);
 
@@ -140,23 +144,136 @@ export function CategoryAttributesDrawer({
     }
   };
 
-  const handleDeleteAttr = async (attr: CategoryAttributeResponse) => {
+  const handleDeleteAttr = (attr: CategoryAttributeResponse) => {
+    setDeleteConfirmAttr(attr);
+  };
+
+  const confirmDeleteAttr = async () => {
+    if (!deleteConfirmAttr) return;
     setServerError(null);
     try {
       await deleteAttrMutation.mutateAsync({
         categoryId,
-        attributeId: attr.id,
+        attributeId: deleteConfirmAttr.id,
       });
-      onActionSuccess?.(`Đã xóa thuộc tính "${attr.name}".`);
+      onActionSuccess?.(`Đã xóa thuộc tính "${deleteConfirmAttr.name}".`);
+      setDeleteConfirmAttr(null);
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Không thể xóa thuộc tính này.";
       setServerError(msg);
+      setDeleteConfirmAttr(null);
     }
   };
 
   const attrs = category?.attributes || [];
+
+  const renderAttrForm = (key?: string) => (
+    <form
+      key={key}
+      onSubmit={handleSubmit(handleAttrSubmit)}
+      className="p-4 rounded-2xl bg-[#eff4ff]/70 border border-[#0045cc]/20 flex flex-col gap-3 animate-in fade-in"
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-extrabold text-[#0b1c30]">
+          {editingAttr
+            ? `Chỉnh sửa "${editingAttr.name}"`
+            : "Thêm thuộc tính kỹ thuật mới"}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setShowAddForm(false);
+            setEditingAttr(null);
+          }}
+          className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+        >
+          Đóng
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="flex flex-col gap-1">
+          <input
+            type="text"
+            {...register("name")}
+            placeholder="Tên thuộc tính *"
+            className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#0045cc]"
+          />
+          {errors.name && (
+            <p className="text-[10px] text-rose-600">{errors.name.message}</p>
+          )}
+        </div>
+
+        <SelectDropdown
+          value={watch("dataType")}
+          ariaLabel="Kiểu dữ liệu thuộc tính"
+          onChange={(val) =>
+            setValue(
+              "dataType",
+              val as CategoryAttributeFormValues["dataType"],
+              { shouldValidate: true }
+            )
+          }
+          buttonClassName="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
+          options={[
+            { value: "TEXT", label: "Văn bản (TEXT)" },
+            { value: "NUMBER", label: "Số (NUMBER)" },
+            { value: "SELECT", label: "Danh sách chọn (SELECT)" },
+          ]}
+        />
+      </div>
+
+      {watchedType === "SELECT" && (
+        <div className="flex flex-col gap-1">
+          <SelectOptionsInput
+            value={watch("optionsText") || ""}
+            onChange={(val) =>
+              setValue("optionsText", val, { shouldValidate: true })
+            }
+            placeholder="Nhập lựa chọn rồi nhấn Enter hoặc Thêm"
+          />
+          {errors.optionsText && (
+            <p className="text-[10px] text-rose-600">
+              {errors.optionsText.message}
+            </p>
+          )}
+        </div>
+      )}
+
+      <input
+        type="text"
+        {...register("sampleValue")}
+        placeholder="Giá trị mẫu gợi ý cho Seller (không bắt buộc)"
+        className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#0045cc]"
+      />
+
+      <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+        <input
+          type="checkbox"
+          {...register("isFilterable")}
+          className="rounded border-slate-300 text-[#0045cc] focus:ring-[#0045cc]"
+        />
+        <span>Cho phép lọc ở trang danh mục (Filterable)</span>
+      </label>
+
+      <div className="flex justify-end gap-2">
+        <button
+          type="submit"
+          disabled={
+            createAttrMutation.isPending || updateAttrMutation.isPending
+          }
+          className="px-4 py-2 rounded-xl bg-[#0045cc] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {(createAttrMutation.isPending || updateAttrMutation.isPending) && (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          )}
+          <span>{editingAttr ? "Cập nhật" : "Thêm mới"}</span>
+        </button>
+      </div>
+    </form>
+  );
 
   return (
     <div
@@ -244,118 +361,15 @@ export function CategoryAttributesDrawer({
                 )}
               </div>
 
-              {/* Add / Edit Inline Form */}
-              {showAddForm && (
-                <form
-                  onSubmit={handleSubmit(handleAttrSubmit)}
-                  className="p-4 rounded-2xl bg-[#eff4ff]/70 border border-[#0045cc]/20 flex flex-col gap-3 animate-in fade-in"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-[#0b1c30]">
-                      {editingAttr
-                        ? `Chỉnh sửa "${editingAttr.name}"`
-                        : "Thêm thuộc tính kỹ thuật mới"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAddForm(false);
-                        setEditingAttr(null);
-                      }}
-                      className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
-                    >
-                      Đóng
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="flex flex-col gap-1">
-                      <input
-                        type="text"
-                        {...register("name")}
-                        placeholder="Tên thuộc tính *"
-                        className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs"
-                      />
-                      {errors.name && (
-                        <p className="text-[10px] text-rose-600">
-                          {errors.name.message}
-                        </p>
-                      )}
-                    </div>
-
-                    <SelectDropdown
-                      value={watch("dataType")}
-                      ariaLabel="Kiểu dữ liệu thuộc tính"
-                      onChange={(val) =>
-                        setValue(
-                          "dataType",
-                          val as CategoryAttributeFormValues["dataType"],
-                          { shouldValidate: true }
-                        )
-                      }
-                      buttonClassName="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
-                      options={[
-                        { value: "TEXT", label: "TEXT (Văn bản)" },
-                        { value: "NUMBER", label: "NUMBER (Số)" },
-                        { value: "SELECT", label: "SELECT (Danh sách chọn)" },
-                      ]}
-                    />
-                  </div>
-
-                  {watchedType === "SELECT" && (
-                    <div className="flex flex-col gap-1">
-                      <input
-                        type="text"
-                        {...register("optionsText")}
-                        placeholder="Các lựa chọn (ngăn cách dấu phẩy)"
-                        className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs"
-                      />
-                      {errors.optionsText && (
-                        <p className="text-[10px] text-rose-600">
-                          {errors.optionsText.message}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  <input
-                    type="text"
-                    {...register("sampleValue")}
-                    placeholder="Giá trị mẫu gợi ý cho Seller (không bắt buộc)"
-                    className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs"
-                  />
-
-                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      {...register("isFilterable")}
-                      className="rounded border-slate-300 text-[#0045cc] focus:ring-[#0045cc]"
-                    />
-                    <span>Cho phép lọc ở trang danh mục (Filterable)</span>
-                  </label>
-
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="submit"
-                      disabled={
-                        createAttrMutation.isPending ||
-                        updateAttrMutation.isPending
-                      }
-                      className="px-4 py-2 rounded-xl bg-[#0045cc] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      {(createAttrMutation.isPending ||
-                        updateAttrMutation.isPending) && (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      )}
-                      <span>{editingAttr ? "Cập nhật" : "Thêm mới"}</span>
-                    </button>
-                  </div>
-                </form>
-              )}
+              {/* Add Inline Form (only when creating new) */}
+              {showAddForm && !editingAttr && renderAttrForm()}
 
               {/* Attribute Cards */}
               <div className="flex flex-col gap-2.5">
-                {attrs.map((attr) => (
+                {attrs.map((attr) =>
+                  showAddForm && editingAttr?.id === attr.id ? (
+                    renderAttrForm(attr.id)
+                  ) : (
                   <div
                     key={attr.id}
                     className="p-3.5 rounded-xl border border-slate-200 bg-white flex items-start justify-between gap-3"
@@ -423,6 +437,15 @@ export function CategoryAttributesDrawer({
           )}
         </div>
       </div>
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteConfirmAttr)}
+        title="Xác nhận xóa thuộc tính"
+        description={`Bạn có chắc chắn muốn xóa thuộc tính "${deleteConfirmAttr?.name || ""}"? Hành động này không thể hoàn tác.`}
+        confirmLabel="Xóa thuộc tính"
+        isPending={deleteAttrMutation.isPending}
+        onClose={() => setDeleteConfirmAttr(null)}
+        onConfirm={confirmDeleteAttr}
+      />
     </div>
   );
 }

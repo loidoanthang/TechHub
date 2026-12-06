@@ -24,6 +24,7 @@ import {
 import { useAdminDialogA11y } from "../../hooks/useAdminDialogA11y";
 import type { CategorySummaryResponse } from "@/types/adminCatalog";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
+import { SelectOptionsInput } from "@/components/shared/SelectOptionsInput";
 
 interface CategoryFormModalProps {
   isOpen: boolean;
@@ -215,7 +216,7 @@ export function CategoryFormModal({
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-slate-700">
-                  Mô tả ngắn
+                  Mô tả danh mục
                 </label>
                 <textarea
                   rows={3}
@@ -233,7 +234,7 @@ export function CategoryFormModal({
             <form
               id="category-create-form"
               onSubmit={createForm.handleSubmit(onCreateSubmit)}
-              className="flex flex-col gap-5"
+              className="flex flex-col gap-5 pb-28"
             >
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-slate-700">
@@ -266,7 +267,7 @@ export function CategoryFormModal({
 
               {/* Dynamic Attributes */}
               <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <label className="text-xs font-bold text-slate-800">
                       Thuộc tính kỹ thuật mẫu (Tối thiểu 1){" "}
@@ -320,6 +321,7 @@ export function CategoryFormModal({
                             <button
                               type="button"
                               onClick={() => remove(index)}
+                              aria-label={`Xóa thuộc tính ${index + 1}`}
                               className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -335,7 +337,7 @@ export function CategoryFormModal({
                                 `attributes.${index}.name`
                               )}
                               placeholder="Tên (VD: Dung lượng VRAM)"
-                              className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs"
+                              className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#0045cc]"
                             />
                             {attrErrors?.name && (
                               <p className="text-[10px] text-rose-600">
@@ -368,19 +370,22 @@ export function CategoryFormModal({
                               `attributes.${index}.sampleValue`
                             )}
                             placeholder="Mẫu (VD: 16GB GDDR6X)"
-                            className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs"
+                            className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#0045cc]"
                           />
                         </div>
 
                         {attrType === "SELECT" && (
                           <div className="flex flex-col gap-1">
-                            <input
-                              type="text"
-                              {...createForm.register(
-                                `attributes.${index}.optionsText`
-                              )}
-                              placeholder="Các lựa chọn ngăn cách dấu phẩy (VD: Đen, Trắng, Bạc)"
-                              className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs"
+                            <SelectOptionsInput
+                              value={createForm.watch(`attributes.${index}.optionsText`) || ""}
+                              onChange={(val) =>
+                                createForm.setValue(
+                                  `attributes.${index}.optionsText`,
+                                  val,
+                                  { shouldValidate: true }
+                                )
+                              }
+                              placeholder="Nhập lựa chọn (VD: Đen) rồi nhấn Enter hoặc Thêm"
                             />
                             {attrErrors?.optionsText && (
                               <p className="text-[10px] text-rose-600">
@@ -411,7 +416,7 @@ export function CategoryFormModal({
             type="submit"
             form={isEdit ? "category-edit-form" : "category-create-form"}
             disabled={isPending}
-            className="px-5 py-2 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+            className="px-5 py-2 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             <span>{isEdit ? "Lưu Thay Đổi" : "Tạo Danh Mục"}</span>

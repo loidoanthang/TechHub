@@ -9,6 +9,8 @@ export const PRODUCT_KEYS = {
   recentlyViewed: () => ["products", "recently-viewed"] as const,
   categories: (params?: { page?: number; size?: number }) =>
     ["categories", params] as const,
+  categoriesPage: (params?: { page?: number; size?: number }) =>
+    ["categories", "page", params] as const,
   categoryProducts: (slug: string, params?: CategoryProductsParams) =>
     ["categories", "slug", slug, params] as const,
   categoryAttributes: (id: string, filterableOnly?: boolean) =>
@@ -54,7 +56,7 @@ export function useCategoriesPageQuery(params?: {
   size?: number;
 }) {
   return useQuery({
-    queryKey: PRODUCT_KEYS.categories(params),
+    queryKey: PRODUCT_KEYS.categoriesPage(params),
     queryFn: async () => {
       const res = await productApi.getCategories(params);
       return res.data;

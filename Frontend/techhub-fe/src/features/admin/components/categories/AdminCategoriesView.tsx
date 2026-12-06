@@ -21,6 +21,8 @@ import {
 } from "../../hooks/useAdminOperations";
 import { CategoryFormModal } from "./CategoryFormModal";
 import { CategoryAttributesDrawer } from "./CategoryAttributesDrawer";
+import { ConfirmDeleteModal } from "@/components/shared/ConfirmDeleteModal";
+import { toast } from "@/lib/toast";
 import { AdminTablePagination } from "../shared/AdminTablePagination";
 import { AdminCategoryMobileCard } from "./AdminCategoryMobileCard";
 import { useAdminDialogA11y } from "../../hooks/useAdminDialogA11y";
@@ -42,6 +44,8 @@ export function AdminCategoriesView() {
     string | null
   >(null);
   const [hibernateConfirmCat, setHibernateConfirmCat] =
+    useState<CategorySummaryResponse | null>(null);
+  const [deleteConfirmCat, setDeleteConfirmCat] =
     useState<CategorySummaryResponse | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -70,9 +74,7 @@ export function AdminCategoriesView() {
   const deleteMutation = useDeleteCategoryMutation();
 
   const handleSuccess = (msg: string) => {
-    setErrorMsg(null);
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 4000);
+    toast.success(msg);
   };
 
   const handleToggleStatus = async (cat: CategorySummaryResponse) => {
@@ -92,7 +94,7 @@ export function AdminCategoriesView() {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Cập nhật trạng thái thất bại.";
-      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -111,22 +113,29 @@ export function AdminCategoriesView() {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Thao tác thất bại.";
-      setErrorMsg(msg);
+      toast.error(msg);
       setHibernateConfirmCat(null);
     }
   };
 
-  const handleDeleteCategory = async (cat: CategorySummaryResponse) => {
+  const handleDeleteCategory = (cat: CategorySummaryResponse) => {
+    setDeleteConfirmCat(cat);
+  };
+
+  const confirmDeleteCategory = async () => {
+    if (!deleteConfirmCat) return;
     setErrorMsg(null);
     try {
-      await deleteMutation.mutateAsync(cat.id);
-      handleSuccess(`Đã xóa danh mục "${cat.name}".`);
+      await deleteMutation.mutateAsync(deleteConfirmCat.id);
+      handleSuccess(`Đã xóa danh mục "${deleteConfirmCat.name}".`);
+      setDeleteConfirmCat(null);
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message ||
         "Không thể xóa danh mục này (vẫn còn sản phẩm trực thuộc).";
-      setErrorMsg(msg);
+      toast.error(msg);
+      setDeleteConfirmCat(null);
     }
   };
 
@@ -156,20 +165,6 @@ export function AdminCategoriesView() {
           <span>Tạo Danh mục Mới</span>
         </button>
       </div>
-
-      {/* Feedbacks */}
-      {toastMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-      {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
 
       {/* Filters */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-2xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
@@ -351,6 +346,16 @@ export function AdminCategoriesView() {
           />
         </div>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteConfirmCat)}
+        title="Xác nhận xóa danh mục"
+        description={`Bạn có chắc chắn muốn xóa danh mục "${deleteConfirmCat?.name || ""}"? Hành động này không thể hoàn tác.`}
+        confirmLabel="Xóa danh mục"
+        isPending={deleteMutation.isPending}
+        onClose={() => setDeleteConfirmCat(null)}
+        onConfirm={confirmDeleteCategory}
+      />
 
       {/* Hibernation Confirmation Modal */}
       {hibernateConfirmCat && (

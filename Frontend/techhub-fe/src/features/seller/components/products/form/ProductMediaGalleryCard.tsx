@@ -47,9 +47,6 @@ export function ProductMediaGalleryCard({
                 {urlList.length} / 6 Ảnh (Bắt buộc 1–6 ảnh)
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">
-              Ảnh vuông 1:1, phông nền sáng rõ nét để thu hút người mua phần cứng
-            </p>
           </div>
         </div>
       </div>
@@ -58,7 +55,7 @@ export function ProductMediaGalleryCard({
       <div className="mx-6 mt-5 p-3 rounded-xl bg-blue-50/60 border border-blue-100 flex items-start gap-2.5 text-xs text-slate-600">
         <HelpCircle className="w-4 h-4 text-[#0045cc] shrink-0 mt-0.5" />
         <div className="flex-1 text-[11px] leading-relaxed">
-          Ảnh ở vị trí đầu tiên (<strong>Slot 1</strong>) sẽ tự động làm{" "}
+          Dùng ảnh 1:1. Ảnh ở vị trí đầu tiên (<strong>Slot 1</strong>) sẽ tự động làm{" "}
           <strong className="text-[#0045cc]">Ảnh Bìa chính (Cover Image)</strong> trên toàn bộ
           trang marketplace và giỏ hàng. Bạn có thể hoán đổi bất kỳ ảnh nào lên đầu bằng nút sao.
         </div>

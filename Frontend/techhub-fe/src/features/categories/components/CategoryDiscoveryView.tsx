@@ -85,7 +85,10 @@ export function CategoryDiscoveryView({ slug }: CategoryDiscoveryViewProps) {
 
   const { data: categories = [] } = useCategoriesQuery({ page: 0, size: 10 });
   const matchedCategory = useMemo(
-    () => categories.find((c) => c.slug === slug),
+    () =>
+      Array.isArray(categories)
+        ? categories.find((c) => c.slug === slug)
+        : undefined,
     [categories, slug]
   );
   const categoryId =
@@ -197,25 +200,7 @@ export function CategoryDiscoveryView({ slug }: CategoryDiscoveryViewProps) {
           Đặt lại
         </button>
       </div>
-
-      <div>
-        <PriceRangeFilter
-          minPrice={minPriceParam}
-          maxPrice={maxPriceParam}
-          submitLabel="Lọc"
-          onApply={(min, max) => {
-            updateUrlParams((next) => {
-              if (min) next.set("minPrice", min);
-              else next.delete("minPrice");
-              if (max) next.set("maxPrice", max);
-              else next.delete("maxPrice");
-            });
-            setMobileFilterOpen(false);
-          }}
-        />
-      </div>
-
-      {filterableAttributes.length > 0 && (
+    {filterableAttributes.length > 0 && (
         <div className="pt-4 border-t border-slate-100 space-y-5">
           {filterableAttributes.map((attr) => {
             const options = attr.options ?? [];
@@ -252,6 +237,22 @@ export function CategoryDiscoveryView({ slug }: CategoryDiscoveryViewProps) {
           })}
         </div>
       )}
+      <div>
+        <PriceRangeFilter
+          minPrice={minPriceParam}
+          maxPrice={maxPriceParam}
+          submitLabel="Lọc"
+          onApply={(min, max) => {
+            updateUrlParams((next) => {
+              if (min) next.set("minPrice", min);
+              else next.delete("minPrice");
+              if (max) next.set("maxPrice", max);
+              else next.delete("maxPrice");
+            });
+            setMobileFilterOpen(false);
+          }}
+        />
+      </div>
     </div>
   );
 

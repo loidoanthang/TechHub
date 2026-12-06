@@ -71,9 +71,6 @@ export function ProductBasicInfoCard({
             <h2 className="font-headline font-bold text-sm text-slate-900">
               Thông tin cơ bản sản phẩm
             </h2>
-            <p className="text-[11px] text-slate-500">
-              Các thông tin định danh sản phẩm được người mua tìm kiếm nhiều nhất trên TechHub
-            </p>
           </div>
         </div>
 
@@ -139,7 +136,6 @@ export function ProductBasicInfoCard({
               value={categoryId}
               onChange={onCategoryChange}
               ariaLabel="Ngành hàng / Danh mục linh kiện"
-              leadingIcon={<FolderTree className="w-4 h-4 text-slate-400" />}
               buttonClassName={`h-10 px-3.5 rounded-xl bg-slate-50/60 border text-xs text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#0045cc]/20 focus:border-[#0045cc] transition-all ${
                 errors.categoryId ? "border-rose-300 bg-rose-50/30" : "border-slate-200"
               }`}
@@ -149,12 +145,8 @@ export function ProductBasicInfoCard({
               ]}
             />
 
-            {errors.categoryId ? (
+            {errors.categoryId && (
               <p className="text-[11px] text-rose-600 font-medium">{errors.categoryId}</p>
-            ) : (
-              <p className="text-[11px] text-slate-400">
-                Chọn danh mục sẽ tự động mở các thuộc tính kỹ thuật động ở Bước 3.
-              </p>
             )}
           </div>
 
@@ -178,12 +170,8 @@ export function ProductBasicInfoCard({
                 <option key={b} value={b} />
               ))}
             </datalist>
-            {errors.brandName ? (
+            {errors.brandName && (
               <p className="text-[11px] text-rose-600 font-medium">{errors.brandName}</p>
-            ) : (
-              <p className="text-[11px] text-slate-400">
-                Hãng sản xuất linh kiện phần cứng hoặc thiết bị ngoại vi
-              </p>
             )}
           </div>
         </div>
