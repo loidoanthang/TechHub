@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 
 interface SelectOptionsInputProps {
@@ -9,89 +9,91 @@ interface SelectOptionsInputProps {
   placeholder?: string;
 }
 
+function parseOptions(raw: string): string[] {
+  if (!raw) return [""];
+  const parsed = raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : [""];
+}
+
 export function SelectOptionsInput({
   value,
   onChange,
-  placeholder = "Nhập lựa chọn rồi nhấn Enter...",
+  placeholder = "Nhập lựa chọn...",
 }: SelectOptionsInputProps) {
-  const [draft, setDraft] = useState("");
+  const [items, setItems] = useState<string[]>(() => parseOptions(value));
 
-  const options = value
-    ? value
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : [];
-
-  const commitDraft = () => {
-    const incoming = draft
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (incoming.length === 0) return;
-
-    const next = [...options];
-    for (const item of incoming) {
-      if (!next.includes(item)) {
-        next.push(item);
-      }
+  // Sync local rows when external value changes (e.g. form reset or edit load)
+  useEffect(() => {
+    const external = value ? parseOptions(value).filter(Boolean) : [];
+    const currentNonEmpty = items.map((s) => s.trim()).filter(Boolean);
+    if (external.join(",") !== currentNonEmpty.join(",")) {
+      setItems(external.length > 0 ? external : [""]);
     }
-    onChange(next.join(", "));
-    setDraft("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const emitChange = (nextItems: string[]) => {
+    const clean = Array.from(
+      new Set(nextItems.map((s) => s.trim()).filter(Boolean))
+    );
+    onChange(clean.join(", "));
   };
 
-  const removeOption = (target: string) => {
-    const next = options.filter((opt) => opt !== target);
-    onChange(next.join(", "));
+  const handleChangeItem = (idx: number, val: string) => {
+    const next = items.map((item, i) => (i === idx ? val : item));
+    setItems(next);
+    emitChange(next);
+  };
+
+  const handleAddRow = () => {
+    setItems((prev) => [...prev, ""]);
+  };
+
+  const handleRemoveRow = (idx: number) => {
+    const filtered = items.filter((_, i) => i !== idx);
+    const next = filtered.length > 0 ? filtered : [""];
+    setItems(next);
+    emitChange(next);
   };
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <input
-          type="text"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commitDraft();
-            }
-          }}
-          placeholder={placeholder}
-          className="flex-1 h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-[#0045cc]"
-        />
-        <button
-          type="button"
-          onClick={commitDraft}
-          disabled={!draft.trim()}
-          className="h-9 px-3 rounded-xl bg-[#eff4ff] hover:bg-[#0045cc] text-[#0045cc] hover:text-white text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Thêm</span>
-        </button>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {items.map((opt, idx) => (
+          <div key={idx} className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={opt}
+              onChange={(e) => handleChangeItem(idx, e.target.value)}
+              placeholder={placeholder}
+              className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-[#0045cc]"
+            />
+            <button
+              type="button"
+              disabled={items.length <= 1 && !opt.trim()}
+              onClick={() => handleRemoveRow(idx)}
+              aria-label={`Xóa lựa chọn ${opt || idx + 1}`}
+              className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
       </div>
 
-      {options.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {options.map((opt) => (
-            <span
-              key={opt}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#eff4ff] text-[#0045cc] text-[11px] font-semibold border border-[#0045cc]/15"
-            >
-              <span>{opt}</span>
-              <button
-                type="button"
-                onClick={() => removeOption(opt)}
-                aria-label={`Xóa lựa chọn ${opt}`}
-                className="p-0.5 rounded hover:bg-[#0045cc]/15 text-[#0045cc]/70 hover:text-[#0045cc] cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
+      <div>
+        <button
+          type="button"
+          onClick={handleAddRow}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#eff4ff] hover:bg-blue-100 text-[#0045cc] text-xs font-semibold transition-colors cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>Thêm lựa chọn</span>
+        </button>
+      </div>
     </div>
   );
 }

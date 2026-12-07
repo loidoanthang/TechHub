@@ -53,9 +53,9 @@ export function ProductVariantsCard({
 }: ProductVariantsCardProps) {
   const [isMultiVariant, setIsMultiVariant] = useState(variants.length > 1);
   const [optionGroups, setOptionGroups] = useState<VariantOptionGroup[]>([
-    { name: "Màu sắc", values: [] },
+    { name: "Màu sắc", values: [""] },
   ]);
-  const [valueDrafts, setValueDrafts] = useState<Record<number, string>>({});
+  const [groupInputErrors, setGroupInputErrors] = useState<Record<number, string>>({});
   const hasSyncedPersistedRef = useRef(false);
 
   // Sync mode and option groups once when persisted product detail loads in edit mode
@@ -173,50 +173,112 @@ export function ProductVariantsCard({
     }
   };
 
-  const handleAddOptionValue = (groupIdx: number) => {
-    const raw = (valueDrafts[groupIdx] || "").trim();
-    if (!raw) return;
-
+  const handleAddOptionValueRow = (groupIdx: number) => {
     const targetGroup = optionGroups[groupIdx];
     if (!targetGroup) return;
 
     if (!targetGroup.name.trim()) {
-      toast.error("Vui lòng nhập tên nhóm phân loại trước khi thêm giá trị.");
-      return;
-    }
-
-    const exists = targetGroup.values.some(
-      (v) => v.toLowerCase() === raw.toLowerCase()
-    );
-    if (exists) {
-      toast.error(`Giá trị "${raw}" đã tồn tại trong nhóm ${targetGroup.name}.`);
+      setGroupInputErrors((prev) => ({
+        ...prev,
+        [groupIdx]: "Vui lòng nhập tên nhóm phân loại trước khi thêm giá trị.",
+      }));
       return;
     }
 
     const nextGroups = optionGroups.map((g, i) =>
-      i === groupIdx ? { ...g, values: [...g.values, raw] } : g
+      i === groupIdx ? { ...g, values: [...g.values, ""] } : g
     );
-
-    const projectedCount = countMatrixCombinations(nextGroups);
+    const projectedCount = countMatrixCombinations(
+      nextGroups.map((g) => ({
+        ...g,
+        values: g.values.map((v) => v.trim() || "placeholder"),
+      }))
+    );
     if (projectedCount > MAX_MATRIX_VARIANTS) {
-      toast.error(
-        `Tổng số tổ hợp (${projectedCount}) vượt quá giới hạn tối đa ${MAX_MATRIX_VARIANTS} biến thể.`
-      );
+      const msg = `Tổng số tổ hợp (${projectedCount}) vượt quá giới hạn tối đa ${MAX_MATRIX_VARIANTS} biến thể.`;
+      setGroupInputErrors((prev) => ({ ...prev, [groupIdx]: msg }));
       return;
     }
 
-    setValueDrafts((prev) => ({ ...prev, [groupIdx]: "" }));
-    syncMatrixFromGroups(nextGroups);
+    setGroupInputErrors((prev) => ({ ...prev, [groupIdx]: "" }));
+    setOptionGroups(nextGroups);
   };
 
-  const handleRemoveOptionValue = (groupIdx: number, valToRemove: string) => {
+  const handleOptionValueChange = (
+    groupIdx: number,
+    valIdx: number,
+    newVal: string
+  ) => {
+    const targetGroup = optionGroups[groupIdx];
+    if (!targetGroup) return;
+    const oldVal = targetGroup.values[valIdx]?.trim() || "";
+    const trimmedNew = newVal.trim();
+
+    const nextGroups = optionGroups.map((g, i) =>
+      i === groupIdx
+        ? {
+            ...g,
+            values: g.values.map((v, vi) => (vi === valIdx ? newVal : v)),
+          }
+        : g
+    );
+    setOptionGroups(nextGroups);
+
+    if (groupInputErrors[groupIdx]) {
+      setGroupInputErrors((prev) => ({ ...prev, [groupIdx]: "" }));
+    }
+
+    // Rename value in existing variants so persisted ids/SKUs/prices are preserved
+    if (oldVal && trimmedNew && oldVal !== trimmedNew && targetGroup.name.trim()) {
+      const groupName = targetGroup.name.trim();
+      const renamedVariants = variants.map((v) => {
+        const attrs = normalizeVariantAttributes(v.attributes);
+        if (attrs[groupName] !== oldVal) return v;
+        const nextAttrs = { ...attrs, [groupName]: trimmedNew };
+        return {
+          ...v,
+          attributes: nextAttrs,
+          variantName: Object.values(nextAttrs).join(" - "),
+        };
+      });
+      onChange(renamedVariants);
+    }
+  };
+
+  const handleOptionValueBlur = (groupIdx: number) => {
     const targetGroup = optionGroups[groupIdx];
     if (!targetGroup) return;
 
+    const nonEmpty = targetGroup.values.map((v) => v.trim()).filter(Boolean);
+    const seen = new Set<string>();
+    for (const val of nonEmpty) {
+      const lower = val.toLowerCase();
+      if (seen.has(lower)) {
+        setGroupInputErrors((prev) => ({
+          ...prev,
+          [groupIdx]: `Giá trị "${val}" bị trùng trong nhóm ${targetGroup.name}.`,
+        }));
+        return;
+      }
+      seen.add(lower);
+    }
+
+    const matrix = buildVariantMatrix(optionGroups, variants, generateCleanSku);
+    if (matrix.length > 0) {
+      onChange(matrix);
+    }
+  };
+
+  const handleRemoveOptionValue = (groupIdx: number, valIdx: number) => {
+    const targetGroup = optionGroups[groupIdx];
+    if (!targetGroup) return;
+    const valToRemove = (targetGroup.values[valIdx] || "").trim();
+
     const applyRemove = () => {
+      const nextValues = targetGroup.values.filter((_, vi) => vi !== valIdx);
       const nextGroups = optionGroups.map((g, i) =>
         i === groupIdx
-          ? { ...g, values: g.values.filter((v) => v !== valToRemove) }
+          ? { ...g, values: nextValues.length > 0 ? nextValues : [""] }
           : g
       );
       setOptionGroups(nextGroups);
@@ -224,7 +286,6 @@ export function ProductVariantsCard({
       if (matrix.length > 0) {
         onChange(matrix);
       } else {
-        // Keep one draft variant in sync when all option values are cleared
         const first = variants[0];
         onChange([
           {
@@ -238,18 +299,20 @@ export function ProductVariantsCard({
       }
     };
 
-    const persisted = findPersistedVariantsByOptionValue(
-      variants,
-      targetGroup.name,
-      valToRemove
-    );
-    if (persisted.length > 0 && onRequestBatchDeleteVariants) {
-      onRequestBatchDeleteVariants(
-        persisted,
-        `${targetGroup.name}: ${valToRemove}`,
-        applyRemove
+    if (valToRemove) {
+      const persisted = findPersistedVariantsByOptionValue(
+        variants,
+        targetGroup.name,
+        valToRemove
       );
-      return;
+      if (persisted.length > 0 && onRequestBatchDeleteVariants) {
+        onRequestBatchDeleteVariants(
+          persisted,
+          `${targetGroup.name}: ${valToRemove}`,
+          applyRemove
+        );
+        return;
+      }
     }
 
     applyRemove();
@@ -257,7 +320,7 @@ export function ProductVariantsCard({
 
   const handleAddOptionGroup = () => {
     if (optionGroups.length >= MAX_OPTION_GROUPS) return;
-    setOptionGroups([...optionGroups, { name: "", values: [] }]);
+    setOptionGroups([...optionGroups, { name: "", values: [""] }]);
   };
 
   const handleRemoveOptionGroup = (groupIdx: number) => {
@@ -458,72 +521,72 @@ export function ProductVariantsCard({
                     )}
                   </div>
 
-                  {/* Option Values Chips + Input */}
+                  {/* Option Values Direct Inputs */}
                   <div className="flex flex-col gap-2">
-                    {group.values.length > 0 && (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {group.values.map((val) => {
-                          const hasPersisted =
-                            findPersistedVariantsByOptionValue(
-                              variants,
-                              group.name,
-                              val
-                            ).length > 0;
-                          return (
-                            <span
-                              key={val}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800"
-                            >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {group.values.map((val, valIdx) => {
+                        const cleanVal = val.trim();
+                        const hasPersisted =
+                          cleanVal.length > 0 &&
+                          findPersistedVariantsByOptionValue(
+                            variants,
+                            group.name,
+                            cleanVal
+                          ).length > 0;
+                        return (
+                          <div key={valIdx} className="flex items-center gap-1.5">
+                            <div className="relative flex-1 min-w-0">
+                              <input
+                                type="text"
+                                value={val}
+                                onChange={(e) =>
+                                  handleOptionValueChange(gIdx, valIdx, e.target.value)
+                                }
+                                onBlur={() => handleOptionValueBlur(gIdx)}
+                                placeholder={`Giá trị ${valIdx + 1} (VD: Đen, Red Switch...)`}
+                                className={`w-full h-9 px-3 rounded-lg border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#0045cc] ${
+                                  hasPersisted ? "pr-7" : ""
+                                }`}
+                              />
                               {hasPersisted && (
                                 <Lock
-                                  className="w-3 h-3 text-slate-500"
+                                  className="w-3 h-3 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                                   aria-label="Đã lưu trên hệ thống"
                                 />
                               )}
-                              <span>{val}</span>
-                              <button
-                                type="button"
-                                disabled={isDeletingVariant}
-                                onClick={() => handleRemoveOptionValue(gIdx, val)}
-                                aria-label={`Xóa giá trị ${val}`}
-                                className="p-0.5 rounded hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer disabled:opacity-40"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
+                            </div>
+                            <button
+                              type="button"
+                              disabled={
+                                isDeletingVariant ||
+                                (group.values.length <= 1 && !cleanVal)
+                              }
+                              onClick={() => handleRemoveOptionValue(gIdx, valIdx)}
+                              aria-label={`Xóa giá trị ${cleanVal || valIdx + 1}`}
+                              className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
 
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={valueDrafts[gIdx] || ""}
-                        onChange={(e) =>
-                          setValueDrafts((prev) => ({
-                            ...prev,
-                            [gIdx]: e.target.value,
-                          }))
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleAddOptionValue(gIdx);
-                          }
-                        }}
-                        placeholder="Nhập giá trị (VD: Đen, Red Switch...) rồi nhấn Enter"
-                        className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#0045cc]"
-                      />
+                    <div>
                       <button
                         type="button"
-                        onClick={() => handleAddOptionValue(gIdx)}
-                        className="h-9 px-3.5 rounded-lg bg-[#eff4ff] hover:bg-blue-100 text-[#0045cc] text-xs font-semibold transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
+                        onClick={() => handleAddOptionValueRow(gIdx)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#eff4ff] hover:bg-blue-100 text-[#0045cc] text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Thêm</span>
+                        <span>Thêm giá trị</span>
                       </button>
                     </div>
+                    {groupInputErrors[gIdx] && (
+                      <p className="text-[11px] text-[#ba1a1a] font-medium">
+                        {groupInputErrors[gIdx]}
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}
