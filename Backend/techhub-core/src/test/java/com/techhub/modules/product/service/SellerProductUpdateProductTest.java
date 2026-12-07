@@ -208,8 +208,8 @@ class SellerProductUpdateProductTest {
     }
 
     @Test
-    @DisplayName("TC-02: Cập nhật sản phẩm APPROVED thành công -> Reset sang PENDING_APPROVAL và UNPUBLISHED (BR-08)")
-    void updateProduct_Success_WhenApproved_TriggersContentChangePendingApprovalAndUnpublished() {
+    @DisplayName("TC-02: Cập nhật sản phẩm APPROVED cùng danh mục -> Giữ nguyên APPROVED và PUBLISHED (BR-08 Phương án B)")
+    void updateProduct_Success_WhenApproved_SameCategory_KeepsApprovedAndPublished() {
         sampleProduct.setApprovalStatus(ProductApprovalStatus.APPROVED);
         sampleProduct.setVisibilityStatus(ProductVisibilityStatus.PUBLISHED);
 
@@ -218,6 +218,45 @@ class SellerProductUpdateProductTest {
         ProductDetailResponse response = sellerProductService.updateProduct(userId, productId, validRequest);
 
         assertNotNull(response);
+        assertEquals(ProductApprovalStatus.APPROVED, response.approvalStatus());
+        assertEquals(ProductVisibilityStatus.PUBLISHED, response.visibilityStatus());
+    }
+
+    @Test
+    @DisplayName("TC-02B: Cập nhật sản phẩm APPROVED sang danh mục khác -> Reset sang PENDING_APPROVAL và UNPUBLISHED (BR-08)")
+    void updateProduct_Success_WhenApproved_CategoryChanged_ResetsApprovalAndUnpublishes() {
+        sampleProduct.setApprovalStatus(ProductApprovalStatus.APPROVED);
+        sampleProduct.setVisibilityStatus(ProductVisibilityStatus.PUBLISHED);
+
+        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
+        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
+        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(categoryRepository.findById(newCategoryId)).thenReturn(Optional.of(newCategory));
+
+        CategoryAttribute tabletScreenAttr = CategoryAttribute.builder()
+                .id(UUID.randomUUID())
+                .category(newCategory)
+                .name("Kích thước màn hình")
+                .dataType(CategoryAttributeDataType.TEXT)
+                .build();
+        when(categoryAttributeRepository.findByCategoryId(newCategoryId)).thenReturn(List.of(tabletScreenAttr));
+        when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(sampleVariants);
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(productImageRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateProductRequest changeCatRequest = new UpdateProductRequest(
+                newCategoryId,
+                "iPhone 15 Pro Max 256GB",
+                "Apple",
+                "<p>Đổi sang danh mục tablet</p>",
+                Map.of("Kích thước màn hình", "11 inch"),
+                List.of(new CreateProductImageRequest("https://cdn.techhub.com/cover.jpg", 0))
+        );
+
+        ProductDetailResponse response = sellerProductService.updateProduct(userId, productId, changeCatRequest);
+
+        assertNotNull(response);
+        assertEquals(newCategoryId, response.categoryId());
         assertEquals(ProductApprovalStatus.PENDING_APPROVAL, response.approvalStatus());
         assertEquals(ProductVisibilityStatus.UNPUBLISHED, response.visibilityStatus());
     }

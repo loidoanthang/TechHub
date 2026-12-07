@@ -14,6 +14,7 @@ import com.techhub.modules.product.dto.response.ProductDetailResponse;
 import com.techhub.modules.product.dto.response.ProductImageResponse;
 import com.techhub.modules.product.dto.response.ProductVariantMetrics;
 import com.techhub.modules.product.dto.response.ProductVariantResponse;
+import com.techhub.modules.product.dto.response.StaleAttributeWarning;
 import com.techhub.modules.seller.dto.response.SellerProductSummaryResponse;
 import com.techhub.modules.product.service.SellerProductService;
 import com.techhub.modules.product.specification.ProductSpecification;
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.*;
+import com.techhub.modules.category.enums.CategoryAttributeDataType;
 import com.techhub.modules.category.enums.CategoryStatus;
 import com.techhub.modules.product.enums.ProductApprovalStatus;
 import com.techhub.modules.product.enums.ProductVariantStatus;
@@ -425,7 +427,10 @@ public class SellerProductServiceImpl implements SellerProductService {
         // 4. Query Variants (Ordered by createdAt ASC for deterministic UI listing)
         List<ProductVariant> variants = productVariantRepository.findByProductIdOrderByCreatedAtAsc(product.getId());
 
-        // 5. Map to Response DTO
+        // 5. Detect Stale Attribute Values (BR-09: merge new category options with old value if stale)
+        List<StaleAttributeWarning> staleAttributes = detectStaleAttributes(product);
+
+        // 6. Map to Response DTO
         List<ProductImageResponse> imgResponses = images.stream()
                 .map(img -> new ProductImageResponse(img.getId(), img.getImageUrl(), img.getDisplayOrder()))
                 .toList();
@@ -461,8 +466,48 @@ public class SellerProductServiceImpl implements SellerProductService {
                 imgResponses,
                 varResponses,
                 product.getCreatedAt(),
-                product.getUpdatedAt()
+                product.getUpdatedAt(),
+                staleAttributes
         );
+    }
+
+    private List<StaleAttributeWarning> detectStaleAttributes(Product product) {
+        if (product.getCategory() == null || product.getAttributes() == null || product.getAttributes().isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<CategoryAttribute> catAttrs = categoryAttributeRepository.findByCategoryId(product.getCategory().getId());
+        if (catAttrs == null || catAttrs.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<StaleAttributeWarning> warnings = new ArrayList<>();
+        Map<String, Object> productAttrs = product.getAttributes();
+        for (CategoryAttribute catAttr : catAttrs) {
+            if (catAttr.getDataType() != CategoryAttributeDataType.SELECT) {
+                continue;
+            }
+            Object rawVal = productAttrs.get(catAttr.getName());
+            if (rawVal == null) {
+                continue;
+            }
+            String strVal = rawVal.toString().trim();
+            if (strVal.isEmpty()) {
+                continue;
+            }
+            List<String> currentOptions = catAttr.getOptions() != null ? catAttr.getOptions() : Collections.emptyList();
+            if (!currentOptions.contains(strVal)) {
+                List<String> mergedOptions = new ArrayList<>();
+                mergedOptions.add(strVal);
+                mergedOptions.addAll(currentOptions);
+                warnings.add(new StaleAttributeWarning(
+                        catAttr.getName(),
+                        strVal,
+                        mergedOptions,
+                        "STALE_ATTRIBUTE_VALUE"
+                ));
+            }
+        }
+        return warnings;
     }
 
     @Override
@@ -578,9 +623,11 @@ public class SellerProductServiceImpl implements SellerProductService {
             product.setSlug(slug);
         }
 
-        // 8. Apply Content Change State Machine (BR-08)
-        if (product.getApprovalStatus() == ProductApprovalStatus.APPROVED) {
-            log.info("Product {} was APPROVED. Content update resets approvalStatus to PENDING_APPROVAL and visibilityStatus to UNPUBLISHED.", product.getId());
+        // 8. Apply Category Change State Machine (BR-08: only category change resets APPROVED product to PENDING_APPROVAL + UNPUBLISHED)
+        boolean categoryChanged = !product.getCategory().getId().equals(targetCategory.getId());
+        if (categoryChanged && product.getApprovalStatus() == ProductApprovalStatus.APPROVED) {
+            log.info("Product {} was APPROVED. Category change ({} -> {}) resets approvalStatus to PENDING_APPROVAL and visibilityStatus to UNPUBLISHED.",
+                    product.getId(), product.getCategory().getId(), targetCategory.getId());
             product.setApprovalStatus(ProductApprovalStatus.PENDING_APPROVAL);
             product.setVisibilityStatus(ProductVisibilityStatus.UNPUBLISHED);
         }
@@ -744,15 +791,7 @@ public class SellerProductServiceImpl implements SellerProductService {
             }
         }
 
-        // 7. Apply Content Change State Machine (BR-08)
-        if (product.getApprovalStatus() == ProductApprovalStatus.APPROVED) {
-            log.info("Product {} was APPROVED. Adding variant resets approvalStatus to PENDING_APPROVAL and visibilityStatus to UNPUBLISHED.", productId);
-            product.setApprovalStatus(ProductApprovalStatus.PENDING_APPROVAL);
-            product.setVisibilityStatus(ProductVisibilityStatus.UNPUBLISHED);
-            productRepository.save(product);
-        }
-
-        // 8. Build and save ProductVariant entity
+        // 7. Build and save ProductVariant entity (BR-08: adding variant does NOT reset APPROVED/PUBLISHED status)
         String trimmedImageUrl = (request.imageUrl() != null && !request.imageUrl().isBlank())
                 ? request.imageUrl().trim()
                 : null;
@@ -851,17 +890,7 @@ public class SellerProductServiceImpl implements SellerProductService {
             varAttrs = variant.getAttributes() != null ? variant.getAttributes() : Collections.emptyMap();
         }
 
-        // 7. Check Content Change vs Operational Change (BR-08)
-        boolean contentChanged = isVariantContentChanged(variant, request, varAttrs);
-        if (contentChanged && product.getApprovalStatus() == ProductApprovalStatus.APPROVED) {
-            log.info("Product {} was APPROVED. Content change in variant {} resets approvalStatus to PENDING_APPROVAL and visibilityStatus to UNPUBLISHED.",
-                    productId, variantId);
-            product.setApprovalStatus(ProductApprovalStatus.PENDING_APPROVAL);
-            product.setVisibilityStatus(ProductVisibilityStatus.UNPUBLISHED);
-            productRepository.save(product);
-        }
-
-        // 8. Update Variant fields
+        // 7. Update Variant fields (BR-08: variant updates do NOT reset APPROVED/PUBLISHED status)
         String trimmedImageUrl = (request.imageUrl() != null && !request.imageUrl().isBlank())
                 ? request.imageUrl().trim()
                 : null;
@@ -904,46 +933,6 @@ public class SellerProductServiceImpl implements SellerProductService {
                 savedVariant.getAttributes() != null ? savedVariant.getAttributes() : Collections.emptyMap(),
                 savedVariant.getStatus()
         );
-    }
-
-    private boolean isVariantContentChanged(ProductVariant variant, UpdateProductVariantRequest request, Map<String, Object> sanitizedAttrs) {
-        // 1. variantName
-        String newName = request.variantName() != null ? request.variantName().trim() : "";
-        String oldName = variant.getVariantName() != null ? variant.getVariantName().trim() : "";
-        if (!oldName.equals(newName)) {
-            return true;
-        }
-
-        // 2. sku (case-insensitive)
-        String newSku = request.sku() != null ? request.sku().trim() : "";
-        String oldSku = variant.getSku() != null ? variant.getSku().trim() : "";
-        if (!oldSku.equalsIgnoreCase(newSku)) {
-            return true;
-        }
-
-        // 3. imageUrl (normalize blank to null)
-        String newImg = (request.imageUrl() != null && !request.imageUrl().isBlank()) ? request.imageUrl().trim() : null;
-        String oldImg = (variant.getImageUrl() != null && !variant.getImageUrl().isBlank()) ? variant.getImageUrl().trim() : null;
-        if (!Objects.equals(oldImg, newImg)) {
-            return true;
-        }
-
-        // 4. description (normalize blank to null)
-        String newDesc = (request.description() != null && !request.description().isBlank()) ? request.description().trim() : null;
-        String oldDesc = (variant.getDescription() != null && !variant.getDescription().isBlank()) ? variant.getDescription().trim() : null;
-        if (!Objects.equals(oldDesc, newDesc)) {
-            return true;
-        }
-
-        // 5. attributes (only evaluate change if request.attributes() is explicitly provided)
-        if (request.attributes() != null) {
-            Map<String, Object> oldAttrs = variant.getAttributes() != null ? variant.getAttributes() : Collections.emptyMap();
-            if (!oldAttrs.equals(sanitizedAttrs)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     @Override

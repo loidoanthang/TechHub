@@ -59,6 +59,7 @@ public enum ErrorCode {
     CATEGORY_HAS_ACTIVE_PRODUCTS(HttpStatus.BAD_REQUEST, "Cannot delete category because it contains active products"),
     MISSING_CATEGORY_ATTRIBUTE(HttpStatus.BAD_REQUEST, "Missing required category attribute"),
     INVALID_ATTRIBUTE_VALUE(HttpStatus.BAD_REQUEST, "Invalid attribute value format or option"),
+    STALE_ATTRIBUTE_VALUE(HttpStatus.BAD_REQUEST, "Attribute value is no longer valid in updated category options"),
     ATTRIBUTE_KEY_OVERLAP(HttpStatus.BAD_REQUEST, "Variant attribute key cannot overlap with product specifications"),
     DUPLICATE_VARIANT_SKU(HttpStatus.BAD_REQUEST, "SKU must be unique across all variants of the product"),
     INVALID_PRODUCT_IMAGES(HttpStatus.BAD_REQUEST, "Product must have 1-6 images with exactly one cover image (displayOrder 0)"),

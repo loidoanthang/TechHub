@@ -216,16 +216,16 @@ class SellerProductUpdateVariantTest {
 
         assertNotNull(response);
         assertEquals("Titan Tự Nhiên 256GB (VN/A)", response.variantName());
-        assertEquals(ProductApprovalStatus.PENDING_APPROVAL, sampleProduct.getApprovalStatus());
-        assertEquals(ProductVisibilityStatus.UNPUBLISHED, sampleProduct.getVisibilityStatus());
+        assertEquals(ProductApprovalStatus.APPROVED, sampleProduct.getApprovalStatus());
+        assertEquals(ProductVisibilityStatus.PUBLISHED, sampleProduct.getVisibilityStatus());
 
-        verify(productRepository, times(1)).save(sampleProduct);
+        verify(productRepository, never()).save(any(Product.class));
     }
 
     @Test
-    @DisplayName("TC-03: updateVariant_Success_ContentChange_WhenImageUrlChanged")
+    @DisplayName("TC-03: updateVariant_Success_WhenImageUrlChanged_KeepsApprovedAndPublished")
     void updateVariant_Success_ContentChange_WhenImageUrlChanged() {
-        // Đổi imageUrl -> Content Change BR-08
+        // Đổi imageUrl -> Không reset duyệt (BR-08 Phương án B)
         UpdateProductVariantRequest request = buildRequest(
                 "IP15PM-256-NAT",
                 "Titan Tự Nhiên 256GB",
@@ -248,16 +248,16 @@ class SellerProductUpdateVariantTest {
 
         assertNotNull(response);
         assertEquals("https://cdn.techhub.vn/new-natural-photo.jpg", response.imageUrl());
-        assertEquals(ProductApprovalStatus.PENDING_APPROVAL, sampleProduct.getApprovalStatus());
-        assertEquals(ProductVisibilityStatus.UNPUBLISHED, sampleProduct.getVisibilityStatus());
+        assertEquals(ProductApprovalStatus.APPROVED, sampleProduct.getApprovalStatus());
+        assertEquals(ProductVisibilityStatus.PUBLISHED, sampleProduct.getVisibilityStatus());
 
-        verify(productRepository, times(1)).save(sampleProduct);
+        verify(productRepository, never()).save(any(Product.class));
     }
 
     @Test
-    @DisplayName("TC-04: updateVariant_Success_ContentChange_WhenAttributesChanged")
+    @DisplayName("TC-04: updateVariant_Success_WhenAttributesChanged_KeepsApprovedAndPublished")
     void updateVariant_Success_ContentChange_WhenAttributesChanged() {
-        // Đổi attributes -> Content Change BR-08
+        // Đổi attributes -> Không reset duyệt (BR-08 Phương án B)
         UpdateProductVariantRequest request = buildRequest(
                 "IP15PM-256-NAT",
                 "Titan Tự Nhiên 256GB",
@@ -279,16 +279,16 @@ class SellerProductUpdateVariantTest {
         ProductVariantResponse response = sellerProductService.updateProductVariant(userId, productId, variantId, request);
 
         assertNotNull(response);
-        assertEquals(ProductApprovalStatus.PENDING_APPROVAL, sampleProduct.getApprovalStatus());
-        assertEquals(ProductVisibilityStatus.UNPUBLISHED, sampleProduct.getVisibilityStatus());
+        assertEquals(ProductApprovalStatus.APPROVED, sampleProduct.getApprovalStatus());
+        assertEquals(ProductVisibilityStatus.PUBLISHED, sampleProduct.getVisibilityStatus());
 
-        verify(productRepository, times(1)).save(sampleProduct);
+        verify(productRepository, never()).save(any(Product.class));
     }
 
     @Test
-    @DisplayName("TC-05: updateVariant_Success_ContentChange_WhenSkuChanged")
+    @DisplayName("TC-05: updateVariant_Success_WhenSkuChanged_KeepsApprovedAndPublished")
     void updateVariant_Success_ContentChange_WhenSkuChanged() {
-        // Đổi SKU -> Content Change BR-08
+        // Đổi SKU -> Không reset duyệt (BR-08 Phương án B)
         UpdateProductVariantRequest request = buildRequest(
                 "IP15PM-256-NAT-V2",
                 "Titan Tự Nhiên 256GB",
@@ -311,16 +311,16 @@ class SellerProductUpdateVariantTest {
 
         assertNotNull(response);
         assertEquals("IP15PM-256-NAT-V2", response.sku());
-        assertEquals(ProductApprovalStatus.PENDING_APPROVAL, sampleProduct.getApprovalStatus());
-        assertEquals(ProductVisibilityStatus.UNPUBLISHED, sampleProduct.getVisibilityStatus());
+        assertEquals(ProductApprovalStatus.APPROVED, sampleProduct.getApprovalStatus());
+        assertEquals(ProductVisibilityStatus.PUBLISHED, sampleProduct.getVisibilityStatus());
 
-        verify(productRepository, times(1)).save(sampleProduct);
+        verify(productRepository, never()).save(any(Product.class));
     }
 
     @Test
-    @DisplayName("TC-06: updateVariant_Success_ContentChange_WhenDescriptionChanged")
+    @DisplayName("TC-06: updateVariant_Success_WhenDescriptionChanged_KeepsApprovedAndPublished")
     void updateVariant_Success_ContentChange_WhenDescriptionChanged() {
-        // Đổi description -> Content Change BR-08
+        // Đổi description -> Không reset duyệt (BR-08 Phương án B)
         UpdateProductVariantRequest request = buildRequest(
                 "IP15PM-256-NAT",
                 "Titan Tự Nhiên 256GB",
@@ -342,10 +342,10 @@ class SellerProductUpdateVariantTest {
         ProductVariantResponse response = sellerProductService.updateProductVariant(userId, productId, variantId, request);
 
         assertNotNull(response);
-        assertEquals(ProductApprovalStatus.PENDING_APPROVAL, sampleProduct.getApprovalStatus());
-        assertEquals(ProductVisibilityStatus.UNPUBLISHED, sampleProduct.getVisibilityStatus());
+        assertEquals(ProductApprovalStatus.APPROVED, sampleProduct.getApprovalStatus());
+        assertEquals(ProductVisibilityStatus.PUBLISHED, sampleProduct.getVisibilityStatus());
 
-        verify(productRepository, times(1)).save(sampleProduct);
+        verify(productRepository, never()).save(any(Product.class));
     }
 
     @Test

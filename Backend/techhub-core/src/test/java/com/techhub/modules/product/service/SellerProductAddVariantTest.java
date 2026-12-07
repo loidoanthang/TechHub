@@ -165,8 +165,8 @@ class SellerProductAddVariantTest {
     }
 
     @Test
-    @DisplayName("TC-02: addVariant_Success_WhenApproved_TriggersContentChangePendingApprovalAndUnpublished")
-    void addVariant_Success_WhenApproved_TriggersContentChangePendingApprovalAndUnpublished() {
+    @DisplayName("TC-02: addVariant_Success_WhenApproved_KeepsApprovedAndPublished")
+    void addVariant_Success_WhenApproved_KeepsApprovedAndPublished() {
         sampleProduct.setApprovalStatus(ProductApprovalStatus.APPROVED);
         sampleProduct.setVisibilityStatus(ProductVisibilityStatus.PUBLISHED);
 
@@ -187,10 +187,10 @@ class SellerProductAddVariantTest {
         ProductVariantResponse response = sellerProductService.addProductVariant(userId, productId, request);
 
         assertNotNull(response);
-        assertEquals(ProductApprovalStatus.PENDING_APPROVAL, sampleProduct.getApprovalStatus());
-        assertEquals(ProductVisibilityStatus.UNPUBLISHED, sampleProduct.getVisibilityStatus());
+        assertEquals(ProductApprovalStatus.APPROVED, sampleProduct.getApprovalStatus());
+        assertEquals(ProductVisibilityStatus.PUBLISHED, sampleProduct.getVisibilityStatus());
 
-        verify(productRepository, times(1)).save(sampleProduct);
+        verify(productRepository, never()).save(any(Product.class));
         verify(productVariantRepository, times(1)).save(any(ProductVariant.class));
     }
 

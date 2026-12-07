@@ -25,6 +25,8 @@ import com.techhub.modules.product.enums.ProductVisibilityStatus;
 import com.techhub.modules.seller.enums.SellerVerificationStatus;
 import com.techhub.modules.shop.enums.ShopStatus;
 import com.techhub.modules.category.entity.Category;
+import com.techhub.modules.category.entity.CategoryAttribute;
+import com.techhub.modules.category.enums.CategoryAttributeDataType;
 import com.techhub.modules.category.repository.CategoryAttributeRepository;
 import com.techhub.modules.category.repository.CategoryRepository;
 import com.techhub.modules.product.entity.Product;
@@ -490,5 +492,43 @@ class SellerProductGetProductDetailTest {
 
         assertEquals(ErrorCode.SHOP_NOT_FOUND, ex.getErrorCode());
         verify(productRepository, never()).findByIdAndShopId(any(), any());
+    }
+
+    // ==========================================
+    // TC-15: getProductDetail_Success_WithStaleSelectAttributeValue_ReturnsStaleWarning
+    // ==========================================
+    @Test
+    @DisplayName("TC-15: Khi Admin đã xóa option cũ của thuộc tính SELECT -> Trả về cảnh báo STALE_ATTRIBUTE_VALUE kèm mergedOptions (BR-09)")
+    void getProductDetail_Success_WithStaleSelectAttributeValue_ReturnsStaleWarning() {
+        CategoryAttribute ramAttr = CategoryAttribute.builder()
+                .id(UUID.randomUUID())
+                .category(category)
+                .name("RAM")
+                .dataType(CategoryAttributeDataType.SELECT)
+                .options(List.of("16GB", "32GB")) // "8GB" was removed by Admin
+                .build();
+        CategoryAttribute chipsetAttr = CategoryAttribute.builder()
+                .id(UUID.randomUUID())
+                .category(category)
+                .name("Chipset")
+                .dataType(CategoryAttributeDataType.TEXT)
+                .build();
+
+        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
+        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
+        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(sampleImages);
+        when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(sampleVariants);
+        when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(List.of(ramAttr, chipsetAttr));
+
+        ProductDetailResponse response = sellerProductService.getProductDetail(userId, productId);
+
+        assertNotNull(response);
+        assertNotNull(response.staleAttributes());
+        assertEquals(1, response.staleAttributes().size());
+        assertEquals("RAM", response.staleAttributes().get(0).attributeName());
+        assertEquals("8GB", response.staleAttributes().get(0).currentValue());
+        assertEquals("STALE_ATTRIBUTE_VALUE", response.staleAttributes().get(0).warningCode());
+        assertEquals(List.of("8GB", "16GB", "32GB"), response.staleAttributes().get(0).mergedOptions());
     }
 }
