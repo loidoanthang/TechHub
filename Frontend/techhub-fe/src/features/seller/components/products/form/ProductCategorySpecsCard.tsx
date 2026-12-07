@@ -121,42 +121,6 @@ export function ProductCategorySpecsCard({
                         ...attr.options.map((opt) => ({ value: opt, label: opt })),
                       ]}
                     />
-                  ) : attr.dataType === "NUMBER" ? (
-                    <input
-                      type="number"
-                      value={currentValue !== undefined && currentValue !== null ? String(currentValue) : ""}
-                      onChange={(e) => {
-                        const num = e.target.value === "" ? "" : Number(e.target.value);
-                        onChange(attr.name, num);
-                      }}
-                      placeholder={attr.sampleValue || "Nhập số lượng / thông số..."}
-                      className={`w-full h-10 px-3.5 rounded-xl bg-slate-50/60 border text-xs text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#0045cc]/20 focus:border-[#0045cc] transition-all ${
-                        fieldError ? "border-rose-300 bg-rose-50/30" : "border-slate-200"
-                      }`}
-                    />
-                  ) : attr.dataType === "BOOLEAN" ? (
-                    <div className="flex items-center gap-4 h-10 px-3 bg-slate-50/60 rounded-xl border border-slate-200">
-                      <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-700">
-                        <input
-                          type="radio"
-                          name={`radio_${attr.name}`}
-                          checked={currentValue === true}
-                          onChange={() => onChange(attr.name, true)}
-                          className="w-3.5 h-3.5 text-[#0045cc] focus:ring-[#0045cc]"
-                        />
-                        <span>Có / Hỗ trợ</span>
-                      </label>
-                      <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-700">
-                        <input
-                          type="radio"
-                          name={`radio_${attr.name}`}
-                          checked={currentValue === false}
-                          onChange={() => onChange(attr.name, false)}
-                          className="w-3.5 h-3.5 text-[#0045cc] focus:ring-[#0045cc]"
-                        />
-                        <span>Không</span>
-                      </label>
-                    </div>
                   ) : (
                     /* Default TEXT */
                     <input

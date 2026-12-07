@@ -121,14 +121,14 @@ class SellerProductServiceImplTest {
                 .id(UUID.randomUUID())
                 .category(category)
                 .name("Trọng lượng")
-                .dataType(CategoryAttributeDataType.NUMBER)
+                .dataType(CategoryAttributeDataType.TEXT)
                 .build();
 
         CategoryAttribute attr3 = CategoryAttribute.builder()
                 .id(UUID.randomUUID())
                 .category(category)
                 .name("Đèn LED")
-                .dataType(CategoryAttributeDataType.BOOLEAN)
+                .dataType(CategoryAttributeDataType.TEXT)
                 .build();
 
         CategoryAttribute attr4 = CategoryAttribute.builder()
@@ -444,11 +444,11 @@ class SellerProductServiceImplTest {
     }
 
     @Test
-    @DisplayName("TC-11: createProduct_Throws_InvalidAttributeValue_NotNumber - Sai định dạng NUMBER")
-    void createProduct_Throws_InvalidAttributeValue_NotNumber() {
+    @DisplayName("TC-11: createProduct_Throws_InvalidAttributeValue_InvalidText - Giá trị TEXT vượt quá 500 ký tự")
+    void createProduct_Throws_InvalidAttributeValue_InvalidText() {
         // Arrange
         Map<String, Object> attrs = createValidAttributes();
-        attrs.put("Trọng lượng", "hai trăm gram"); // Không parse được thành số
+        attrs.put("Trọng lượng", "a".repeat(501)); // Vượt quá giới hạn 500 ký tự
 
         CreateProductRequest request = new CreateProductRequest(
                 categoryId, "Product Name", "Brand", "Desc",
@@ -650,33 +650,5 @@ class SellerProductServiceImplTest {
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> sellerProductService.createProduct(userId, request));
         assertEquals(ErrorCode.DUPLICATE_VARIANT_SKU, ex.getErrorCode());
-    }
-
-    @Test
-    @DisplayName("TC-19: createProduct_Throws_InvalidNumberAttribute_NaN - Chặn giá trị NaN hoặc Infinity cho NUMBER")
-    void createProduct_Throws_InvalidNumberAttribute_NaN() {
-        // Arrange
-        CreateProductImageRequest img = new CreateProductImageRequest("https://cdn.techhub.vn/img1.jpg", 0);
-        CreateProductVariantRequest v = new CreateProductVariantRequest(
-                "APL-KB-01", "Tiêu chuẩn", "Desc",
-                new BigDecimal("2500000.00"), 10, null, null
-        );
-
-        Map<String, Object> attrsWithNaN = new HashMap<>(createValidAttributes());
-        attrsWithNaN.put("Trọng lượng", "NaN");
-
-        CreateProductRequest request = new CreateProductRequest(
-                categoryId, "Product Name", "Brand", "Desc",
-                attrsWithNaN, List.of(img), List.of(v)
-        );
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
-        when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(categoryAttributes);
-
-        // Act & Assert
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> sellerProductService.createProduct(userId, request));
-        assertEquals(ErrorCode.INVALID_ATTRIBUTE_VALUE, ex.getErrorCode());
     }
 }

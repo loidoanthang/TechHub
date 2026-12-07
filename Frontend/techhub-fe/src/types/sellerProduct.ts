@@ -66,7 +66,7 @@ export type SellerProductTab =
 /**
  * Kiểu dữ liệu thuộc tính danh mục
  */
-export type CategoryAttributeDataType = "TEXT" | "NUMBER" | "BOOLEAN" | "SELECT";
+export type CategoryAttributeDataType = "TEXT" | "SELECT";
 
 /**
  * Định nghĩa thuộc tính kỹ thuật động của danh mục (khớp CategoryAttributeResponse.java)

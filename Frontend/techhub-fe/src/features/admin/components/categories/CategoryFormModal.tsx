@@ -352,14 +352,13 @@ export function CategoryFormModal({
                             onChange={(val) =>
                               createForm.setValue(
                                 `attributes.${index}.dataType`,
-                                val as "TEXT" | "NUMBER" | "SELECT",
+                                val as "TEXT" | "SELECT",
                                 { shouldValidate: true }
                               )
                             }
                             buttonClassName="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-primary"
                             options={[
                               { value: "TEXT", label: "Văn bản (TEXT)" },
-                              { value: "NUMBER", label: "Số (NUMBER)" },
                               { value: "SELECT", label: "Danh sách chọn (SELECT)" },
                             ]}
                           />

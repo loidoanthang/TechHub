@@ -483,7 +483,7 @@ public class AdminCategoryServiceImpl implements AdminCategoryService {
         if (requested != null) {
             return requested;
         }
-        return dataType == CategoryAttributeDataType.SELECT || dataType == CategoryAttributeDataType.BOOLEAN;
+        return dataType == CategoryAttributeDataType.SELECT;
     }
 
     private String generateUniqueSlug(String name, UUID excludeCategoryId) {

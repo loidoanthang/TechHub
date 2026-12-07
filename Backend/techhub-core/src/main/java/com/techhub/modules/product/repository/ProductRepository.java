@@ -42,7 +42,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
     @EntityGraph(attributePaths = {"category", "shop", "shop.seller"})
     Page<Product> findAll(Specification<Product> spec, Pageable pageable);
 
-    @Modifying(clearAutomatically = true)
+    @Modifying
     @Query("UPDATE Product p SET p.approvalStatus = :draftStatus, p.visibilityStatus = :unpublishedStatus, p.updatedAt = CURRENT_TIMESTAMP WHERE p.category.id = :categoryId AND p.isDeleted = false")
     int hibernateProductsByCategoryId(
             @Param("categoryId") UUID categoryId,

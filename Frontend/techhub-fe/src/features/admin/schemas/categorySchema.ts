@@ -7,7 +7,7 @@ export const categoryAttributeSchema = z
       .trim()
       .min(1, "Tên thuộc tính không được để trống")
       .max(100, "Tên thuộc tính tối đa 100 ký tự"),
-    dataType: z.enum(["TEXT", "NUMBER", "SELECT"]),
+    dataType: z.enum(["TEXT", "SELECT"]),
     optionsText: z.string().optional().or(z.literal("")),
     sampleValue: z
       .string()

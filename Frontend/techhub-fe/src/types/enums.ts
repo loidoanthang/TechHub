@@ -25,7 +25,7 @@ export type ProductVariantStatus = (typeof PRODUCT_VARIANT_STATUSES)[number];
 export const CATEGORY_STATUSES = ["ACTIVE", "INACTIVE"] as const;
 export type CategoryStatus = (typeof CATEGORY_STATUSES)[number];
 
-export const CATEGORY_ATTRIBUTE_DATA_TYPES = ["TEXT", "NUMBER", "SELECT"] as const;
+export const CATEGORY_ATTRIBUTE_DATA_TYPES = ["TEXT", "SELECT"] as const;
 export type CategoryAttributeDataType = (typeof CATEGORY_ATTRIBUTE_DATA_TYPES)[number];
 
 // Address Label

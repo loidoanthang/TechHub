@@ -70,8 +70,8 @@ class AdminCategoryServiceImplTest {
                 "Ngành hàng điện thoại thông minh và phụ kiện",
                 List.of(
                         new CreateCategoryAttributeRequest("Chipset", CategoryAttributeDataType.TEXT, null, "Apple A16 Bionic"),
-                        new CreateCategoryAttributeRequest("Kích thước màn hình", CategoryAttributeDataType.NUMBER, null, "6.1"),
-                        new CreateCategoryAttributeRequest("Hỗ trợ 5G", CategoryAttributeDataType.BOOLEAN, null, "true"),
+                        new CreateCategoryAttributeRequest("Kích thước màn hình", CategoryAttributeDataType.TEXT, null, "6.1 inch"),
+                        new CreateCategoryAttributeRequest("Hỗ trợ 5G", CategoryAttributeDataType.TEXT, null, "Có"),
                         new CreateCategoryAttributeRequest("Cổng kết nối", CategoryAttributeDataType.SELECT, List.of("Type-C", "Lightning"), "Type-C")
                 )
         );
@@ -279,7 +279,7 @@ class AdminCategoryServiceImplTest {
                 "  Thiết bị âm thanh  ",
                 "  Mô tả âm thanh  ",
                 List.of(
-                        new CreateCategoryAttributeRequest("  Công suất  ", CategoryAttributeDataType.NUMBER, null, "  100W  ")
+                        new CreateCategoryAttributeRequest("  Công suất  ", CategoryAttributeDataType.TEXT, null, "  100W  ")
                 )
         );
 
@@ -676,8 +676,8 @@ class AdminCategoryServiceImplTest {
 
         List<CategoryAttribute> attributes = List.of(
                 CategoryAttribute.builder().id(attrId1).category(category).name("RAM").dataType(CategoryAttributeDataType.SELECT).options(List.of("4GB", "8GB")).sampleValue("8GB").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build(),
-                CategoryAttribute.builder().id(attrId2).category(category).name("Kích thước màn hình").dataType(CategoryAttributeDataType.NUMBER).options(null).sampleValue("6.7").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build(),
-                CategoryAttribute.builder().id(attrId3).category(category).name("Hỗ trợ 5G").dataType(CategoryAttributeDataType.BOOLEAN).options(null).sampleValue("true").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
+                CategoryAttribute.builder().id(attrId2).category(category).name("Kích thước màn hình").dataType(CategoryAttributeDataType.TEXT).options(null).sampleValue("6.7").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build(),
+                CategoryAttribute.builder().id(attrId3).category(category).name("Hỗ trợ 5G").dataType(CategoryAttributeDataType.TEXT).options(null).sampleValue("Có").createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build()
         );
 
         when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(java.util.Optional.of(category));
@@ -703,7 +703,7 @@ class AdminCategoryServiceImplTest {
 
         CategoryAttributeResponse attrRes2 = result.attributes().get(1);
         assertEquals("Kích thước màn hình", attrRes2.name());
-        assertEquals(CategoryAttributeDataType.NUMBER, attrRes2.dataType());
+        assertEquals(CategoryAttributeDataType.TEXT, attrRes2.dataType());
         assertNull(attrRes2.options());
         assertEquals("6.7", attrRes2.sampleValue());
     }
@@ -1092,7 +1092,7 @@ class AdminCategoryServiceImplTest {
 
         CreateCategoryAttributeRequest request = new CreateCategoryAttributeRequest(
                 "Công suất sạc (W)",
-                CategoryAttributeDataType.NUMBER,
+                CategoryAttributeDataType.TEXT,
                 List.of("10", "20"),
                 "67"
         );

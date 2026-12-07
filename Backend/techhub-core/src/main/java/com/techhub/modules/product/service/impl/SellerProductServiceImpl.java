@@ -259,28 +259,6 @@ public class SellerProductServiceImpl implements SellerProductService {
                     throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_VALUE);
                 }
             }
-            case NUMBER -> {
-                try {
-                    double num = Double.parseDouble(val.toString().trim());
-                    if (Double.isNaN(num) || Double.isInfinite(num)) {
-                        log.warn("Invalid NUMBER attribute value (NaN or Infinite) for '{}': {}", catAttr.getName(), val);
-                        throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_VALUE);
-                    }
-                } catch (NumberFormatException e) {
-                    log.warn("Invalid NUMBER attribute value for '{}': {}", catAttr.getName(), val);
-                    throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_VALUE);
-                }
-            }
-            case BOOLEAN -> {
-                if (val instanceof Boolean) {
-                    return;
-                }
-                String strVal = val.toString().trim();
-                if (!"true".equalsIgnoreCase(strVal) && !"false".equalsIgnoreCase(strVal)) {
-                    log.warn("Invalid BOOLEAN attribute value for '{}': {}", catAttr.getName(), val);
-                    throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_VALUE);
-                }
-            }
             case SELECT -> {
                 String strVal = val.toString().trim();
                 List<String> options = catAttr.getOptions();

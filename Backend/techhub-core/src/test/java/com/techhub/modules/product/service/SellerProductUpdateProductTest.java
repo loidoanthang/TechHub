@@ -473,24 +473,24 @@ class SellerProductUpdateProductTest {
     @Test
     @DisplayName("TC-17: Thuộc tính sai kiểu dữ liệu -> Ném INVALID_ATTRIBUTE_VALUE (HTTP 400)")
     void updateProduct_Fail_InvalidAttributeValue_WrongDataType() {
-        CategoryAttribute numAttr = CategoryAttribute.builder()
+        CategoryAttribute textAttr = CategoryAttribute.builder()
                 .id(UUID.randomUUID())
                 .category(category)
                 .name("Dung lượng pin")
-                .dataType(CategoryAttributeDataType.NUMBER)
+                .dataType(CategoryAttributeDataType.TEXT)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
         when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(List.of(numAttr));
+        when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(List.of(textAttr));
 
         UpdateProductRequest req = new UpdateProductRequest(
                 categoryId,
                 "iPhone 15",
                 "Apple",
                 "Desc",
-                Map.of("Dung lượng pin", "ba nghìn mAh"), // Không phải số
+                Map.of("Dung lượng pin", List.of("5000mAh")), // Kiểu collection không hợp lệ cho TEXT
                 List.of(new CreateProductImageRequest("https://cdn.techhub.com/cover.jpg", 0))
         );
 

@@ -212,7 +212,7 @@ class CategoryServiceImplTest {
                 .id(UUID.randomUUID())
                 .category(category)
                 .name("Trọng lượng (kg)")
-                .dataType(CategoryAttributeDataType.NUMBER)
+                .dataType(CategoryAttributeDataType.TEXT)
                 .options(Collections.emptyList())
                 .sampleValue("1.4")
                 .createdAt(LocalDateTime.now())
@@ -242,7 +242,7 @@ class CategoryServiceImplTest {
 
         CategoryAttributeResponse res3 = result.get(2);
         assertEquals("Trọng lượng (kg)", res3.name());
-        assertEquals(CategoryAttributeDataType.NUMBER, res3.dataType());
+        assertEquals(CategoryAttributeDataType.TEXT, res3.dataType());
         assertEquals("1.4", res3.sampleValue());
     }
 
@@ -463,29 +463,19 @@ class CategoryServiceImplTest {
                 .id(UUID.randomUUID()).category(category).name("Brand")
                 .dataType(CategoryAttributeDataType.TEXT).createdAt(LocalDateTime.now()).build();
 
-        CategoryAttribute numAttr = CategoryAttribute.builder()
-                .id(UUID.randomUUID()).category(category).name("Weight")
-                .dataType(CategoryAttributeDataType.NUMBER).createdAt(LocalDateTime.now()).build();
-
-        CategoryAttribute boolAttr = CategoryAttribute.builder()
-                .id(UUID.randomUUID()).category(category).name("Touchscreen")
-                .dataType(CategoryAttributeDataType.BOOLEAN).createdAt(LocalDateTime.now()).build();
-
         CategoryAttribute selectAttr = CategoryAttribute.builder()
                 .id(UUID.randomUUID()).category(category).name("Color")
                 .dataType(CategoryAttributeDataType.SELECT).options(List.of("Red", "Blue")).createdAt(LocalDateTime.now()).build();
 
         when(categoryRepository.findByIdAndIsDeletedFalse(categoryId)).thenReturn(Optional.of(category));
         when(categoryAttributeRepository.findByCategoryIdOrderByCreatedAtAsc(categoryId))
-                .thenReturn(List.of(textAttr, numAttr, boolAttr, selectAttr));
+                .thenReturn(List.of(textAttr, selectAttr));
 
         List<CategoryAttributeResponse> result = categoryService.getCategoryAttributes(categoryId, null);
 
-        assertEquals(4, result.size());
+        assertEquals(2, result.size());
         assertEquals(CategoryAttributeDataType.TEXT, result.get(0).dataType());
-        assertEquals(CategoryAttributeDataType.NUMBER, result.get(1).dataType());
-        assertEquals(CategoryAttributeDataType.BOOLEAN, result.get(2).dataType());
-        assertEquals(CategoryAttributeDataType.SELECT, result.get(3).dataType());
+        assertEquals(CategoryAttributeDataType.SELECT, result.get(1).dataType());
     }
 
     @Test
