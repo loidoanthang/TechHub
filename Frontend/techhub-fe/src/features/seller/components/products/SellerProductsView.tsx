@@ -19,7 +19,9 @@ import { SellerProductsHeader } from "./SellerProductsHeader";
 import { SellerProductsTabs } from "./SellerProductsTabs";
 import { SellerProductsTable } from "./SellerProductsTable";
 import { SubmitApprovalModal, DeleteProductModal } from "./SellerProductActionModals";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
+import { toast } from "@/lib/toast";
+import { getApiErrorMessage } from "@/lib/api/error";
 
 export function SellerProductsView() {
   // 1. Filter States
@@ -35,7 +37,6 @@ export function SellerProductsView() {
   const [submitApprovalTarget, setSubmitApprovalTarget] = useState<SellerProductSummaryResponse | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SellerProductSummaryResponse | null>(null);
   const [updatingProductId, setUpdatingProductId] = useState<string | null>(null);
-  const [feedbackMsg, setFeedbackMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // 3. Compute API query params based on activeTab
   const queryParams = useMemo<SellerProductQueryParams>(() => {
@@ -119,21 +120,21 @@ export function SellerProductsView() {
     async (productId: string, currentStatus: "PUBLISHED" | "UNPUBLISHED") => {
       const nextStatus = currentStatus === "PUBLISHED" ? "UNPUBLISHED" : "PUBLISHED";
       setUpdatingProductId(productId);
-      setFeedbackMsg(null);
 
       try {
         await updateVisibilityMutation.mutateAsync({
           productId,
           data: { visibilityStatus: nextStatus },
         });
-        setFeedbackMsg({
-          type: "success",
-          text: nextStatus === "PUBLISHED" ? "Đã mở bán sản phẩm thành công trên sàn." : "Đã tạm ẩn sản phẩm khỏi sàn.",
-        });
+        toast.success(
+          nextStatus === "PUBLISHED"
+            ? "Đã mở bán sản phẩm thành công trên sàn."
+            : "Đã tạm ẩn sản phẩm khỏi sàn."
+        );
       } catch (err: unknown) {
-        const errorResponse = err as { response?: { data?: { message?: string } } };
-        const msg = errorResponse?.response?.data?.message || "Không thể cập nhật trạng thái hiển thị của sản phẩm.";
-        setFeedbackMsg({ type: "error", text: msg });
+        toast.error(
+          getApiErrorMessage(err, "Không thể cập nhật trạng thái hiển thị của sản phẩm.")
+        );
       } finally {
         setUpdatingProductId(null);
       }
@@ -144,38 +145,30 @@ export function SellerProductsView() {
   // Action: Submit for approval
   const handleConfirmSubmitApproval = useCallback(async () => {
     if (!submitApprovalTarget) return;
-    setFeedbackMsg(null);
 
     try {
       await submitApprovalMutation.mutateAsync(submitApprovalTarget.id);
-      setFeedbackMsg({
-        type: "success",
-        text: `Đã gửi duyệt sản phẩm "${submitApprovalTarget.name}" thành công. Ban Quản Trị sẽ kiểm tra trong 24h.`,
-      });
+      toast.success(
+        `Đã gửi duyệt sản phẩm "${submitApprovalTarget.name}" thành công. Ban Quản Trị sẽ kiểm tra trong 24h.`
+      );
       setSubmitApprovalTarget(null);
     } catch (err: unknown) {
-      const errorResponse = err as { response?: { data?: { message?: string } } };
-      const msg = errorResponse?.response?.data?.message || "Không thể gửi duyệt sản phẩm. Vui lòng kiểm tra lại.";
-      setFeedbackMsg({ type: "error", text: msg });
+      toast.error(
+        getApiErrorMessage(err, "Không thể gửi duyệt sản phẩm. Vui lòng kiểm tra lại.")
+      );
     }
   }, [submitApprovalTarget, submitApprovalMutation]);
 
   // Action: Delete product
   const handleConfirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
-    setFeedbackMsg(null);
 
     try {
       await deleteProductMutation.mutateAsync(deleteTarget.id);
-      setFeedbackMsg({
-        type: "success",
-        text: `Đã xóa sản phẩm "${deleteTarget.name}" thành công.`,
-      });
+      toast.success(`Đã xóa sản phẩm "${deleteTarget.name}" thành công.`);
       setDeleteTarget(null);
     } catch (err: unknown) {
-      const errorResponse = err as { response?: { data?: { message?: string } } };
-      const msg = errorResponse?.response?.data?.message || "Không thể xóa sản phẩm.";
-      setFeedbackMsg({ type: "error", text: msg });
+      toast.error(getApiErrorMessage(err, "Không thể xóa sản phẩm."));
     }
   }, [deleteTarget, deleteProductMutation]);
 
@@ -198,32 +191,6 @@ export function SellerProductsView() {
             className="px-3 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-900 font-semibold transition-colors cursor-pointer"
           >
             Thử lại
-          </button>
-        </div>
-      )}
-
-      {/* Feedback Alert Toast/Banner */}
-      {feedbackMsg && (
-        <div
-          className={`p-3.5 rounded-xl border flex items-center justify-between text-xs animate-in fade-in duration-200 ${
-            feedbackMsg.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : "bg-rose-50 text-rose-800 border-rose-200"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {feedbackMsg.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            )}
-            <span>{feedbackMsg.text}</span>
-          </div>
-          <button
-            onClick={() => setFeedbackMsg(null)}
-            className="text-slate-400 hover:text-slate-600 ml-4 font-semibold"
-          >
-            Đóng
           </button>
         </div>
       )}

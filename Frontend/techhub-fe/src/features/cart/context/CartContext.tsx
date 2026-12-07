@@ -127,13 +127,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   }, [cartQuery.data]);
 
-  // Combined items: server items take priority, merged with any mock/local items
+  // Server items are the single source of truth when authenticated
   const items = useMemo(() => {
     if (!isAuthenticated) return localItems;
-    if (serverItems.length === 0) return localItems;
-    const serverItemIds = new Set(serverItems.map((i) => i.id));
-    const extraLocal = localItems.filter((li) => !serverItemIds.has(li.id));
-    return [...serverItems, ...extraLocal];
+    return serverItems;
   }, [isAuthenticated, serverItems, localItems]);
 
   const totalCount = useMemo(() => {
@@ -212,35 +209,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             message?: string;
             metadata?: { errorCode?: string };
           }>;
-          const status = axiosErr.response?.status;
           const errorCode = axiosErr.response?.data?.metadata?.errorCode;
           const msg = axiosErr.response?.data?.message || "";
-
-          // Do NOT fallback to local cart if backend actively rejected with business or permission errors
-          if (
-            status === 403 ||
-            errorCode === "BUYER_ACCOUNT_SUSPENDED" ||
-            errorCode === "ACCOUNT_SUSPENDED" ||
-            errorCode === "CANNOT_ADD_OWN_PRODUCT" ||
-            errorCode === "INSUFFICIENT_STOCK" ||
-            errorCode === "CART_LIMIT_EXCEEDED" ||
-            errorCode === "PRODUCT_SUSPENDED" ||
-            errorCode === "SHOP_NOT_ACTIVE" ||
-            errorCode === "SHOP_IS_PAUSED" ||
-            msg.toLowerCase().includes("suspended")
-          ) {
-            const displayMsg =
-              errorCode === "BUYER_ACCOUNT_SUSPENDED" || msg.toLowerCase().includes("buyer")
-                ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
-                : msg || "Không thể thêm sản phẩm vào giỏ hàng.";
-            setError(displayMsg);
-            throw err;
-          }
-
-          // If variant doesn't exist on server (e.g. 404 mock data), fallback to client cart
-          console.warn("Backend cart sync error, falling back to client cart:", err);
-          addToLocal();
-          return;
+          const displayMsg =
+            errorCode === "BUYER_ACCOUNT_SUSPENDED" || msg.toLowerCase().includes("buyer")
+              ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
+              : msg || "Không thể thêm sản phẩm vào giỏ hàng.";
+          setError(displayMsg);
+          throw err;
         }
       }
 

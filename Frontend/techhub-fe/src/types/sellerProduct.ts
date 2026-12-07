@@ -158,6 +158,7 @@ export interface ProductDetailResponse {
     price: number;
     stockQuantity: number;
     imageUrl?: string | null;
+    attributes?: Record<string, unknown> | null;
   }>;
   createdAt: string;
   updatedAt: string;

@@ -24,6 +24,10 @@ import type {
   ProductDetailResponse,
 } from "@/types/sellerProduct";
 import {
+  areAttributesEqual,
+  normalizeVariantAttributes,
+} from "@/features/seller/utils/variantMatrix";
+import {
   createProductFormSchema,
   type CreateProductFormValues,
 } from "@/features/seller/schemas/productFormSchema";
@@ -36,6 +40,7 @@ import { ProductSubmittedModal } from "./ProductSubmittedModal";
 import { ProductApprovalWarningModal } from "./ProductApprovalWarningModal";
 import { VariantDeleteConfirmModal } from "./VariantDeleteConfirmModal";
 import { toast } from "@/lib/toast";
+import { getApiErrorMessage } from "@/lib/api/error";
 import { ChevronRight, ArrowLeft, AlertCircle, Loader2, Info } from "lucide-react";
 
 interface ProductFormViewProps {
@@ -55,7 +60,15 @@ function detectProductChanges(
   newDescription: string | undefined,
   cleanImages: Array<{ imageUrl: string; displayOrder: number }>,
   cleanAttrs: Record<string, unknown>,
-  cleanVariants: Array<{ id?: string; sku: string; variantName: string; price: number; stockQuantity: number; imageUrl?: string }>
+  cleanVariants: Array<{
+    id?: string;
+    sku: string;
+    variantName: string;
+    price: number;
+    stockQuantity: number;
+    imageUrl?: string;
+    attributes?: Record<string, unknown>;
+  }>
 ) {
   // 1. Base Info
   const nameChanged = (oldProduct.name || "").trim() !== newName.trim();
@@ -106,7 +119,11 @@ function detectProductChanges(
     } else {
       if (
         matchingOld.sku.trim().toUpperCase() !== newV.sku.trim().toUpperCase() ||
-        matchingOld.variantName.trim() !== newV.variantName.trim()
+        matchingOld.variantName.trim() !== newV.variantName.trim() ||
+        !areAttributesEqual(
+          normalizeVariantAttributes(matchingOld.attributes),
+          normalizeVariantAttributes(newV.attributes)
+        )
       ) {
         variantContentChanged = true;
       }
@@ -187,6 +204,12 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
     index: number;
     variant: CreateProductVariantRequest;
   } | null>(null);
+  const [variantsBatchToDelete, setVariantsBatchToDelete] = useState<{
+    variants: CreateProductVariantRequest[];
+    label: string;
+    onAfterDelete: () => void;
+  } | null>(null);
+  const [isBatchDeleting, setIsBatchDeleting] = useState(false);
 
   const handleRequestDeleteVariant = (
     variantIndex: number,
@@ -207,6 +230,28 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
   };
 
   const handleConfirmDeleteServerVariant = async () => {
+    if (variantsBatchToDelete && productId) {
+      setIsBatchDeleting(true);
+      try {
+        const idsToDelete = variantsBatchToDelete.variants
+          .map((v) => v.id)
+          .filter((id): id is string => Boolean(id));
+
+        for (const variantId of idsToDelete) {
+          await deleteVariantMutation.mutateAsync({ productId, variantId });
+        }
+        toast.success(`Đã xóa ${idsToDelete.length} phân loại thành công`);
+        variantsBatchToDelete.onAfterDelete();
+        setVariantsBatchToDelete(null);
+      } catch (err) {
+        console.error("Batch delete variants failed:", err);
+        toast.error("Không thể xóa một số phân loại trên máy chủ. Vui lòng thử lại.");
+      } finally {
+        setIsBatchDeleting(false);
+      }
+      return;
+    }
+
     const targetVariantId = variantToDelete?.variant.id;
     if (!variantToDelete || !productId || !targetVariantId) return;
     const { index, variant } = variantToDelete;
@@ -221,6 +266,22 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
       console.error("Delete variant failed:", err);
       toast.error("Không thể xóa biến thể trên máy chủ. Vui lòng thử lại.");
     }
+  };
+
+  const handleRequestBatchDeleteServerVariants = (
+    targets: CreateProductVariantRequest[],
+    label: string,
+    onAfterDelete: () => void
+  ) => {
+    if (!productId || targets.length === 0) {
+      onAfterDelete();
+      return;
+    }
+    if (watchedVariants.length - targets.length < 1) {
+      toast.error("Sản phẩm phải có ít nhất 1 phân loại.");
+      return;
+    }
+    setVariantsBatchToDelete({ variants: targets, label, onAfterDelete });
   };
   const watchedAttributes = watch("attributes");
 
@@ -248,6 +309,7 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
                 price: v.price,
                 stockQuantity: v.stockQuantity,
                 imageUrl: v.imageUrl || undefined,
+                attributes: v.attributes || undefined,
               }))
             : [
                 {
@@ -381,14 +443,18 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
     }));
 
     // 3. Prepare variants
-    const cleanVariants = data.variants.map((v) => ({
-      id: (v as { id?: string }).id,
-      sku: v.sku.trim().toUpperCase(),
-      variantName: v.variantName.trim(),
-      price: Number(v.price),
-      stockQuantity: Number(v.stockQuantity),
-      imageUrl: v.imageUrl || cleanImages[0]?.imageUrl,
-    }));
+    const cleanVariants = data.variants.map((v) => {
+      const normalizedAttrs = normalizeVariantAttributes(v.attributes);
+      return {
+        id: (v as { id?: string }).id,
+        sku: v.sku.trim().toUpperCase(),
+        variantName: v.variantName.trim(),
+        price: Number(v.price),
+        stockQuantity: Number(v.stockQuantity),
+        imageUrl: v.imageUrl || cleanImages[0]?.imageUrl,
+        attributes: Object.keys(normalizedAttrs).length > 0 ? normalizedAttrs : undefined,
+      };
+    });
 
     // 4. Dirty Check & Scenario Branching (Edit Mode on APPROVED product)
     if (isEditMode && productId && productDetail) {
@@ -438,36 +504,44 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
 
         // Cập nhật các biến thể SKU (kể cả kịch bản A hay B)
         for (const v of cleanVariants) {
+          const variantPayload = {
+            sku: v.sku,
+            variantName: v.variantName,
+            price: v.price,
+            stockQuantity: v.stockQuantity,
+            imageUrl: v.imageUrl,
+            attributes: v.attributes,
+          };
           if (v.id) {
-            await sellerProductApi.updateVariant(productId, v.id, {
-              sku: v.sku,
-              variantName: v.variantName,
-              price: v.price,
-              stockQuantity: v.stockQuantity,
-              imageUrl: v.imageUrl,
-            });
+            await sellerProductApi.updateVariant(productId, v.id, variantPayload);
           } else {
-            await sellerProductApi.addVariant(productId, {
-              sku: v.sku,
-              variantName: v.variantName,
-              price: v.price,
-              stockQuantity: v.stockQuantity,
-              imageUrl: v.imageUrl,
-            });
+            await sellerProductApi.addVariant(productId, variantPayload);
           }
         }
 
-        if (shouldUpdateBaseProduct && action === "SUBMIT") {
-          // Bị reset duyệt do đổi thông tin gốc -> gửi duyệt và mở modal
+        if (
+          shouldUpdateBaseProduct &&
+          action === "SUBMIT" &&
+          productDetail.approvalStatus !== "PENDING_APPROVAL"
+        ) {
           try {
             await submitApprovalMutation.mutateAsync(productId);
           } catch (approvalErr) {
             console.error("Submit approval error:", approvalErr);
+            toast.error(
+              getApiErrorMessage(
+                approvalErr,
+                "Đã lưu thay đổi nhưng gửi duyệt thất bại. Vui lòng thử lại."
+              )
+            );
+            return;
           }
           setSubmittedProductName(data.name);
           setIsSubmittedModalOpen(true);
         } else {
-          // KỊCH BẢN A: Chỉ sửa giá/kho -> redirect thẳng về danh sách sản phẩm, giữ nguyên APPROVED
+          if (productDetail.approvalStatus === "PENDING_APPROVAL" && action === "SUBMIT") {
+            toast.success("Đã cập nhật thông tin sản phẩm đang chờ duyệt.");
+          }
           router.push(ROUTES.SELLER.PRODUCTS);
         }
       } catch (err: unknown) {
@@ -504,11 +578,17 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
       const createdProduct = res.data;
 
       if (action === "SUBMIT" && createdProduct?.id) {
-        // Automatically submit for platform moderation
         try {
           await submitApprovalMutation.mutateAsync(createdProduct.id);
         } catch (approvalErr) {
           console.error("Auto submit approval error:", approvalErr);
+          toast.error(
+            getApiErrorMessage(
+              approvalErr,
+              "Đã tạo sản phẩm nhưng gửi duyệt thất bại. Vui lòng thử lại."
+            )
+          );
+          return;
         }
         setSubmittedProductName(data.name);
         setIsSubmittedModalOpen(true);
@@ -666,7 +746,8 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
           brandName={watchedBrandName}
           errors={formattedErrors}
           onRequestDeleteVariant={handleRequestDeleteVariant}
-          isDeletingVariant={deleteVariantMutation.isPending}
+          onRequestBatchDeleteVariants={handleRequestBatchDeleteServerVariants}
+          isDeletingVariant={deleteVariantMutation.isPending || isBatchDeleting}
         />
       </div>
 
@@ -702,12 +783,16 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
 
       {/* Delete Server Variant Confirmation Modal */}
       <VariantDeleteConfirmModal
-        isOpen={Boolean(variantToDelete)}
-        onClose={() => setVariantToDelete(null)}
+        isOpen={Boolean(variantToDelete) || Boolean(variantsBatchToDelete)}
+        onClose={() => {
+          setVariantToDelete(null);
+          setVariantsBatchToDelete(null);
+        }}
         onConfirm={handleConfirmDeleteServerVariant}
-        variantName={variantToDelete?.variant.variantName}
-        sku={variantToDelete?.variant.sku}
-        isLoading={deleteVariantMutation.isPending}
+        variantName={variantsBatchToDelete?.label ?? variantToDelete?.variant.variantName}
+        sku={variantsBatchToDelete ? undefined : variantToDelete?.variant.sku}
+        batchCount={variantsBatchToDelete?.variants.length}
+        isLoading={deleteVariantMutation.isPending || isBatchDeleting}
       />
     </div>
   );

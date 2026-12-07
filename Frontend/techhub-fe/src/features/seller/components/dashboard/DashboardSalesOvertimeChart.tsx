@@ -147,7 +147,7 @@ export function DashboardSalesOvertimeChart({
           <ChartContainer config={chartConfig} className="h-full w-full">
             <LineChart
               data={data}
-              margin={{ top: 12, right: 12, left: -16, bottom: 0 }}
+              margin={{ top: 20, right: 16, left: -16, bottom: 4 }}
             >
               <CartesianGrid
                 strokeDasharray="3 3"
@@ -168,6 +168,7 @@ export function DashboardSalesOvertimeChart({
                 axisLine={false}
                 fontSize={10}
                 stroke="#94a3b8"
+                domain={[0, (dataMax: number) => Math.max(1, Math.ceil(dataMax * 1.15))]}
                 tickFormatter={(val: number) =>
                   val >= 1000000 ? `${(val / 1000000).toFixed(0)}M` : `${val}`
                 }
@@ -175,6 +176,7 @@ export function DashboardSalesOvertimeChart({
               <YAxis
                 yAxisId="right"
                 orientation="right"
+                domain={[0, (dataMax: number) => Math.max(1, Math.ceil(dataMax * 1.15))]}
                 hide
               />
               <ChartTooltip
@@ -186,7 +188,7 @@ export function DashboardSalesOvertimeChart({
               />
               <Line
                 yAxisId="left"
-                type="natural"
+                type="monotone"
                 dataKey="revenue"
                 stroke="var(--color-revenue)"
                 strokeWidth={2.5}
@@ -195,7 +197,7 @@ export function DashboardSalesOvertimeChart({
               />
               <Line
                 yAxisId="right"
-                type="natural"
+                type="monotone"
                 dataKey="order"
                 stroke="var(--color-order)"
                 strokeWidth={2.5}

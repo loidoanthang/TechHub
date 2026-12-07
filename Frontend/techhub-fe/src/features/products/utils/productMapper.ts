@@ -10,6 +10,7 @@ import type {
   AttributeOptionGroup,
   ProductSpec,
 } from "@/types/productDetail";
+import { normalizeVariantAttributes } from "@/lib/utils";
 
 export interface CreateCardFallbackProductOptions {
   id: string;
@@ -80,12 +81,12 @@ export function mapPublicDetailToProductDetailData(
       : [];
 
   const variants: ProductVariant[] = (detail.variants || []).map((v) => {
-    const rawAttrs = (v.attributes as Record<string, string>) || {};
+    const cleanAttrs = normalizeVariantAttributes(v.attributes);
     return {
       id: v.id,
       sku: v.sku,
       name: v.variantName,
-      attributes: rawAttrs,
+      attributes: cleanAttrs,
       price: Number(v.price),
       originalPrice: Number(v.price),
       stock: v.stockQuantity,
@@ -153,6 +154,7 @@ export function mapPublicDetailToProductDetailData(
         status: "ACTIVE",
       },
     ],
+    defaultVariantId: detail.defaultVariantId ?? null,
     attributeGroups,
     specs,
     merchant: {

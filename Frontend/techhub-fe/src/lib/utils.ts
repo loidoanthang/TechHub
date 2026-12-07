@@ -110,3 +110,21 @@ export function formatDate(dateStr?: string | null): string {
     return dateStr;
   }
 }
+
+/**
+ * Normalizes raw variant attributes into a trimmed string-to-string map.
+ */
+export function normalizeVariantAttributes(
+  attrs?: Record<string, unknown> | null
+): Record<string, string> {
+  if (!attrs) return {};
+  const result: Record<string, string> = {};
+  for (const [key, val] of Object.entries(attrs)) {
+    const cleanKey = key.trim();
+    const cleanVal = val !== null && val !== undefined ? String(val).trim() : "";
+    if (cleanKey && cleanVal) {
+      result[cleanKey] = cleanVal;
+    }
+  }
+  return result;
+}

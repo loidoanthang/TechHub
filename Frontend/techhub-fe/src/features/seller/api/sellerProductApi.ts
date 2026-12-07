@@ -72,6 +72,7 @@ export const sellerProductApi = {
       stockQuantity: number;
       imageUrl?: string;
       description?: string;
+      attributes?: Record<string, unknown>;
     }
   ): Promise<ApiResponse<unknown>> => {
     return apiClient.put(

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -58,6 +58,13 @@ export function ProductModerationDrawer({
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
+  const rejectBoxRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (showRejectBox) {
+      rejectBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [showRejectBox]);
 
   const handleClose = useCallback(() => {
     setShowRejectBox(false);
@@ -420,6 +427,7 @@ export function ProductModerationDrawer({
               {/* Reject Reason Form (Expanded when Reject clicked) */}
               {showRejectBox && (
                 <form
+                  ref={rejectBoxRef}
                   onSubmit={handleSubmit(handleRejectSubmit)}
                   className="bg-rose-50/70 border border-rose-200 rounded-2xl p-4 flex flex-col gap-3 animate-in fade-in"
                 >

@@ -74,6 +74,7 @@ export interface ProductDetailData {
   soldCount: number;
   images: string[];
   variants: ProductVariant[];
+  defaultVariantId?: string | null;
   attributeGroups?: AttributeOptionGroup[];
   specs: ProductSpec[];
   merchant: MerchantInfo;

@@ -274,15 +274,23 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     : product.merchant.status === "PAUSED";
 
   // Multi-Attribute Selection State
-  // Extract initial attributes from default variant or first variant
+  // Prioritize backend defaultVariantId, then first active in-stock variant, then first variant
   const productVariants = product.variants || [];
   const productImages =
     product.images && product.images.length > 0
       ? product.images
       : [];
-  const initialVariant = productVariants[0];
+  const initialVariant =
+    (product.defaultVariantId
+      ? productVariants.find((v) => v.id === product.defaultVariantId)
+      : undefined) ||
+    productVariants.find((v) => v.stock > 0 && v.status !== "INACTIVE") ||
+    productVariants[0];
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>(
     initialVariant?.attributes || {}
+  );
+  const [selectedVariantId, setSelectedVariantId] = useState<string>(
+    initialVariant?.id || ""
   );
 
   // Group attributes definition (e.g. Colorway, Switch Type)
@@ -306,16 +314,19 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     }));
   }, [product.attributeGroups, productVariants]);
 
-  // Find exact matched variant based on active attribute choices
+  // Find exact matched variant based on active attribute choices or flat variant selection
   const matchedVariant: ProductVariant | undefined = useMemo(() => {
     if (productVariants.length === 0) return undefined;
-    return productVariants.find((v) => {
-      if (!v.attributes) return false;
-      return Object.entries(selectedAttributes).every(
-        ([key, val]) => v.attributes[key] === val
-      );
-    });
-  }, [productVariants, selectedAttributes]);
+    if (attributeGroups.length > 0) {
+      return productVariants.find((v) => {
+        if (!v.attributes) return false;
+        return Object.entries(selectedAttributes).every(
+          ([key, val]) => v.attributes[key] === val
+        );
+      });
+    }
+    return productVariants.find((v) => v.id === selectedVariantId);
+  }, [productVariants, attributeGroups.length, selectedAttributes, selectedVariantId]);
 
   // Fallback variant if no exact match (or initial)
   const fallbackPrice = productVariants[0]?.price ?? 0;
@@ -370,6 +381,19 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     // Reset quantity if exceeds new stock
     if (found && quantity > found.stock) {
       setQuantity(Math.max(1, found.stock));
+    }
+  };
+
+  const handleSelectFlatVariant = (variant: ProductVariant) => {
+    setSelectedVariantId(variant.id);
+    if (variant.imageUrl) {
+      const imgIdx = product.images.indexOf(variant.imageUrl);
+      if (imgIdx !== -1) {
+        setSelectedImg(imgIdx);
+      }
+    }
+    if (quantity > variant.stock) {
+      setQuantity(Math.max(1, variant.stock));
     }
   };
 
@@ -745,57 +769,108 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                 )}
               </div>
 
-              {/* Multi-Attribute Variant Selectors (Cross-Attribute Disable Pattern) */}
-              <div className="mt-6 space-y-4">
-                {attributeGroups.map((group) => {
-                  const selectedVal = selectedAttributes[group.name];
+              {/* Variant Selectors: Multi-Attribute chips or flat variantName fallback */}
+              {(attributeGroups.length > 0 || productVariants.length > 1) && (
+                <div className="mt-6 space-y-4">
+                  {(() => {
+                    const renderVariantChip = (
+                      key: string,
+                      label: string,
+                      isSelected: boolean,
+                      available: boolean,
+                      onSelect: () => void
+                    ) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={!available && !isSelected}
+                        onClick={onSelect}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold border-2 transition-all flex items-center gap-1.5 text-left break-words cursor-pointer disabled:cursor-not-allowed ${
+                          isSelected
+                            ? "border-[#0045cc] bg-[#eff4ff] text-[#0045cc] shadow-xs"
+                            : available
+                            ? "border-slate-200 hover:border-slate-300 bg-white text-[#434656]"
+                            : "border-slate-100 bg-slate-50 text-slate-300 line-through opacity-60"
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-[#0045cc]" />}
+                        <span>{label}</span>
+                        {!available && (
+                          <span className="text-[10px] text-slate-400 font-normal no-underline ml-0.5">
+                            (Hết hàng)
+                          </span>
+                        )}
+                      </button>
+                    );
 
-                  return (
-                    <div key={group.name} className="flex flex-col gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-[#0b1c30] uppercase tracking-wider">
-                          {group.name}:
-                        </span>
-                        <span className="text-xs font-semibold text-[#0045cc]">
-                          {selectedVal}
-                        </span>
-                      </div>
+                    if (attributeGroups.length > 0) {
+                      return attributeGroups.map((group) => {
+                        const selectedVal = selectedAttributes[group.name];
 
-                      {/* Chip/Pill Buttons */}
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        {group.values.map((val) => {
-                          const isSelected = selectedVal === val;
-                          const available = isOptionAvailable(group.name, val);
+                        return (
+                          <div key={group.name} className="flex flex-col gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-[#0b1c30] uppercase tracking-wider">
+                                {group.name}:
+                              </span>
+                              <span className="text-xs font-semibold text-[#0045cc]">
+                                {selectedVal}
+                              </span>
+                            </div>
 
-                          return (
-                            <button
-                              key={val}
-                              type="button"
-                              disabled={!available && !isSelected}
-                              onClick={() => handleSelectAttribute(group.name, val)}
-                              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border-2 transition-all flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed ${
-                                isSelected
-                                  ? "border-[#0045cc] bg-[#eff4ff] text-[#0045cc] shadow-xs"
-                                  : available
-                                  ? "border-slate-200 hover:border-slate-300 bg-white text-[#434656]"
-                                  : "border-slate-100 bg-slate-50 text-slate-300 line-through opacity-60"
-                              }`}
+                            <div
+                              role="radiogroup"
+                              aria-label={group.name}
+                              className="flex items-center gap-2.5 flex-wrap"
                             >
-                              {isSelected && <Check className="w-3.5 h-3.5 text-[#0045cc]" />}
-                              <span>{val}</span>
-                              {!available && (
-                                <span className="text-[10px] text-slate-400 font-normal no-underline ml-0.5">
-                                  (Hết hàng)
-                                </span>
+                              {group.values.map((val) =>
+                                renderVariantChip(
+                                  val,
+                                  val,
+                                  selectedVal === val,
+                                  isOptionAvailable(group.name, val),
+                                  () => handleSelectAttribute(group.name, val)
+                                )
                               )}
-                            </button>
-                          );
-                        })}
+                            </div>
+                          </div>
+                        );
+                      });
+                    }
+
+                    return (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-[#0b1c30] uppercase tracking-wider">
+                            Phân loại:
+                          </span>
+                          <span className="text-xs font-semibold text-[#0045cc]">
+                            {activeVariant.name || activeVariant.sku}
+                          </span>
+                        </div>
+
+                        <div
+                          role="radiogroup"
+                          aria-label="Phân loại"
+                          className="flex items-center gap-2.5 flex-wrap"
+                        >
+                          {productVariants.map((variant) =>
+                            renderVariantChip(
+                              variant.id,
+                              variant.name || variant.sku,
+                              activeVariant.id === variant.id,
+                              variant.stock > 0 && variant.status !== "INACTIVE",
+                              () => handleSelectFlatVariant(variant)
+                            )
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })()}
+                </div>
+              )}
 
               {/* Quantity & Stock Indicator */}
               <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2.5 sm:gap-6">

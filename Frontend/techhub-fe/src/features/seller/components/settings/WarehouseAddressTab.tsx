@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect } from "react";
+import { toast } from "@/lib/toast";
+import { getApiErrorMessage } from "@/lib/api/error";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -94,11 +96,6 @@ export function WarehouseAddressTab() {
   const { data: warehouse, isLoading, isError, refetch } = useWarehouseAddressQuery();
   const updateAddressMutation = useUpdateWarehouseAddressMutation();
 
-  const [feedback, setFeedback] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
-
   const {
     register,
     handleSubmit,
@@ -142,7 +139,6 @@ export function WarehouseAddressTab() {
     .join(", ");
 
   const onSubmit = async (values: WarehouseAddressFormValues) => {
-    setFeedback(null);
     try {
       await updateAddressMutation.mutateAsync({
         contactName: values.contactName.trim(),
@@ -152,17 +148,11 @@ export function WarehouseAddressTab() {
         ward: values.ward.trim(),
         streetAddress: values.streetAddress.trim(),
       });
-      setFeedback({
-        type: "success",
-        message: "Đã cập nhật địa chỉ kho lấy hàng thành công!",
-      });
+      toast.success("Đã cập nhật địa chỉ kho lấy hàng thành công!");
       reset(values);
     } catch (err: unknown) {
       console.error("Update warehouse error:", err);
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Cập nhật thất bại. Vui lòng thử lại sau.";
-      setFeedback({ type: "error", message: msg });
+      toast.error(getApiErrorMessage(err, "Cập nhật thất bại. Vui lòng thử lại sau."));
     }
   };
 
@@ -214,24 +204,6 @@ export function WarehouseAddressTab() {
             </div>
           </div>
         </div>
-
-        {/* Feedback Alert */}
-        {feedback && (
-          <div
-            className={`p-3.5 rounded-xl text-xs flex items-center gap-2.5 border animate-in fade-in ${
-              feedback.type === "success"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-rose-50 border-rose-200 text-rose-800"
-            }`}
-          >
-            {feedback.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            )}
-            <span className="font-medium">{feedback.message}</span>
-          </div>
-        )}
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
           {/* Row 1: Contact Name & Phone */}

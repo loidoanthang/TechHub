@@ -1,16 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { CreateProductVariantRequest } from "@/types/sellerProduct";
 import { formatCurrencyVND, parseCurrencyVND } from "@/lib/utils";
+import { toast } from "@/lib/toast";
 import {
-  Layers,
+  buildVariantMatrix,
+  countMatrixCombinations,
+  extractOptionGroupsFromVariants,
+  findExtraPersistedVariantsAfterGroupRemoval,
+  findPersistedVariantsByOptionValue,
+  MAX_MATRIX_VARIANTS,
+  MAX_OPTION_GROUPS,
+  normalizeVariantAttributes,
+  type VariantOptionGroup,
+} from "@/features/seller/utils/variantMatrix";
+import {
   Plus,
   Trash2,
   SlidersHorizontal,
   Check,
-  AlertCircle,
-  Package,
+  X,
+  Lock,
+  Info,
+  Grid2X2,
 } from "lucide-react";
 
 interface ProductVariantsCardProps {
@@ -20,6 +33,11 @@ interface ProductVariantsCardProps {
   brandName: string;
   errors: Record<string, string>;
   onRequestDeleteVariant: (variantIndex: number, variant: CreateProductVariantRequest) => void;
+  onRequestBatchDeleteVariants?: (
+    targets: CreateProductVariantRequest[],
+    label: string,
+    onAfterDelete: () => void
+  ) => void;
   isDeletingVariant?: boolean;
 }
 
@@ -30,16 +48,39 @@ export function ProductVariantsCard({
   brandName,
   errors,
   onRequestDeleteVariant,
+  onRequestBatchDeleteVariants,
   isDeletingVariant = false,
 }: ProductVariantsCardProps) {
   const [isMultiVariant, setIsMultiVariant] = useState(variants.length > 1);
+  const [optionGroups, setOptionGroups] = useState<VariantOptionGroup[]>([
+    { name: "Màu sắc", values: [] },
+  ]);
+  const [valueDrafts, setValueDrafts] = useState<Record<number, string>>({});
+  const hasSyncedPersistedRef = useRef(false);
 
-  // Sync state when product detail loads asynchronously (e.g. edit mode with > 1 variants)
-  React.useEffect(() => {
-    if (variants.length > 1) {
-      setIsMultiVariant(true);
+  // Sync mode and option groups once when persisted product detail loads in edit mode
+  useEffect(() => {
+    const hasPersisted = variants.some((v) => Boolean(v.id));
+    if (!hasPersisted || hasSyncedPersistedRef.current) {
+      if (variants.length > 1) {
+        setIsMultiVariant(true);
+      }
+      return;
     }
-  }, [variants.length]);
+
+    hasSyncedPersistedRef.current = true;
+    const extracted = extractOptionGroupsFromVariants(variants);
+
+    if (extracted && extracted.length > 0) {
+      setIsMultiVariant(true);
+      setOptionGroups(extracted);
+    } else if (variants.length > 1) {
+      setIsMultiVariant(true);
+      handleUpgradeFlatToMatrix();
+    } else {
+      setIsMultiVariant(false);
+    }
+  }, [variants]);
 
   // Bulk Apply inputs
   const [bulkPrice, setBulkPrice] = useState("");
@@ -61,42 +102,188 @@ export function ProductVariantsCard({
   };
 
   const handleToggleMultiVariant = (enableMulti: boolean) => {
-    setIsMultiVariant(enableMulti);
     if (!enableMulti) {
-      // Keep only first variant or initialize a default single variant
-      const first = variants[0] || {
-        sku: generateCleanSku(),
-        variantName: "Bản Tiêu Chuẩn",
-        price: 100000,
-        stockQuantity: 10,
+      const persisted = variants.filter((v) => Boolean(v.id));
+      const collapseToSingle = () => {
+        setIsMultiVariant(false);
+        const first = variants[0] || {
+          sku: generateCleanSku(),
+          variantName: "Bản Tiêu Chuẩn",
+          price: 100000,
+          stockQuantity: 10,
+        };
+        onChange([{ ...first, attributes: undefined }]);
       };
-      onChange([first]);
-    } else {
-      if (variants.length === 1) {
-        // Add a second variant
-        onChange([
-          variants[0],
-          {
-            sku: generateCleanSku("V2"),
-            variantName: "Phân loại 2",
-            price: variants[0].price || 100000,
-            stockQuantity: variants[0].stockQuantity || 10,
-          },
-        ]);
+
+      if (persisted.length > 1 && onRequestBatchDeleteVariants) {
+        onRequestBatchDeleteVariants(
+          persisted.slice(1),
+          "các phân loại phụ",
+          collapseToSingle
+        );
+        return;
+      }
+
+      collapseToSingle();
+      return;
+    }
+
+    setIsMultiVariant(true);
+
+    const extracted = extractOptionGroupsFromVariants(variants);
+    if (extracted && extracted.length > 0) {
+      setOptionGroups(extracted);
+    } else if (variants.length > 1) {
+      handleUpgradeFlatToMatrix();
+    } else if (optionGroups.length === 0) {
+      setOptionGroups([{ name: "Màu sắc", values: [] }]);
+    }
+  };
+
+  const syncMatrixFromGroups = (nextGroups: VariantOptionGroup[]) => {
+    setOptionGroups(nextGroups);
+    const matrix = buildVariantMatrix(nextGroups, variants, generateCleanSku);
+    if (matrix.length > 0) {
+      onChange(matrix);
+    }
+  };
+
+  const handleGroupNameChange = (groupIdx: number, newName: string) => {
+    const oldName = optionGroups[groupIdx]?.name || "";
+    const nextGroups = optionGroups.map((g, i) =>
+      i === groupIdx ? { ...g, name: newName } : g
+    );
+    setOptionGroups(nextGroups);
+
+    // Rename attribute key in existing variants so values are preserved
+    if (oldName.trim() && newName.trim() && oldName.trim() !== newName.trim()) {
+      const renamedVariants = variants.map((v) => {
+        const attrs = normalizeVariantAttributes(v.attributes);
+        if (!(oldName.trim() in attrs)) return v;
+        const nextAttrs: Record<string, string> = {};
+        for (const [k, val] of Object.entries(attrs)) {
+          nextAttrs[k === oldName.trim() ? newName.trim() : k] = val;
+        }
+        return { ...v, attributes: nextAttrs };
+      });
+      const matrix = buildVariantMatrix(nextGroups, renamedVariants, generateCleanSku);
+      if (matrix.length > 0) {
+        onChange(matrix);
       }
     }
   };
 
-  const handleAddVariant = () => {
-    if (variants.length >= 50) return;
-    const newIdx = variants.length + 1;
-    const newVariant: CreateProductVariantRequest = {
-      sku: generateCleanSku(`V${newIdx}`),
-      variantName: `Phân loại ${newIdx}`,
-      price: variants[0]?.price || 100000,
-      stockQuantity: variants[0]?.stockQuantity || 10,
+  const handleAddOptionValue = (groupIdx: number) => {
+    const raw = (valueDrafts[groupIdx] || "").trim();
+    if (!raw) return;
+
+    const targetGroup = optionGroups[groupIdx];
+    if (!targetGroup) return;
+
+    if (!targetGroup.name.trim()) {
+      toast.error("Vui lòng nhập tên nhóm phân loại trước khi thêm giá trị.");
+      return;
+    }
+
+    const exists = targetGroup.values.some(
+      (v) => v.toLowerCase() === raw.toLowerCase()
+    );
+    if (exists) {
+      toast.error(`Giá trị "${raw}" đã tồn tại trong nhóm ${targetGroup.name}.`);
+      return;
+    }
+
+    const nextGroups = optionGroups.map((g, i) =>
+      i === groupIdx ? { ...g, values: [...g.values, raw] } : g
+    );
+
+    const projectedCount = countMatrixCombinations(nextGroups);
+    if (projectedCount > MAX_MATRIX_VARIANTS) {
+      toast.error(
+        `Tổng số tổ hợp (${projectedCount}) vượt quá giới hạn tối đa ${MAX_MATRIX_VARIANTS} biến thể.`
+      );
+      return;
+    }
+
+    setValueDrafts((prev) => ({ ...prev, [groupIdx]: "" }));
+    syncMatrixFromGroups(nextGroups);
+  };
+
+  const handleRemoveOptionValue = (groupIdx: number, valToRemove: string) => {
+    const targetGroup = optionGroups[groupIdx];
+    if (!targetGroup) return;
+
+    const applyRemove = () => {
+      const nextGroups = optionGroups.map((g, i) =>
+        i === groupIdx
+          ? { ...g, values: g.values.filter((v) => v !== valToRemove) }
+          : g
+      );
+      setOptionGroups(nextGroups);
+      const matrix = buildVariantMatrix(nextGroups, variants, generateCleanSku);
+      if (matrix.length > 0) {
+        onChange(matrix);
+      } else {
+        // Keep one draft variant in sync when all option values are cleared
+        const first = variants[0];
+        onChange([
+          {
+            ...(first?.id ? { id: first.id } : {}),
+            sku: first?.sku || generateCleanSku(),
+            variantName: "Bản Tiêu Chuẩn",
+            price: first?.price || 100000,
+            stockQuantity: first?.stockQuantity ?? 10,
+          },
+        ]);
+      }
     };
-    onChange([...variants, newVariant]);
+
+    const persisted = findPersistedVariantsByOptionValue(
+      variants,
+      targetGroup.name,
+      valToRemove
+    );
+    if (persisted.length > 0 && onRequestBatchDeleteVariants) {
+      onRequestBatchDeleteVariants(
+        persisted,
+        `${targetGroup.name}: ${valToRemove}`,
+        applyRemove
+      );
+      return;
+    }
+
+    applyRemove();
+  };
+
+  const handleAddOptionGroup = () => {
+    if (optionGroups.length >= MAX_OPTION_GROUPS) return;
+    setOptionGroups([...optionGroups, { name: "", values: [] }]);
+  };
+
+  const handleRemoveOptionGroup = (groupIdx: number) => {
+    if (optionGroups.length <= 1) return;
+    const targetGroup = optionGroups[groupIdx];
+    if (!targetGroup) return;
+
+    const nextGroups = optionGroups.filter((_, i) => i !== groupIdx);
+    const applyRemove = () => {
+      syncMatrixFromGroups(nextGroups);
+    };
+
+    const extraPersisted = findExtraPersistedVariantsAfterGroupRemoval(
+      variants,
+      nextGroups
+    );
+    if (extraPersisted.length > 0 && onRequestBatchDeleteVariants) {
+      onRequestBatchDeleteVariants(
+        extraPersisted,
+        `nhóm "${targetGroup.name || "chưa đặt tên"}"`,
+        applyRemove
+      );
+      return;
+    }
+
+    applyRemove();
   };
 
   const handleUpdateVariant = (
@@ -130,11 +317,43 @@ export function ProductVariantsCard({
     setTimeout(() => setShowBulkSuccess(false), 2000);
   };
 
-  const formatVND = (val: number) =>
-    new Intl.NumberFormat("vi-VN", {
-      style: "currency",
-      currency: "VND",
-    }).format(val || 0);
+  const handleUpgradeFlatToMatrix = () => {
+    const groupName = "Phân loại";
+    const uniqueValues: string[] = [];
+    const seen = new Set<string>();
+
+    const upgradedVariants = variants.map((v, idx) => {
+      const rawName = (v.variantName || "").trim() || `Phân loại ${idx + 1}`;
+      let uniqueName = rawName;
+      if (seen.has(uniqueName.toLowerCase())) {
+        uniqueName = `${rawName} (${idx + 1})`;
+      }
+      seen.add(uniqueName.toLowerCase());
+      uniqueValues.push(uniqueName);
+
+      return {
+        ...v,
+        variantName: uniqueName,
+        attributes: { [groupName]: uniqueName },
+      };
+    });
+
+    setOptionGroups([{ name: groupName, values: uniqueValues }]);
+    onChange(upgradedVariants);
+  };
+
+  const activeMatrixGroups = useMemo(
+    () =>
+      optionGroups.filter(
+        (g) => g.name.trim().length > 0 && g.values.length > 0
+      ),
+    [optionGroups]
+  );
+
+  const isMatrixTableActive =
+    isMultiVariant && activeMatrixGroups.length > 0;
+
+  const projectedCombinations = countMatrixCombinations(optionGroups);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
@@ -145,7 +364,7 @@ export function ProductVariantsCard({
             4
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="font-headline font-bold text-sm text-slate-900">
                 Phân loại sản phẩm & Bảng giá bán
               </h2>
@@ -161,7 +380,7 @@ export function ProductVariantsCard({
           <button
             type="button"
             onClick={() => handleToggleMultiVariant(false)}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               !isMultiVariant
                 ? "bg-white text-slate-900 shadow-2xs"
                 : "text-slate-500 hover:text-slate-900"
@@ -172,7 +391,7 @@ export function ProductVariantsCard({
           <button
             type="button"
             onClick={() => handleToggleMultiVariant(true)}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               isMultiVariant
                 ? "bg-[#0045cc] text-white shadow-2xs"
                 : "text-slate-500 hover:text-slate-900"
@@ -185,6 +404,148 @@ export function ProductVariantsCard({
 
       {/* Body */}
       <div className="p-6 flex flex-col gap-5">
+        {/* Matrix Option Groups Editor */}
+        {isMultiVariant && (
+          <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex flex-col gap-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                <Grid2X2 className="w-4 h-4 text-[#0045cc]" />
+                <span>Nhóm phân loại (tối đa {MAX_OPTION_GROUPS} nhóm)</span>
+              </div>
+              <span
+                className={`text-[11px] font-semibold ${
+                  projectedCombinations >= MAX_MATRIX_VARIANTS
+                    ? "text-[#ba1a1a]"
+                    : "text-slate-500"
+                }`}
+              >
+                Tổ hợp dự kiến:{" "}
+                <strong className="font-mono">
+                  {projectedCombinations}/{MAX_MATRIX_VARIANTS}
+                </strong>{" "}
+                biến thể
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3">
+              {optionGroups.map((group, gIdx) => (
+                <div
+                  key={gIdx}
+                  className="p-3.5 rounded-xl bg-white border border-slate-200 flex flex-col gap-3"
+                >
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={group.name}
+                      onChange={(e) => handleGroupNameChange(gIdx, e.target.value)}
+                      placeholder={
+                        gIdx === 0
+                          ? "Tên nhóm 1 (VD: Màu sắc, Dung lượng...)"
+                          : "Tên nhóm 2 (VD: Switch Type, Kết nối...)"
+                      }
+                      className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#0045cc]"
+                    />
+                    {optionGroups.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveOptionGroup(gIdx)}
+                        disabled={isDeletingVariant}
+                        aria-label={`Xóa nhóm ${group.name || gIdx + 1}`}
+                        className="h-9 px-2.5 rounded-lg text-rose-600 bg-rose-50/60 hover:bg-rose-100 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Option Values Chips + Input */}
+                  <div className="flex flex-col gap-2">
+                    {group.values.length > 0 && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {group.values.map((val) => {
+                          const hasPersisted =
+                            findPersistedVariantsByOptionValue(
+                              variants,
+                              group.name,
+                              val
+                            ).length > 0;
+                          return (
+                            <span
+                              key={val}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800"
+                            >
+                              {hasPersisted && (
+                                <Lock
+                                  className="w-3 h-3 text-slate-500"
+                                  aria-label="Đã lưu trên hệ thống"
+                                />
+                              )}
+                              <span>{val}</span>
+                              <button
+                                type="button"
+                                disabled={isDeletingVariant}
+                                onClick={() => handleRemoveOptionValue(gIdx, val)}
+                                aria-label={`Xóa giá trị ${val}`}
+                                className="p-0.5 rounded hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer disabled:opacity-40"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={valueDrafts[gIdx] || ""}
+                        onChange={(e) =>
+                          setValueDrafts((prev) => ({
+                            ...prev,
+                            [gIdx]: e.target.value,
+                          }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddOptionValue(gIdx);
+                          }
+                        }}
+                        placeholder="Nhập giá trị (VD: Đen, Red Switch...) rồi nhấn Enter"
+                        className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#0045cc]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleAddOptionValue(gIdx)}
+                        className="h-9 px-3.5 rounded-lg bg-[#eff4ff] hover:bg-blue-100 text-[#0045cc] text-xs font-semibold transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Thêm</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {optionGroups.length < MAX_OPTION_GROUPS && (
+              <div>
+                <button
+                  type="button"
+                  onClick={handleAddOptionGroup}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-dashed border-[#0045cc] text-[#0045cc] hover:bg-blue-50 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>
+                    Thêm nhóm phân loại ({optionGroups.length}/{MAX_OPTION_GROUPS})
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Bulk Apply Bar when multi-variant */}
         {isMultiVariant && variants.length > 1 && (
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between flex-wrap gap-3">
@@ -225,7 +586,7 @@ export function ProductVariantsCard({
                 type="button"
                 onClick={handleBulkApply}
                 disabled={!bulkPrice && !bulkStock}
-                className="h-9 px-4 rounded-lg bg-[#0045cc] hover:bg-[#0038a8] text-white text-xs font-semibold transition-colors disabled:opacity-50 flex items-center gap-1"
+                className="h-9 px-4 rounded-lg bg-[#0045cc] hover:bg-[#0038a8] text-white text-xs font-semibold transition-colors disabled:opacity-50 flex items-center gap-1 cursor-pointer"
               >
                 {showBulkSuccess ? <Check className="w-3.5 h-3.5" /> : null}
                 <span>{showBulkSuccess ? "Đã áp dụng!" : "Áp dụng tất cả"}</span>
@@ -239,26 +600,34 @@ export function ProductVariantsCard({
           <table className="w-full min-w-[600px] table-fixed text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold select-none">
+                {isMatrixTableActive ? (
+                  activeMatrixGroups.map((group) => (
+                    <th key={group.name} className="py-2.5 px-3 text-left w-[18%]">
+                      {group.name}
+                    </th>
+                  ))
+                ) : (
+                  <th
+                    className={`py-2.5 px-3 text-left ${
+                      isMultiVariant ? "w-[28%]" : "w-[32%]"
+                    }`}
+                  >
+                    Tên phân loại *
+                  </th>
+                )}
                 <th
                   className={`py-2.5 px-3 text-left ${
-                    isMultiVariant ? "w-[28%]" : "w-[32%]"
-                  }`}
-                >
-                  Tên phân loại *
-                </th>
-                <th
-                  className={`py-2.5 px-3 text-left ${
-                    isMultiVariant ? "w-[26%]" : "w-[30%]"
+                    isMultiVariant ? "w-[24%]" : "w-[30%]"
                   }`}
                 >
                   Mã phân loại (SKU) *
                 </th>
-                <th className="py-2.5 px-3 w-[20%] text-right">
+                <th className="py-2.5 px-3 w-[19%] text-right">
                   Giá bán (VND) *
                 </th>
                 <th className="py-2.5 px-3 w-[12%] text-center">Tồn kho *</th>
                 {isMultiVariant && (
-                  <th className="py-2.5 px-3 w-[14%] text-center">Thao tác</th>
+                  <th className="py-2.5 px-3 w-[10%] text-center">Thao tác</th>
                 )}
               </tr>
             </thead>
@@ -268,26 +637,45 @@ export function ProductVariantsCard({
                 const nameError = errors[`variant_name_${idx}`];
                 const priceError = errors[`variant_price_${idx}`];
                 const stockError = errors[`variant_stock_${idx}`];
+                const attrs = normalizeVariantAttributes(variant.attributes);
 
                 return (
-                  <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
-                    {/* 1. Variant Name */}
-                    <td className="py-3 px-3 align-top">
-                      <input
-                        type="text"
-                        value={variant.variantName}
-                        onChange={(e) =>
-                          handleUpdateVariant(idx, "variantName", e.target.value)
-                        }
-                        placeholder="VD: Tiêu chuẩn, Màu Đen..."
-                        className={`w-full h-9 px-3 rounded-lg border text-xs text-slate-900 focus:outline-none focus:border-[#0045cc] ${
-                          nameError ? "border-rose-300 bg-rose-50/40" : "border-slate-200"
-                        }`}
-                      />
-                      {nameError && (
-                        <p className="text-[10px] text-rose-600 mt-1">{nameError}</p>
-                      )}
-                    </td>
+                  <tr key={variant.id || idx} className="hover:bg-slate-50/50 transition-colors">
+                    {/* 1. Variant Attributes (Matrix) or Editable Variant Name (Flat/Single) */}
+                    {isMatrixTableActive ? (
+                      activeMatrixGroups.map((group, gColIdx) => (
+                        <td key={group.name} className="py-3 px-3 align-top min-w-0">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold text-xs">
+                            {attrs[group.name] || "—"}
+                          </span>
+                          {gColIdx === 0 && (
+                            <p
+                              title={variant.variantName}
+                              className="text-[10px] text-slate-400 mt-1 truncate"
+                            >
+                              {variant.variantName}
+                            </p>
+                          )}
+                        </td>
+                      ))
+                    ) : (
+                      <td className="py-3 px-3 align-top">
+                        <input
+                          type="text"
+                          value={variant.variantName}
+                          onChange={(e) =>
+                            handleUpdateVariant(idx, "variantName", e.target.value)
+                          }
+                          placeholder="VD: Tiêu chuẩn, Màu Đen..."
+                          className={`w-full h-9 px-3 rounded-lg border text-xs text-slate-900 focus:outline-none focus:border-[#0045cc] ${
+                            nameError ? "border-rose-300 bg-rose-50/40" : "border-slate-200"
+                          }`}
+                        />
+                        {nameError && (
+                          <p className="text-[10px] text-rose-600 mt-1">{nameError}</p>
+                        )}
+                      </td>
+                    )}
 
                     {/* 2. SKU */}
                     <td className="py-3 px-3 align-top">
@@ -363,8 +751,9 @@ export function ProductVariantsCard({
                           type="button"
                           disabled={variants.length <= 1 || isDeletingVariant}
                           onClick={() => onRequestDeleteVariant(idx, variant)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-rose-600 bg-rose-50/50 hover:bg-rose-100/80 text-[11px] font-semibold transition-all shadow-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-rose-50/50"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-rose-600 bg-rose-50/50 hover:bg-rose-100/80 text-[11px] font-semibold transition-all shadow-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-rose-50/50"
                           title="Xóa biến thể này"
+                          aria-label={`Xóa biến thể ${variant.variantName || variant.sku}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -377,18 +766,14 @@ export function ProductVariantsCard({
           </table>
         </div>
 
-        {/* Add Variant Button */}
+        {/* Footer Summary */}
         {isMultiVariant && (
-          <div className="flex items-center justify-between pt-1">
-            <button
-              type="button"
-              disabled={variants.length >= 50}
-              onClick={handleAddVariant}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-dashed border-[#0045cc] text-[#0045cc] hover:bg-blue-50 text-xs font-semibold transition-all disabled:opacity-50"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Thêm phiên bản cấu hình mới ({variants.length}/50)</span>
-            </button>
+          <div className="flex items-center justify-between flex-wrap gap-2 pt-1">
+            <span className="text-[11px] text-slate-500">
+              {activeMatrixGroups.length === 0
+                ? "Thêm giá trị vào nhóm phân loại ở trên để tự động sinh tổ hợp biến thể."
+                : "Tên phân loại được tự động đồng bộ từ các nhóm thuộc tính."}
+            </span>
 
             <span className="text-[11px] text-slate-400">
               Tổng tồn kho:{" "}

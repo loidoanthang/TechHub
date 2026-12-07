@@ -9,6 +9,7 @@ interface VariantDeleteConfirmModalProps {
   onConfirm: () => void;
   variantName?: string;
   sku?: string;
+  batchCount?: number;
   isLoading?: boolean;
 }
 
@@ -18,6 +19,7 @@ export function VariantDeleteConfirmModal({
   onConfirm,
   variantName,
   sku,
+  batchCount,
   isLoading = false,
 }: VariantDeleteConfirmModalProps) {
   if (!isOpen) return null;
@@ -32,19 +34,33 @@ export function VariantDeleteConfirmModal({
 
         {/* Title */}
         <h3 className="font-headline font-bold text-lg text-slate-900 tracking-tight mb-2">
-          Xác nhận xóa phân loại cấu hình?
+          {batchCount && batchCount > 1
+            ? `Xác nhận xóa ${batchCount} phân loại cấu hình?`
+            : "Xác nhận xóa phân loại cấu hình?"}
         </h3>
 
         {/* Body Copy */}
         <p className="text-xs text-slate-600 leading-relaxed mb-4">
-          Bạn có chắc chắn muốn xóa phân loại{" "}
-          <strong className="text-slate-900">{variantName || "này"}</strong>{" "}
-          {sku && (
-            <span className="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-              {sku}
-            </span>
-          )}{" "}
-          khỏi hệ thống? Thao tác này sẽ xóa vĩnh viễn dữ liệu SKU và không thể hoàn tác.
+          {batchCount && batchCount > 1 ? (
+            <>
+              Thao tác này sẽ xóa vĩnh viễn{" "}
+              <strong className="text-slate-900">{batchCount} biến thể</strong>{" "}
+              đã lưu gắn với{" "}
+              <strong className="text-slate-900">{variantName || "lựa chọn này"}</strong>{" "}
+              khỏi hệ thống và không thể hoàn tác.
+            </>
+          ) : (
+            <>
+              Bạn có chắc chắn muốn xóa phân loại{" "}
+              <strong className="text-slate-900">{variantName || "này"}</strong>{" "}
+              {sku && (
+                <span className="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                  {sku}
+                </span>
+              )}{" "}
+              khỏi hệ thống? Thao tác này sẽ xóa vĩnh viễn dữ liệu SKU và không thể hoàn tác.
+            </>
+          )}
         </p>
 
         {/* Action Buttons */}

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect } from "react";
+import { toast } from "@/lib/toast";
+import { getApiErrorMessage } from "@/lib/api/error";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { formatCurrencyVND, parseCurrencyVND } from "@/lib/utils";
@@ -35,11 +37,6 @@ export function ShippingOptionsTab() {
   const { data: shippingOption, isLoading, isError, refetch } = useShippingOptionQuery();
   const updateShippingMutation = useUpdateShippingOptionMutation();
 
-  const [feedback, setFeedback] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
-
   const {
     register,
     handleSubmit,
@@ -67,22 +64,15 @@ export function ShippingOptionsTab() {
   const watchedFee = watch("shippingFee");
 
   const onSubmit = async (values: ShippingOptionFormValues) => {
-    setFeedback(null);
     try {
       await updateShippingMutation.mutateAsync({
         shippingFee: values.shippingFee,
       });
-      setFeedback({
-        type: "success",
-        message: "Đã cập nhật mức phí vận chuyển tiêu chuẩn thành công!",
-      });
+      toast.success("Đã cập nhật mức phí vận chuyển tiêu chuẩn thành công!");
       reset(values);
     } catch (err: unknown) {
       console.error("Update shipping fee error:", err);
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Cập nhật thất bại. Vui lòng thử lại sau.";
-      setFeedback({ type: "error", message: msg });
+      toast.error(getApiErrorMessage(err, "Cập nhật thất bại. Vui lòng thử lại sau."));
     }
   };
 
@@ -134,24 +124,6 @@ export function ShippingOptionsTab() {
             </div>
           </div>
         </div>
-
-        {/* Feedback Alert */}
-        {feedback && (
-          <div
-            className={`p-3.5 rounded-xl text-xs flex items-center gap-2.5 border animate-in fade-in ${
-              feedback.type === "success"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-rose-50 border-rose-200 text-rose-800"
-            }`}
-          >
-            {feedback.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            )}
-            <span className="font-medium">{feedback.message}</span>
-          </div>
-        )}
 
         {/* Active Shipping Method Card */}
         <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">

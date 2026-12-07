@@ -33,6 +33,8 @@ import { sellerResponseSchema } from "@/features/seller/schemas/sellerReviewSche
 import { Pagination } from "@/components/shared/Pagination";
 import { ProductThumbnail } from "@/components/shared";
 import { UserAvatar } from "@/components/shared";
+import { toast } from "@/lib/toast";
+import { getApiErrorMessage } from "@/lib/api/error";
 
 export function SellerReviewsView() {
   const router = useRouter();
@@ -53,8 +55,6 @@ export function SellerReviewsView() {
   const [respondingReview, setRespondingReview] =
     useState<SellerReviewResponse | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Fetch individual review detail if reviewId param exists (so it can be pinned at top without filtering out the rest of the reviews)
   useEffect(() => {
@@ -137,16 +137,9 @@ export function SellerReviewsView() {
     defaultValues: { response: "" },
   });
 
-  const showToast = (msg: string) => {
-    setErrorMsg(null);
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 4000);
-  };
-
   const handleOpenRespondModal = (rev: SellerReviewResponse) => {
     setRespondingReview(rev);
     reset({ response: "" });
-    setErrorMsg(null);
   };
 
   // Auto-open respond modal when navigating from notification
@@ -168,7 +161,6 @@ export function SellerReviewsView() {
 
   const handleRespondSubmit = async (values: SellerResponseFormValues) => {
     if (!respondingReview) return;
-    setErrorMsg(null);
 
     try {
       await respondMutation.mutateAsync({
@@ -176,7 +168,7 @@ export function SellerReviewsView() {
         data: { response: values.response.trim() },
       });
 
-      showToast(`Đã gửi phản hồi thành công cho khách hàng "${respondingReview.reviewerName}".`);
+      toast.success(`Đã gửi phản hồi thành công cho khách hàng "${respondingReview.reviewerName}".`);
       
       // Update local state if highlightedReview was the one responded to
       if (highlightedReview && highlightedReview.id === respondingReview.id) {
@@ -191,10 +183,7 @@ export function SellerReviewsView() {
       reset();
       refetch();
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Không thể gửi phản hồi. Vui lòng thử lại.";
-      setErrorMsg(msg);
+      toast.error(getApiErrorMessage(err, "Không thể gửi phản hồi. Vui lòng thử lại."));
     }
   };
 
@@ -236,26 +225,6 @@ export function SellerReviewsView() {
           Quản lý Đánh giá & Phản hồi Khách hàng
         </h1>
       </div>
-
-      {/* Feedbacks */}
-      {toastMsg && (
-        <div
-          role="status"
-          className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in"
-        >
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-      {errorMsg && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in"
-        >
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
 
       {/* 2. Filter Bar */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-2xs flex flex-col gap-3">
