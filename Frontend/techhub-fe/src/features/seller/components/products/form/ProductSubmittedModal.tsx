@@ -9,12 +9,14 @@ interface ProductSubmittedModalProps {
   isOpen: boolean;
   productName: string;
   onResetForm: () => void;
+  onClose?: () => void;
 }
 
 export function ProductSubmittedModal({
   isOpen,
   productName,
   onResetForm,
+  onClose,
 }: ProductSubmittedModalProps) {
   if (!isOpen) return null;
 
@@ -48,6 +50,7 @@ export function ProductSubmittedModal({
         <div className="flex flex-col gap-2.5 w-full">
           <Link
             href={ROUTES.SELLER.PRODUCTS}
+            onClick={() => onClose?.()}
             className="w-full py-2.5 px-4 rounded-xl bg-[#0045cc] hover:bg-[#0038a8] text-xs font-headline font-bold text-white transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-2"
           >
             <Package className="w-4 h-4" />

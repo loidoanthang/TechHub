@@ -142,6 +142,7 @@ function detectProductChanges(
 
   return {
     isBaseInfoChanged,
+    categoryChanged,
     isOperationalChanged: variantOperationalChanged,
   };
 }
@@ -426,6 +427,32 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
       }
     }
 
+    // Block submit if any SELECT attribute still holds a stale value
+    if (
+      isEditMode &&
+      productDetail?.staleAttributes &&
+      watchedCategoryId === productDetail.categoryId
+    ) {
+      let hasStale = false;
+      for (const stale of productDetail.staleAttributes) {
+        const val = data.attributes?.[stale.attributeName];
+        if (String(val ?? "") === String(stale.currentValue ?? "")) {
+          setError(`attributes.${stale.attributeName}` as unknown as `attributes`, {
+            type: "manual",
+            message: "Giá trị cũ không còn hợp lệ. Vui lòng chọn lại.",
+          });
+          hasStale = true;
+        }
+      }
+      if (hasStale) {
+        setGlobalError("Vui lòng chọn lại giá trị hợp lệ cho các thuộc tính đã thay đổi.");
+        document
+          .getElementById("product-category-specs-card")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+    }
+
     // 1. Prepare dynamic category attributes
     const cleanAttrs: Record<string, unknown> = {};
     if (categoryAttrs.length > 0) {
@@ -469,10 +496,10 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
         cleanVariants
       );
 
-      // KỊCH BẢN B: Sản phẩm đang APPROVED và có thay đổi thông tin cốt lõi -> cần xác nhận cảnh báo
+      // Warn seller before resetting approval when changing category on an APPROVED product
       if (
         productDetail.approvalStatus === "APPROVED" &&
-        changes.isBaseInfoChanged &&
+        changes.categoryChanged &&
         !skipApprovalWarning
       ) {
         setPendingSubmission({ data, action });
@@ -519,11 +546,12 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
           }
         }
 
-        if (
-          shouldUpdateBaseProduct &&
+        const needsExplicitSubmit =
           action === "SUBMIT" &&
-          productDetail.approvalStatus !== "PENDING_APPROVAL"
-        ) {
+          (productDetail.approvalStatus === "DRAFT" ||
+            productDetail.approvalStatus === "REJECTED");
+
+        if (needsExplicitSubmit) {
           try {
             await submitApprovalMutation.mutateAsync(productId);
           } catch (approvalErr) {
@@ -538,9 +566,19 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
           }
           setSubmittedProductName(data.name);
           setIsSubmittedModalOpen(true);
+        } else if (
+          action === "SUBMIT" &&
+          productDetail.approvalStatus === "APPROVED" &&
+          changes.categoryChanged
+        ) {
+          // Backend resets APPROVED -> PENDING_APPROVAL when category changes
+          setSubmittedProductName(data.name);
+          setIsSubmittedModalOpen(true);
         } else {
           if (productDetail.approvalStatus === "PENDING_APPROVAL" && action === "SUBMIT") {
             toast.success("Đã cập nhật thông tin sản phẩm đang chờ duyệt.");
+          } else if (productDetail.approvalStatus === "APPROVED" && action === "SUBMIT") {
+            toast.success("Đã cập nhật thông tin sản phẩm thành công!");
           }
           router.push(ROUTES.SELLER.PRODUCTS);
         }
@@ -736,6 +774,11 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
           values={watchedAttributes || {}}
           onChange={handleAttributeChange}
           errors={formattedErrors}
+          staleAttributes={
+            watchedCategoryId === productDetail?.categoryId
+              ? (productDetail?.staleAttributes ?? undefined)
+              : undefined
+          }
         />
 
         {/* Card 4: Variants & Pricing Matrix */}
@@ -744,6 +787,12 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
           onChange={(newVariants) => setValue("variants", newVariants, { shouldValidate: true })}
           productName={watchedName}
           brandName={watchedBrandName}
+          suggestedGroupNames={categoryAttrs.map((a) => a.name)}
+          selectAttributeOptions={Object.fromEntries(
+            categoryAttrs
+              .filter((a) => a.dataType === "SELECT" && a.options && a.options.length > 0)
+              .map((a) => [a.name, a.options as string[]])
+          )}
           errors={formattedErrors}
           onRequestDeleteVariant={handleRequestDeleteVariant}
           onRequestBatchDeleteVariants={handleRequestBatchDeleteServerVariants}
@@ -768,6 +817,7 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
         isOpen={isSubmittedModalOpen}
         productName={submittedProductName}
         onResetForm={handleResetForm}
+        onClose={() => setIsSubmittedModalOpen(false)}
       />
 
       {/* Warning Modal for APPROVED product content changes */}

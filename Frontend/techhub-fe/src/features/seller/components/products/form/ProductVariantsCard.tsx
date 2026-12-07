@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { CreateProductVariantRequest } from "@/types/sellerProduct";
 import { formatCurrencyVND, parseCurrencyVND } from "@/lib/utils";
 import { toast } from "@/lib/toast";
+import { SelectDropdown } from "@/components/shared/SelectDropdown";
 import {
   buildVariantMatrix,
   countMatrixCombinations,
@@ -31,6 +32,8 @@ interface ProductVariantsCardProps {
   onChange: (variants: CreateProductVariantRequest[]) => void;
   productName: string;
   brandName: string;
+  suggestedGroupNames?: string[];
+  selectAttributeOptions?: Record<string, string[]>;
   errors: Record<string, string>;
   onRequestDeleteVariant: (variantIndex: number, variant: CreateProductVariantRequest) => void;
   onRequestBatchDeleteVariants?: (
@@ -46,6 +49,8 @@ export function ProductVariantsCard({
   onChange,
   productName,
   brandName,
+  suggestedGroupNames = [],
+  selectAttributeOptions = {},
   errors,
   onRequestDeleteVariant,
   onRequestBatchDeleteVariants,
@@ -521,7 +526,32 @@ export function ProductVariantsCard({
                     )}
                   </div>
 
-                  {/* Option Values Direct Inputs */}
+                  {suggestedGroupNames.length > 0 && (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] text-slate-400">
+                        Gợi ý theo danh mục:
+                      </span>
+                      {suggestedGroupNames.map((name) => {
+                        const isActive = group.name.trim() === name;
+                        return (
+                          <button
+                            key={name}
+                            type="button"
+                            onClick={() => handleGroupNameChange(gIdx, name)}
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors cursor-pointer ${
+                              isActive
+                                ? "bg-[#eff4ff] border-[#0045cc]/30 text-[#0045cc]"
+                                : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            {name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Option Values Direct Inputs or SelectDropdown */}
                   <div className="flex flex-col gap-2">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {group.values.map((val, valIdx) => {
@@ -533,26 +563,75 @@ export function ProductVariantsCard({
                             group.name,
                             cleanVal
                           ).length > 0;
+                        const matchedSelectOptions =
+                          selectAttributeOptions[group.name.trim()];
+                        const usedInOtherRows = new Set(
+                          group.values
+                            .filter((_, idx) => idx !== valIdx)
+                            .map((v) => v.trim())
+                            .filter(Boolean)
+                        );
+
                         return (
                           <div key={valIdx} className="flex items-center gap-1.5">
                             <div className="relative flex-1 min-w-0">
-                              <input
-                                type="text"
-                                value={val}
-                                onChange={(e) =>
-                                  handleOptionValueChange(gIdx, valIdx, e.target.value)
-                                }
-                                onBlur={() => handleOptionValueBlur(gIdx)}
-                                placeholder={`Giá trị ${valIdx + 1} (VD: Đen, Red Switch...)`}
-                                className={`w-full h-9 px-3 rounded-lg border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#0045cc] ${
-                                  hasPersisted ? "pr-7" : ""
-                                }`}
-                              />
-                              {hasPersisted && (
-                                <Lock
-                                  className="w-3 h-3 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                                  aria-label="Đã lưu trên hệ thống"
+                              {matchedSelectOptions && matchedSelectOptions.length > 0 ? (
+                                <SelectDropdown
+                                  value={val}
+                                  onChange={(nextVal) => {
+                                    handleOptionValueChange(gIdx, valIdx, nextVal);
+                                    const nextGroups = optionGroups.map((g, i) =>
+                                      i === gIdx
+                                        ? {
+                                            ...g,
+                                            values: g.values.map((v, vi) =>
+                                              vi === valIdx ? nextVal : v
+                                            ),
+                                          }
+                                        : g
+                                    );
+                                    const matrix = buildVariantMatrix(
+                                      nextGroups,
+                                      variants,
+                                      generateCleanSku
+                                    );
+                                    if (matrix.length > 0) {
+                                      onChange(matrix);
+                                    }
+                                  }}
+                                  ariaLabel={`${group.name} giá trị ${valIdx + 1}`}
+                                  buttonClassName="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-[#0045cc]"
+                                  options={[
+                                    { value: "", label: `-- Chọn ${group.name} --` },
+                                    ...matchedSelectOptions
+                                      .filter(
+                                        (opt) =>
+                                          opt === cleanVal || !usedInOtherRows.has(opt)
+                                      )
+                                      .map((opt) => ({ value: opt, label: opt })),
+                                  ]}
                                 />
+                              ) : (
+                                <>
+                                  <input
+                                    type="text"
+                                    value={val}
+                                    onChange={(e) =>
+                                      handleOptionValueChange(gIdx, valIdx, e.target.value)
+                                    }
+                                    onBlur={() => handleOptionValueBlur(gIdx)}
+                                    placeholder={`Giá trị ${valIdx + 1} (VD: Đen, Red Switch...)`}
+                                    className={`w-full h-9 px-3 rounded-lg border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#0045cc] ${
+                                      hasPersisted ? "pr-7" : ""
+                                    }`}
+                                  />
+                                  {hasPersisted && (
+                                    <Lock
+                                      className="w-3 h-3 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                                      aria-label="Đã lưu trên hệ thống"
+                                    />
+                                  )}
+                                </>
                               )}
                             </div>
                             <button

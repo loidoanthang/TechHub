@@ -160,6 +160,14 @@ export interface ProductDetailResponse {
     imageUrl?: string | null;
     attributes?: Record<string, unknown> | null;
   }>;
+  staleAttributes?: StaleAttributeWarning[] | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface StaleAttributeWarning {
+  attributeName: string;
+  currentValue: unknown;
+  mergedOptions: string[];
+  warningCode: string;
 }

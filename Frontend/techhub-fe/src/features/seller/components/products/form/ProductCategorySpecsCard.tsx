@@ -1,8 +1,11 @@
 "use client";
 
 import React from "react";
-import type { CategoryAttributeResponse } from "@/types/sellerProduct";
-import { Cpu, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
+import type {
+  CategoryAttributeResponse,
+  StaleAttributeWarning,
+} from "@/types/sellerProduct";
+import { Cpu, Loader2, AlertCircle, CheckCircle2, AlertTriangle } from "lucide-react";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
 
 interface ProductCategorySpecsCardProps {
@@ -13,6 +16,7 @@ interface ProductCategorySpecsCardProps {
   values: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
   errors: Record<string, string>;
+  staleAttributes?: StaleAttributeWarning[];
 }
 
 export function ProductCategorySpecsCard({
@@ -23,9 +27,13 @@ export function ProductCategorySpecsCard({
   values,
   onChange,
   errors,
+  staleAttributes,
 }: ProductCategorySpecsCardProps) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+    <div
+      id="product-category-specs-card"
+      className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden"
+    >
       {/* Header */}
       <div className="px-6 py-4 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
@@ -95,6 +103,16 @@ export function ProductCategorySpecsCard({
             {attributes.map((attr) => {
               const currentValue = values[attr.name];
               const fieldError = errors[`attr_${attr.name}`];
+              const stale = staleAttributes?.find(
+                (s) => s.attributeName === attr.name
+              );
+              const isStillStale =
+                Boolean(stale) &&
+                String(currentValue ?? "") === String(stale?.currentValue ?? "");
+              const selectOptions =
+                stale?.mergedOptions && stale.mergedOptions.length > 0
+                  ? stale.mergedOptions
+                  : attr.options || [];
 
               return (
                 <div key={attr.id} className="flex flex-col gap-1.5">
@@ -108,17 +126,21 @@ export function ProductCategorySpecsCard({
                   </div>
 
                   {/* Render based on CategoryAttributeDataType */}
-                  {attr.dataType === "SELECT" && attr.options && attr.options.length > 0 ? (
+                  {attr.dataType === "SELECT" && selectOptions.length > 0 ? (
                     <SelectDropdown
                       value={(currentValue as string) || ""}
                       onChange={(val) => onChange(attr.name, val)}
                       ariaLabel={attr.name}
                       buttonClassName={`h-10 px-3 rounded-xl bg-slate-50/60 border text-xs text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#0045cc]/20 focus:border-[#0045cc] transition-all ${
-                        fieldError ? "border-rose-300 bg-rose-50/30" : "border-slate-200"
+                        fieldError
+                          ? "border-rose-300 bg-rose-50/30"
+                          : isStillStale
+                          ? "border-amber-300 bg-amber-50/40"
+                          : "border-slate-200"
                       }`}
                       options={[
                         { value: "", label: `-- Chọn ${attr.name} --` },
-                        ...attr.options.map((opt) => ({ value: opt, label: opt })),
+                        ...selectOptions.map((opt) => ({ value: opt, label: opt })),
                       ]}
                     />
                   ) : (
@@ -136,6 +158,13 @@ export function ProductCategorySpecsCard({
 
                   {fieldError ? (
                     <p className="text-[11px] text-rose-600 font-medium">{fieldError}</p>
+                  ) : isStillStale ? (
+                    <p className="text-[11px] text-amber-700 font-medium flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>
+                        Giá trị cũ không còn nằm trong danh sách mới của danh mục. Vui lòng chọn lại.
+                      </span>
+                    </p>
                   ) : attr.sampleValue ? (
                     <p className="text-[10px] text-slate-400">
                       Ví dụ mẫu: <span className="font-medium text-slate-600">{attr.sampleValue}</span>

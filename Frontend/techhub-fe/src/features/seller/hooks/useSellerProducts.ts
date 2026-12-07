@@ -28,6 +28,7 @@ export function useSellerProductsQuery(params?: SellerProductQueryParams) {
       return res.data;
     },
     staleTime: 30 * 1000,
+    refetchOnMount: "always",
   });
 }
 
