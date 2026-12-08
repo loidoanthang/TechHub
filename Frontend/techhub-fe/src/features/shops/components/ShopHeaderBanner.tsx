@@ -175,10 +175,6 @@ export function ShopHeaderBanner({ shop, productCount = 0 }: ShopHeaderBannerPro
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-[#0b1c30] font-heading leading-tight tracking-tight">
                   {shop.name}
                 </h1>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0045cc]/10 text-[#0045cc] text-xs font-bold border border-[#0045cc]/20">
-                  <BadgeCheck className="w-4 h-4 text-[#0045cc]" />
-                  <span>Chính hãng TechHub</span>
-                </span>
 
                 {/* Follow Button */}
                 {!isOwnShop ? (
@@ -292,18 +288,6 @@ export function ShopHeaderBanner({ shop, productCount = 0 }: ShopHeaderBannerPro
                 <span className="text-[10px] text-[#737688] font-medium leading-none">Sản phẩm</span>
                 <span className="text-xs font-semibold text-[#0b1c30] mt-1">
                   {productCount}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 bg-emerald-50/80 hover:bg-emerald-50 px-3.5 py-2 rounded-xl border border-emerald-200 text-emerald-800 transition-colors">
-              <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[10px] text-emerald-600 font-medium leading-none">Cam kết</span>
-                <span className="text-xs font-semibold text-emerald-800 mt-1">
-                  100% Real
                 </span>
               </div>
             </div>
