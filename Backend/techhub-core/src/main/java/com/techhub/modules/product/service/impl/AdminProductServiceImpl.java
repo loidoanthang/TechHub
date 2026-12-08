@@ -19,6 +19,8 @@ import com.techhub.modules.category.enums.CategoryStatus;
 import com.techhub.modules.product.enums.ProductApprovalStatus;
 import com.techhub.modules.product.enums.ProductVisibilityStatus;
 import com.techhub.modules.shop.enums.ShopStatus;
+import com.techhub.modules.notification.enums.NotificationType;
+import com.techhub.modules.notification.service.NotificationDispatcher;
 import com.techhub.modules.product.repository.ProductImageRepository;
 import com.techhub.modules.product.repository.ProductRepository;
 import com.techhub.modules.product.repository.ProductVariantRepository;
@@ -46,6 +48,7 @@ public class AdminProductServiceImpl implements AdminProductService {
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final ProductVariantRepository productVariantRepository;
+    private final NotificationDispatcher notificationDispatcher;
 
     private static final Map<String, String> SORT_FIELD_MAPPING = Map.of(
             "createdat", "createdAt",
@@ -162,6 +165,9 @@ public class AdminProductServiceImpl implements AdminProductService {
     @Override
     @Transactional(readOnly = true)
     public AdminProductDetailResponse getProductDetail(UUID productId) {
+        if (productId == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_DATA);
+        }
         log.info("Admin fetching product detail: productId={}", productId);
 
         // 1. Query Product Entity (Eagerly fetch Category, Shop, Seller via EntityGraph)
@@ -180,46 +186,69 @@ public class AdminProductServiceImpl implements AdminProductService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AdminProductDetailResponse updateProductApproval(UUID productId, UpdateProductApprovalRequest request) {
+        // 1. Validate inputs BEFORE acquiring PESSIMISTIC_WRITE lock
+        if (productId == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_DATA);
+        }
         if (request == null || request.status() == null ||
                 (request.status() != ProductApprovalStatus.APPROVED && request.status() != ProductApprovalStatus.REJECTED)) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
+        String trimmedRejectionReason = null;
+        if (request.status() == ProductApprovalStatus.REJECTED) {
+            if (request.rejectionReason() == null || request.rejectionReason().trim().isEmpty()) {
+                throw new BusinessException(ErrorCode.PRODUCT_REJECTION_REASON_REQUIRED);
+            }
+            trimmedRejectionReason = request.rejectionReason().trim();
+        }
 
-        Product product = productRepository.findById(productId)
+        // 2. Acquire PESSIMISTIC_WRITE lock to prevent concurrent approval/update race conditions
+        Product product = productRepository.findByIdForUpdate(productId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         if (product.isDeleted()) {
             throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
         }
 
+        // 3. Idempotency Check: avoid duplicate save & duplicate notifications on retry
+        if (request.status() == ProductApprovalStatus.APPROVED
+                && product.getApprovalStatus() == ProductApprovalStatus.APPROVED) {
+            List<ProductImage> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(product.getId());
+            List<ProductVariant> variants = productVariantRepository.findByProductIdOrderByCreatedAtAsc(product.getId());
+            return buildAdminProductDetailResponse(product, images, variants);
+        }
+        if (request.status() == ProductApprovalStatus.REJECTED
+                && product.getApprovalStatus() == ProductApprovalStatus.REJECTED
+                && Objects.equals(product.getRejectionReason(), trimmedRejectionReason)) {
+            List<ProductImage> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(product.getId());
+            List<ProductVariant> variants = productVariantRepository.findByProductIdOrderByCreatedAtAsc(product.getId());
+            return buildAdminProductDetailResponse(product, images, variants);
+        }
+
         Shop shop = product.getShop();
         Category category = product.getCategory();
 
+        // 4. Validate metadata guards BEFORE loading images & variants (avoid unnecessary queries on early failure)
+        if (request.status() == ProductApprovalStatus.APPROVED) {
+            if (product.getApprovalStatus() == ProductApprovalStatus.DRAFT) {
+                throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+            }
+            if (shop != null && (shop.getStatus() == ShopStatus.BANNED || shop.getStatus() == ShopStatus.SUSPENDED)) {
+                throw new BusinessException(ErrorCode.SHOP_NOT_ACTIVE);
+            }
+            if (category != null && category.getStatus() == CategoryStatus.INACTIVE) {
+                throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
+            }
+        }
+
+        // 5. Load images & variants
         List<ProductImage> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(product.getId());
         List<ProductVariant> variants = productVariantRepository.findByProductIdOrderByCreatedAtAsc(product.getId());
 
         if (request.status() == ProductApprovalStatus.APPROVED) {
-            // Cannot approve a DRAFT product directly (Seller must submit for approval first)
-            if (product.getApprovalStatus() == ProductApprovalStatus.DRAFT) {
-                throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
-            }
-
-            // Shop Lifecycle Guard (BR-07): Cannot approve if Shop is BANNED or SUSPENDED
-            if (shop != null && (shop.getStatus() == ShopStatus.BANNED || shop.getStatus() == ShopStatus.SUSPENDED)) {
-                throw new BusinessException(ErrorCode.SHOP_NOT_ACTIVE);
-            }
-
-            // Category Status Guard (BR-11A): Cannot approve if Category is INACTIVE
-            if (category != null && category.getStatus() == CategoryStatus.INACTIVE) {
-                throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
-            }
-
-            // Variant completeness (BR-11): Must have at least 1 variant
             if (variants.isEmpty()) {
                 throw new BusinessException(ErrorCode.INVALID_VARIANT_COUNT);
             }
-
-            // Image completeness (BR-11): Must have at least 1 cover image (displayOrder = 0)
             boolean hasCoverImage = images.stream().anyMatch(img -> img.getDisplayOrder() == 0);
             if (!hasCoverImage) {
                 throw new BusinessException(ErrorCode.INVALID_PRODUCT_IMAGES);
@@ -227,23 +256,26 @@ public class AdminProductServiceImpl implements AdminProductService {
 
             product.setApprovalStatus(ProductApprovalStatus.APPROVED);
             product.setRejectionReason(null);
-            // Note: visibilityStatus remains unchanged (e.g. UNPUBLISHED) - BR-08
-
-        } else if (request.status() == ProductApprovalStatus.REJECTED) {
-            if (request.rejectionReason() == null || request.rejectionReason().trim().isEmpty()) {
-                throw new BusinessException(ErrorCode.REJECTION_REASON_REQUIRED);
-            }
-
+        } else {
             product.setApprovalStatus(ProductApprovalStatus.REJECTED);
-            product.setRejectionReason(request.rejectionReason().trim());
-
-            // BR-08: If currently PUBLISHED, automatically reset to UNPUBLISHED
+            product.setRejectionReason(trimmedRejectionReason);
             if (product.getVisibilityStatus() == ProductVisibilityStatus.PUBLISHED) {
                 product.setVisibilityStatus(ProductVisibilityStatus.UNPUBLISHED);
             }
         }
 
         Product savedProduct = productRepository.save(product);
+
+        // 6. Dispatch Notification to Seller (persisted in TX, SSE pushed AFTER_COMMIT)
+        dispatchSellerProductNotification(
+                savedProduct,
+                request.status() == ProductApprovalStatus.APPROVED
+                        ? "Sản phẩm đã được phê duyệt"
+                        : "Sản phẩm bị từ chối phê duyệt",
+                request.status() == ProductApprovalStatus.APPROVED
+                        ? "Sản phẩm \"" + savedProduct.getName() + "\" đã được Admin phê duyệt. Bạn có thể mở bán sản phẩm ngay."
+                        : "Sản phẩm \"" + savedProduct.getName() + "\" bị từ chối phê duyệt. Lý do: " + trimmedRejectionReason
+        );
 
         log.info("Admin updated product approval: productId={}, status={}, visibilityStatus={}, rejectionReason='{}'",
                 productId, savedProduct.getApprovalStatus(), savedProduct.getVisibilityStatus(), savedProduct.getRejectionReason());
@@ -254,11 +286,23 @@ public class AdminProductServiceImpl implements AdminProductService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AdminProductDetailResponse updateProductSuspend(UUID productId, UpdateProductSuspendRequest request) {
+        // 1. Validate inputs BEFORE acquiring PESSIMISTIC_WRITE lock
+        if (productId == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_DATA);
+        }
         if (request == null || request.isSuspended() == null) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
+        String trimmedSuspensionReason = null;
+        if (Boolean.TRUE.equals(request.isSuspended())) {
+            if (request.suspensionReason() == null || request.suspensionReason().trim().isEmpty()) {
+                throw new BusinessException(ErrorCode.SUSPENSION_REASON_REQUIRED);
+            }
+            trimmedSuspensionReason = request.suspensionReason().trim();
+        }
 
-        Product product = productRepository.findById(productId)
+        // 2. Acquire PESSIMISTIC_WRITE lock
+        Product product = productRepository.findByIdForUpdate(productId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         if (product.isDeleted()) {
@@ -268,15 +312,47 @@ public class AdminProductServiceImpl implements AdminProductService {
         List<ProductImage> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(product.getId());
         List<ProductVariant> variants = productVariantRepository.findByProductIdOrderByCreatedAtAsc(product.getId());
 
-        // Idempotency check: if status is different, update & save
+        // 3. Idempotency check: only update & notify when status actually changes
         if (product.isSuspended() != request.isSuspended()) {
             product.setSuspended(request.isSuspended());
+            product.setSuspensionReason(Boolean.TRUE.equals(request.isSuspended()) ? trimmedSuspensionReason : null);
             product = productRepository.save(product);
+
+            dispatchSellerProductNotification(
+                    product,
+                    Boolean.TRUE.equals(request.isSuspended())
+                            ? "Sản phẩm bị tạm đình chỉ"
+                            : "Sản phẩm đã được gỡ đình chỉ",
+                    Boolean.TRUE.equals(request.isSuspended())
+                            ? "Sản phẩm \"" + product.getName() + "\" đã bị Admin tạm đình chỉ. Lý do: " + trimmedSuspensionReason
+                            : "Sản phẩm \"" + product.getName() + "\" đã được Admin gỡ đình chỉ và khôi phục trạng thái hiển thị."
+            );
         }
 
         log.info("Admin updated product suspension: productId={}, isSuspended={}", productId, product.isSuspended());
 
         return buildAdminProductDetailResponse(product, images, variants);
+    }
+
+    private void dispatchSellerProductNotification(Product product, String title, String content) {
+        if (notificationDispatcher == null) {
+            return;
+        }
+        UUID sellerUserId = (product.getShop() != null
+                && product.getShop().getSeller() != null
+                && product.getShop().getSeller().getUser() != null)
+                ? product.getShop().getSeller().getUser().getId()
+                : null;
+        if (sellerUserId != null) {
+            notificationDispatcher.dispatch(
+                    sellerUserId,
+                    NotificationType.SHOP,
+                    title,
+                    content,
+                    "PRODUCT",
+                    product.getId()
+            );
+        }
     }
 
     private AdminProductDetailResponse buildAdminProductDetailResponse(
@@ -322,6 +398,7 @@ public class AdminProductServiceImpl implements AdminProductService {
                 product.getVisibilityStatus(),
                 product.getRejectionReason(),
                 product.isSuspended(),
+                product.getSuspensionReason(),
                 product.isDeleted(),
                 imgResponses,
                 varResponses,

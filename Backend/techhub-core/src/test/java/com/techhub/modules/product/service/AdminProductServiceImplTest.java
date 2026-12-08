@@ -13,10 +13,13 @@ import com.techhub.modules.product.entity.ProductImage;
 import com.techhub.modules.product.entity.ProductVariant;
 import com.techhub.modules.seller.entity.Seller;
 import com.techhub.modules.shop.entity.Shop;
+import com.techhub.modules.notification.enums.NotificationType;
+import com.techhub.modules.notification.service.NotificationDispatcher;
 import com.techhub.modules.product.repository.ProductImageRepository;
 import com.techhub.modules.product.repository.ProductRepository;
 import com.techhub.modules.product.repository.ProductVariantRepository;
 import com.techhub.modules.product.service.impl.AdminProductServiceImpl;
+import com.techhub.modules.user.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -56,11 +59,15 @@ class AdminProductServiceImplTest {
     @Mock
     private ProductVariantRepository productVariantRepository;
 
+    @Mock
+    private NotificationDispatcher notificationDispatcher;
+
     @InjectMocks
     private AdminProductServiceImpl adminProductService;
 
     private UUID shopId;
     private UUID categoryId;
+    private UUID sellerUserId;
     private Shop shop;
     private Category category;
     private Seller seller;
@@ -70,9 +77,15 @@ class AdminProductServiceImplTest {
         UUID sellerId = UUID.randomUUID();
         shopId = UUID.randomUUID();
         categoryId = UUID.randomUUID();
+        sellerUserId = UUID.randomUUID();
+
+        User sellerUser = new User();
+        sellerUser.setId(sellerUserId);
+        sellerUser.setEmail("seller@techhub.vn");
 
         seller = Seller.builder()
                 .id(sellerId)
+                .user(sellerUser)
                 .sellerName("apple-vietnam")
                 .verificationStatus(SellerVerificationStatus.APPROVED)
                 .build();
@@ -563,6 +576,16 @@ class AdminProductServiceImplTest {
         assertEquals("SKU-2", response.variants().get(1).sku());
     }
 
+    @Test
+    @DisplayName("TC-Detail-Null: getProductDetail_Fail_NullProductId - Ném INVALID_INPUT_DATA khi productId null")
+    void getProductDetail_Fail_NullProductId() {
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                adminProductService.getProductDetail(null)
+        );
+        assertEquals(ErrorCode.INVALID_INPUT_DATA, ex.getErrorCode());
+        verifyNoInteractions(productRepository);
+    }
+
     // ==========================================
     // TESTS FOR updateProductApproval (API 12)
     // ==========================================
@@ -574,7 +597,7 @@ class AdminProductServiceImplTest {
         product.setRejectionReason("Old rejection reason");
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
 
         ProductImage coverImg = ProductImage.builder().id(UUID.randomUUID()).product(product).imageUrl("https://cdn.techhub.vn/cover.jpg").displayOrder(0).build();
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(List.of(coverImg));
@@ -593,6 +616,7 @@ class AdminProductServiceImplTest {
         assertEquals(ProductVisibilityStatus.UNPUBLISHED, response.visibilityStatus());
         assertNull(response.rejectionReason());
         verify(productRepository).save(product);
+        verify(notificationDispatcher).dispatch(eq(sellerUserId), eq(NotificationType.SHOP), anyString(), anyString(), eq("PRODUCT"), eq(productId));
     }
 
     @Test
@@ -601,7 +625,7 @@ class AdminProductServiceImplTest {
         Product product = createSampleProduct("Violating Product", "Unknown", ProductApprovalStatus.PENDING_APPROVAL, ProductVisibilityStatus.UNPUBLISHED, false, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -614,6 +638,7 @@ class AdminProductServiceImplTest {
         assertEquals(ProductApprovalStatus.REJECTED, response.approvalStatus());
         assertEquals("Ảnh mờ, thông số sai lệch", response.rejectionReason());
         verify(productRepository).save(product);
+        verify(notificationDispatcher).dispatch(eq(sellerUserId), eq(NotificationType.SHOP), anyString(), contains("Ảnh mờ, thông số sai lệch"), eq("PRODUCT"), eq(productId));
     }
 
     @Test
@@ -622,7 +647,7 @@ class AdminProductServiceImplTest {
         Product product = createSampleProduct("Published Violating Product", "BrandA", ProductApprovalStatus.APPROVED, ProductVisibilityStatus.PUBLISHED, false, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -646,7 +671,7 @@ class AdminProductServiceImplTest {
         product.setShop(pausedShop);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
 
         ProductImage coverImg = ProductImage.builder().id(UUID.randomUUID()).product(product).imageUrl("https://cdn.techhub.vn/cover.jpg").displayOrder(0).build();
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(List.of(coverImg));
@@ -672,7 +697,7 @@ class AdminProductServiceImplTest {
         product.setShop(bannedShop);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
 
         UpdateProductApprovalRequest request = new UpdateProductApprovalRequest(ProductApprovalStatus.APPROVED, null);
 
@@ -682,6 +707,7 @@ class AdminProductServiceImplTest {
 
         assertEquals(ErrorCode.SHOP_NOT_ACTIVE, ex.getErrorCode());
         verify(productRepository, never()).save(any());
+        verifyNoInteractions(productImageRepository, productVariantRepository);
     }
 
     @Test
@@ -692,7 +718,7 @@ class AdminProductServiceImplTest {
         product.setShop(suspendedShop);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
 
         UpdateProductApprovalRequest request = new UpdateProductApprovalRequest(ProductApprovalStatus.APPROVED, null);
 
@@ -702,6 +728,7 @@ class AdminProductServiceImplTest {
 
         assertEquals(ErrorCode.SHOP_NOT_ACTIVE, ex.getErrorCode());
         verify(productRepository, never()).save(any());
+        verifyNoInteractions(productImageRepository, productVariantRepository);
     }
 
     @Test
@@ -712,7 +739,7 @@ class AdminProductServiceImplTest {
         product.setCategory(inactiveCategory);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
 
         UpdateProductApprovalRequest request = new UpdateProductApprovalRequest(ProductApprovalStatus.APPROVED, null);
 
@@ -722,6 +749,7 @@ class AdminProductServiceImplTest {
 
         assertEquals(ErrorCode.CATEGORY_INACTIVE, ex.getErrorCode());
         verify(productRepository, never()).save(any());
+        verifyNoInteractions(productImageRepository, productVariantRepository);
     }
 
     @Test
@@ -730,7 +758,7 @@ class AdminProductServiceImplTest {
         Product product = createSampleProduct("Draft Product", "BrandF", ProductApprovalStatus.DRAFT, ProductVisibilityStatus.UNPUBLISHED, false, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
 
         UpdateProductApprovalRequest request = new UpdateProductApprovalRequest(ProductApprovalStatus.APPROVED, null);
 
@@ -740,6 +768,7 @@ class AdminProductServiceImplTest {
 
         assertEquals(ErrorCode.INVALID_STATUS_TRANSITION, ex.getErrorCode());
         verify(productRepository, never()).save(any());
+        verifyNoInteractions(productImageRepository, productVariantRepository);
     }
 
     @Test
@@ -748,7 +777,8 @@ class AdminProductServiceImplTest {
         Product product = createSampleProduct("No Variant Product", "BrandG", ProductApprovalStatus.PENDING_APPROVAL, ProductVisibilityStatus.UNPUBLISHED, false, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
+        when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
 
         UpdateProductApprovalRequest request = new UpdateProductApprovalRequest(ProductApprovalStatus.APPROVED, null);
@@ -767,12 +797,11 @@ class AdminProductServiceImplTest {
         Product product = createSampleProduct("No Cover Product", "BrandH", ProductApprovalStatus.PENDING_APPROVAL, ProductVisibilityStatus.UNPUBLISHED, false, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
 
         ProductVariant variant = ProductVariant.builder().id(UUID.randomUUID()).product(product).sku("SKU-H").variantName("Var").price(new BigDecimal("100000")).stockQuantity(10).status(ProductVariantStatus.ACTIVE).build();
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(List.of(variant));
 
-        // Chỉ có ảnh order = 1, không có ảnh order = 0
         ProductImage nonCoverImg = ProductImage.builder().id(UUID.randomUUID()).product(product).imageUrl("https://cdn.techhub.vn/detail.jpg").displayOrder(1).build();
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(List.of(nonCoverImg));
 
@@ -787,38 +816,32 @@ class AdminProductServiceImplTest {
     }
 
     @Test
-    @DisplayName("TC-11-Approval: updateProductApproval_Fail_Reject_NullRejectionReason_ThrowsRejectionReasonRequired - Chặn từ chối khi rejectionReason là null")
+    @DisplayName("TC-11-Approval: updateProductApproval_Fail_Reject_NullRejectionReason_ThrowsProductRejectionReasonRequired - Chặn từ chối khi rejectionReason là null (trước khi lấy lock)")
     void updateProductApproval_Fail_Reject_NullRejectionReason_ThrowsRejectionReasonRequired() {
-        Product product = createSampleProduct("Pending Product", "BrandI", ProductApprovalStatus.PENDING_APPROVAL, ProductVisibilityStatus.UNPUBLISHED, false, false);
-        UUID productId = product.getId();
-
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
-
+        UUID productId = UUID.randomUUID();
         UpdateProductApprovalRequest request = new UpdateProductApprovalRequest(ProductApprovalStatus.REJECTED, null);
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 adminProductService.updateProductApproval(productId, request)
         );
 
-        assertEquals(ErrorCode.REJECTION_REASON_REQUIRED, ex.getErrorCode());
+        assertEquals(ErrorCode.PRODUCT_REJECTION_REASON_REQUIRED, ex.getErrorCode());
+        verify(productRepository, never()).findByIdForUpdate(any());
         verify(productRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("TC-12-Approval: updateProductApproval_Fail_Reject_BlankRejectionReason_ThrowsRejectionReasonRequired - Chặn từ chối khi rejectionReason chỉ chứa khoảng trắng")
+    @DisplayName("TC-12-Approval: updateProductApproval_Fail_Reject_BlankRejectionReason_ThrowsProductRejectionReasonRequired - Chặn từ chối khi rejectionReason chỉ chứa khoảng trắng")
     void updateProductApproval_Fail_Reject_BlankRejectionReason_ThrowsRejectionReasonRequired() {
-        Product product = createSampleProduct("Pending Product", "BrandJ", ProductApprovalStatus.PENDING_APPROVAL, ProductVisibilityStatus.UNPUBLISHED, false, false);
-        UUID productId = product.getId();
-
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
-
+        UUID productId = UUID.randomUUID();
         UpdateProductApprovalRequest request = new UpdateProductApprovalRequest(ProductApprovalStatus.REJECTED, "    ");
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 adminProductService.updateProductApproval(productId, request)
         );
 
-        assertEquals(ErrorCode.REJECTION_REASON_REQUIRED, ex.getErrorCode());
+        assertEquals(ErrorCode.PRODUCT_REJECTION_REASON_REQUIRED, ex.getErrorCode());
+        verify(productRepository, never()).findByIdForUpdate(any());
         verify(productRepository, never()).save(any());
     }
 
@@ -839,14 +862,14 @@ class AdminProductServiceImplTest {
         );
         assertEquals(ErrorCode.INVALID_STATUS_TRANSITION, ex2.getErrorCode());
 
-        verify(productRepository, never()).findById(any());
+        verify(productRepository, never()).findByIdForUpdate(any());
     }
 
     @Test
     @DisplayName("TC-14-Approval: updateProductApproval_Fail_ProductNotFound - Ném lỗi PRODUCT_NOT_FOUND khi ID không tồn tại")
     void updateProductApproval_Fail_ProductNotFound() {
         UUID nonExistentId = UUID.randomUUID();
-        when(productRepository.findById(nonExistentId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdForUpdate(nonExistentId)).thenReturn(Optional.empty());
 
         UpdateProductApprovalRequest request = new UpdateProductApprovalRequest(ProductApprovalStatus.APPROVED, null);
 
@@ -864,7 +887,7 @@ class AdminProductServiceImplTest {
         Product deletedProduct = createSampleProduct("Deleted Product", "BrandK", ProductApprovalStatus.PENDING_APPROVAL, ProductVisibilityStatus.UNPUBLISHED, false, true);
         UUID productId = deletedProduct.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(deletedProduct));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(deletedProduct));
 
         UpdateProductApprovalRequest request = new UpdateProductApprovalRequest(ProductApprovalStatus.APPROVED, null);
 
@@ -877,12 +900,12 @@ class AdminProductServiceImplTest {
     }
 
     @Test
-    @DisplayName("TC-16-Approval: updateProductApproval_Success_Idempotent_AlreadyApproved - Idempotent Approve khi sản phẩm đã đang APPROVED")
+    @DisplayName("TC-16-Approval: updateProductApproval_Success_Idempotent_AlreadyApproved - Idempotent Approve không save lại và không gửi trùng Notification")
     void updateProductApproval_Success_Idempotent_AlreadyApproved() {
         Product product = createSampleProduct("Already Approved Product", "BrandL", ProductApprovalStatus.APPROVED, ProductVisibilityStatus.UNPUBLISHED, false, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
 
         ProductImage coverImg = ProductImage.builder().id(UUID.randomUUID()).product(product).imageUrl("https://cdn.techhub.vn/cover.jpg").displayOrder(0).build();
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(List.of(coverImg));
@@ -890,15 +913,14 @@ class AdminProductServiceImplTest {
         ProductVariant variant = ProductVariant.builder().id(UUID.randomUUID()).product(product).sku("SKU-L").variantName("Var").price(new BigDecimal("100000")).stockQuantity(10).status(ProductVariantStatus.ACTIVE).build();
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(List.of(variant));
 
-        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
         UpdateProductApprovalRequest request = new UpdateProductApprovalRequest(ProductApprovalStatus.APPROVED, null);
 
         AdminProductDetailResponse response = adminProductService.updateProductApproval(productId, request);
 
         assertNotNull(response);
         assertEquals(ProductApprovalStatus.APPROVED, response.approvalStatus());
-        verify(productRepository).save(product);
+        verify(productRepository, never()).save(any());
+        verifyNoInteractions(notificationDispatcher);
     }
 
     // ==========================================
@@ -906,34 +928,37 @@ class AdminProductServiceImplTest {
     // ==========================================
 
     @Test
-    @DisplayName("TC-01-Suspend: updateProductSuspend_Success_SuspendActiveProduct - Đình chỉ sản phẩm đang hoạt động thành công")
+    @DisplayName("TC-01-Suspend: updateProductSuspend_Success_SuspendActiveProduct - Đình chỉ sản phẩm kèm suspensionReason và gửi Notification")
     void updateProductSuspend_Success_SuspendActiveProduct() {
         Product product = createSampleProduct("Active Product", "BrandA", ProductApprovalStatus.APPROVED, ProductVisibilityStatus.PUBLISHED, false, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true);
+        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true, "Sản phẩm vi phạm bản quyền");
 
         AdminProductDetailResponse response = adminProductService.updateProductSuspend(productId, request);
 
         assertNotNull(response);
         assertTrue(response.isSuspended());
+        assertEquals("Sản phẩm vi phạm bản quyền", response.suspensionReason());
         assertEquals(ProductApprovalStatus.APPROVED, response.approvalStatus());
         assertEquals(ProductVisibilityStatus.PUBLISHED, response.visibilityStatus());
         verify(productRepository).save(product);
+        verify(notificationDispatcher).dispatch(eq(sellerUserId), eq(NotificationType.SHOP), anyString(), contains("Sản phẩm vi phạm bản quyền"), eq("PRODUCT"), eq(productId));
     }
 
     @Test
-    @DisplayName("TC-02-Suspend: updateProductSuspend_Success_RestoreSuspendedProduct - Mở khóa phục hồi sản phẩm đang bị đình chỉ thành công")
+    @DisplayName("TC-02-Suspend: updateProductSuspend_Success_RestoreSuspendedProduct - Mở khóa xóa suspensionReason và gửi Notification")
     void updateProductSuspend_Success_RestoreSuspendedProduct() {
         Product product = createSampleProduct("Suspended Product", "BrandB", ProductApprovalStatus.APPROVED, ProductVisibilityStatus.PUBLISHED, true, false);
+        product.setSuspensionReason("Lý do cũ");
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -944,7 +969,9 @@ class AdminProductServiceImplTest {
 
         assertNotNull(response);
         assertFalse(response.isSuspended());
+        assertNull(response.suspensionReason());
         verify(productRepository).save(product);
+        verify(notificationDispatcher).dispatch(eq(sellerUserId), eq(NotificationType.SHOP), anyString(), anyString(), eq("PRODUCT"), eq(productId));
     }
 
     @Test
@@ -953,7 +980,7 @@ class AdminProductServiceImplTest {
         Product product = createSampleProduct("Published Suspended Product", "BrandC", ProductApprovalStatus.APPROVED, ProductVisibilityStatus.PUBLISHED, true, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -975,7 +1002,7 @@ class AdminProductServiceImplTest {
         Product product = createSampleProduct("Unpublished Suspended Product", "BrandD", ProductApprovalStatus.APPROVED, ProductVisibilityStatus.UNPUBLISHED, true, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -998,12 +1025,12 @@ class AdminProductServiceImplTest {
         product.setShop(bannedShop);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true);
+        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true, "Shop bị cấm");
 
         AdminProductDetailResponse response = adminProductService.updateProductSuspend(productId, request);
 
@@ -1018,12 +1045,12 @@ class AdminProductServiceImplTest {
         Product product = createSampleProduct("Draft Product", "BrandF", ProductApprovalStatus.DRAFT, ProductVisibilityStatus.UNPUBLISHED, false, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true);
+        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true, "Từ khóa cấm");
 
         AdminProductDetailResponse response = adminProductService.updateProductSuspend(productId, request);
 
@@ -1034,31 +1061,32 @@ class AdminProductServiceImplTest {
     }
 
     @Test
-    @DisplayName("TC-07-Suspend: updateProductSuspend_Success_Idempotent_AlreadySuspended - Idempotent Suspend khi sản phẩm đã đang is_suspended = true")
+    @DisplayName("TC-07-Suspend: updateProductSuspend_Success_Idempotent_AlreadySuspended - Idempotent Suspend không save và không gửi trùng Notification")
     void updateProductSuspend_Success_Idempotent_AlreadySuspended() {
         Product product = createSampleProduct("Already Suspended", "BrandG", ProductApprovalStatus.APPROVED, ProductVisibilityStatus.PUBLISHED, true, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
 
-        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true);
+        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true, "Vi phạm");
 
         AdminProductDetailResponse response = adminProductService.updateProductSuspend(productId, request);
 
         assertNotNull(response);
         assertTrue(response.isSuspended());
         verify(productRepository, never()).save(any());
+        verifyNoInteractions(notificationDispatcher);
     }
 
     @Test
-    @DisplayName("TC-08-Suspend: updateProductSuspend_Success_Idempotent_AlreadyActive - Idempotent Restore khi sản phẩm đã đang is_suspended = false")
+    @DisplayName("TC-08-Suspend: updateProductSuspend_Success_Idempotent_AlreadyActive - Idempotent Restore không save và không gửi trùng Notification")
     void updateProductSuspend_Success_Idempotent_AlreadyActive() {
         Product product = createSampleProduct("Already Active", "BrandH", ProductApprovalStatus.APPROVED, ProductVisibilityStatus.PUBLISHED, false, false);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(Collections.emptyList());
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(Collections.emptyList());
 
@@ -1069,15 +1097,16 @@ class AdminProductServiceImplTest {
         assertNotNull(response);
         assertFalse(response.isSuspended());
         verify(productRepository, never()).save(any());
+        verifyNoInteractions(notificationDispatcher);
     }
 
     @Test
     @DisplayName("TC-09-Suspend: updateProductSuspend_NotFound_ThrowsException - Ném lỗi PRODUCT_NOT_FOUND khi ID không tồn tại")
     void updateProductSuspend_NotFound_ThrowsException() {
         UUID nonExistentId = UUID.randomUUID();
-        when(productRepository.findById(nonExistentId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdForUpdate(nonExistentId)).thenReturn(Optional.empty());
 
-        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true);
+        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true, "Vi phạm");
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 adminProductService.updateProductSuspend(nonExistentId, request)
@@ -1093,15 +1122,30 @@ class AdminProductServiceImplTest {
         Product product = createSampleProduct("Deleted Product", "BrandI", ProductApprovalStatus.APPROVED, ProductVisibilityStatus.UNPUBLISHED, false, true);
         UUID productId = product.getId();
 
-        when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(product));
 
-        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true);
+        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true, "Vi phạm");
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 adminProductService.updateProductSuspend(productId, request)
         );
 
         assertEquals(ErrorCode.PRODUCT_NOT_FOUND, ex.getErrorCode());
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("TC-11-Suspend: updateProductSuspend_Fail_MissingReasonWhenSuspending - Chặn đình chỉ khi thiếu suspensionReason (trước khi lấy lock)")
+    void updateProductSuspend_Fail_MissingReasonWhenSuspending() {
+        UUID productId = UUID.randomUUID();
+        UpdateProductSuspendRequest request = new UpdateProductSuspendRequest(true, "   ");
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                adminProductService.updateProductSuspend(productId, request)
+        );
+
+        assertEquals(ErrorCode.SUSPENSION_REASON_REQUIRED, ex.getErrorCode());
+        verify(productRepository, never()).findByIdForUpdate(any());
         verify(productRepository, never()).save(any());
     }
 }

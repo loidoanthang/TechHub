@@ -44,6 +44,8 @@ public enum ErrorCode {
     SHOP_NOT_FOUND(HttpStatus.NOT_FOUND, "Shop not found"),
     SHOP_UNAVAILABLE(HttpStatus.NOT_FOUND, "Shop is temporarily closed or suspended"),
     REJECTION_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Rejection reason is required when rejecting a seller"),
+    PRODUCT_REJECTION_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Rejection reason is required when rejecting a product"),
+    SUSPENSION_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Suspension reason is required when suspending a product"),
     INVALID_SHOP_STATUS_TRANSITION(HttpStatus.BAD_REQUEST, "Invalid shop status transition"),
     NOT_A_SELLER(HttpStatus.FORBIDDEN, "Access denied: Account is not a registered seller"),
     SHIPPING_OPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "Shipping option not found"),

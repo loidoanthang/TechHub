@@ -28,6 +28,7 @@ public record AdminProductDetailResponse(
         ProductVisibilityStatus visibilityStatus,
         String rejectionReason,
         boolean isSuspended,
+        String suspensionReason,
         boolean isDeleted,
         List<ProductImageResponse> images,
         List<ProductVariantResponse> variants,
@@ -43,11 +44,26 @@ public record AdminProductDetailResponse(
             ProductVisibilityStatus visibilityStatus, String rejectionReason,
             boolean isSuspended, boolean isDeleted,
             List<ProductImageResponse> images, List<ProductVariantResponse> variants,
+            LocalDateTime createdAt, LocalDateTime updatedAt, long soldCount
+    ) {
+        this(id, shopId, shopName, sellerName, shopStatus, categoryId, categoryName, categoryStatus,
+                brandName, name, slug, description, attributes, approvalStatus, visibilityStatus,
+                rejectionReason, isSuspended, null, isDeleted, images, variants, createdAt, updatedAt, soldCount);
+    }
+
+    public AdminProductDetailResponse(
+            UUID id, UUID shopId, String shopName, String sellerName, ShopStatus shopStatus,
+            UUID categoryId, String categoryName, CategoryStatus categoryStatus,
+            String brandName, String name, String slug, String description,
+            Map<String, Object> attributes, ProductApprovalStatus approvalStatus,
+            ProductVisibilityStatus visibilityStatus, String rejectionReason,
+            boolean isSuspended, boolean isDeleted,
+            List<ProductImageResponse> images, List<ProductVariantResponse> variants,
             LocalDateTime createdAt, LocalDateTime updatedAt
     ) {
         this(id, shopId, shopName, sellerName, shopStatus, categoryId, categoryName, categoryStatus,
                 brandName, name, slug, description, attributes, approvalStatus, visibilityStatus,
-                rejectionReason, isSuspended, isDeleted, images, variants, createdAt, updatedAt, 0L);
+                rejectionReason, isSuspended, null, isDeleted, images, variants, createdAt, updatedAt, 0L);
     }
 
     public AdminProductDetailResponse(
@@ -61,6 +77,6 @@ public record AdminProductDetailResponse(
     ) {
         this(id, shopId, shopName, sellerName, shopStatus, categoryId, categoryName, categoryStatus,
                 brandName, name, slug, description, attributes, approvalStatus, visibilityStatus,
-                null, isSuspended, isDeleted, images, variants, createdAt, updatedAt, 0L);
+                null, isSuspended, null, isDeleted, images, variants, createdAt, updatedAt, 0L);
     }
 }

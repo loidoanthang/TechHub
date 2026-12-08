@@ -473,7 +473,8 @@ public class SellerProductServiceImpl implements SellerProductService {
                 product.getCreatedAt(),
                 product.getUpdatedAt(),
                 staleAttributes,
-                product.getSoldCount()
+                product.getSoldCount(),
+                product.getSuspensionReason()
         );
     }
 
@@ -1209,7 +1210,8 @@ public class SellerProductServiceImpl implements SellerProductService {
                 product.getCreatedAt(),
                 product.getUpdatedAt(),
                 Collections.emptyList(),
-                product.getSoldCount()
+                product.getSoldCount(),
+                product.getSuspensionReason()
         );
     }
 }

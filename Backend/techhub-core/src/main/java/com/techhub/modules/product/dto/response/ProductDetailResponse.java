@@ -29,8 +29,22 @@ public record ProductDetailResponse(
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
         List<StaleAttributeWarning> staleAttributes,
-        long soldCount
+        long soldCount,
+        String suspensionReason
 ) {
+    public ProductDetailResponse(
+            UUID id, UUID shopId, String sellerName, UUID categoryId, String categoryName,
+            String brandName, String name, String slug, String description, Map<String, Object> attributes,
+            ProductApprovalStatus approvalStatus, ProductVisibilityStatus visibilityStatus,
+            boolean isSuspended, boolean isDeleted, List<ProductImageResponse> images,
+            List<ProductVariantResponse> variants, LocalDateTime createdAt, LocalDateTime updatedAt,
+            List<StaleAttributeWarning> staleAttributes, long soldCount
+    ) {
+        this(id, shopId, sellerName, categoryId, categoryName, brandName, name, slug, description,
+                attributes, approvalStatus, visibilityStatus, isSuspended, isDeleted,
+                images, variants, createdAt, updatedAt, staleAttributes, soldCount, null);
+    }
+
     public ProductDetailResponse(
             UUID id, UUID shopId, String sellerName, UUID categoryId, String categoryName,
             String brandName, String name, String slug, String description, Map<String, Object> attributes,
@@ -41,7 +55,7 @@ public record ProductDetailResponse(
     ) {
         this(id, shopId, sellerName, categoryId, categoryName, brandName, name, slug, description,
                 attributes, approvalStatus, visibilityStatus, isSuspended, isDeleted,
-                images, variants, createdAt, updatedAt, staleAttributes, 0L);
+                images, variants, createdAt, updatedAt, staleAttributes, 0L, null);
     }
 
     public ProductDetailResponse(
@@ -66,7 +80,7 @@ public record ProductDetailResponse(
     ) {
         this(id, shopId, sellerName, categoryId, categoryName, brandName, name, slug, description,
                 attributes, approvalStatus, visibilityStatus, isSuspended, isDeleted,
-                images, variants, createdAt, updatedAt, Collections.emptyList(), 0L);
+                images, variants, createdAt, updatedAt, Collections.emptyList(), 0L, null);
     }
 
     public ProductDetailResponse(
@@ -90,6 +104,6 @@ public record ProductDetailResponse(
     ) {
         this(id, shopId, null, categoryId, categoryName, brandName, name, slug, description,
                 attributes, approvalStatus, visibilityStatus, isSuspended, isDeleted,
-                images, variants, createdAt, updatedAt, Collections.emptyList(), 0L);
+                images, variants, createdAt, updatedAt, Collections.emptyList(), 0L, null);
     }
 }

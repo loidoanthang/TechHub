@@ -34,7 +34,7 @@ public class AdminProductController {
             @RequestParam(required = false) ProductApprovalStatus approvalStatus,
             @RequestParam(required = false) ProductVisibilityStatus visibilityStatus,
             @RequestParam(required = false) Boolean isSuspended,
-            @RequestParam(required = false, defaultValue = "false") Boolean isDeleted,
+            @RequestParam(required = false) Boolean isDeleted,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,

@@ -77,6 +77,9 @@ public class Product {
     @Column(name = "rejection_reason", columnDefinition = "TEXT")
     private String rejectionReason;
 
+    @Column(name = "suspension_reason", columnDefinition = "TEXT")
+    private String suspensionReason;
+
     @Column(name = "is_suspended", nullable = false)
     @Builder.Default
     private boolean isSuspended = false;
