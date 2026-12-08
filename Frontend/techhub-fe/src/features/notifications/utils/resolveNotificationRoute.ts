@@ -17,7 +17,7 @@ function resolveBuyerShopRoute(id?: string | null): string {
 const ROUTE_STRATEGIES: Record<PortalContext, Record<string, RouteResolver>> = {
   seller: {
     ORDER: (id) => (id ? `${ROUTES.SELLER.ORDERS}/${id}` : ROUTES.SELLER.ORDERS),
-    PRODUCT: () => ROUTES.SELLER.PRODUCTS,
+    PRODUCT: (id) => (id ? `${ROUTES.SELLER.PRODUCTS}/${id}/edit` : ROUTES.SELLER.PRODUCTS),
     REVIEW: (id) => (id ? `${ROUTES.SELLER.REVIEWS}?reviewId=${id}` : ROUTES.SELLER.REVIEWS),
     SELLER_REVIEW: (id) => (id ? `${ROUTES.SELLER.REVIEWS}?reviewId=${id}` : ROUTES.SELLER.REVIEWS),
     SHOP: () => ROUTES.SELLER.SETTINGS,
@@ -64,10 +64,9 @@ export async function resolveNotificationRouteAsync(
   notification: NotificationResponse,
   portalContext: PortalContext = "buyer"
 ): Promise<string> {
-  // 1. Explicit SELLER_REVIEW or seller portal context or fallback detector
+  // 1. Explicit SELLER_REVIEW or fallback review detector
   if (
     notification.referenceType === "SELLER_REVIEW" ||
-    portalContext === "seller" ||
     isSellerReviewNotification(notification)
   ) {
     return notification.referenceId

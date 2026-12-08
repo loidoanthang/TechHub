@@ -43,7 +43,14 @@ export function SearchContent() {
 
   const [keyword, setKeyword] = useState(queryParam);
   const [searchInput, setSearchInput] = useState(queryParam);
-  const [sortBy, setSortBy] = useState("newest");
+  const initialSortParam = searchParams.get("sortBy");
+  const [sortBy, setSortBy] = useState(() =>
+    initialSortParam === "best_selling" ||
+    initialSortParam === "price-asc" ||
+    initialSortParam === "price-desc"
+      ? initialSortParam
+      : "newest"
+  );
   const [currentPage, setCurrentPage] = useState(0);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
@@ -82,6 +89,8 @@ export function SearchContent() {
   // Map frontend sort to Backend whitelisted sortBy
   const backendSortBy = useMemo(() => {
     switch (sortBy) {
+      case "best_selling":
+        return "best_selling";
       case "price-asc":
         return "price_asc";
       case "price-desc":
@@ -242,6 +251,7 @@ export function SearchContent() {
             <div className="flex flex-wrap sm:inline-flex p-1 bg-white rounded-xl text-xs font-medium border border-[#dce9ff] shadow-2xs max-w-full">
               {[
                 { key: "newest", label: "Mới nhất" },
+                { key: "best_selling", label: "Bán chạy" },
                 { key: "price-asc", label: "Giá thấp" },
                 { key: "price-desc", label: "Giá cao" },
               ].map((tab) => (

@@ -126,6 +126,7 @@ export function SellerProductsHeader({
             ariaLabel="Sắp xếp sản phẩm"
             options={[
               { value: "createdAt:desc", label: "Mới nhất (Ngày tạo)" },
+              { value: "soldCount:desc", label: "Bán chạy nhất" },
               { value: "createdAt:asc", label: "Cũ nhất (Ngày tạo)" },
               { value: "updatedAt:desc", label: "Cập nhật gần nhất" },
               { value: "name:asc", label: "Tên sản phẩm: A → Z" },

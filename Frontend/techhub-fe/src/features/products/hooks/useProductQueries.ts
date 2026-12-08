@@ -6,6 +6,7 @@ export const PRODUCT_KEYS = {
   products: (params?: GetProductsParams) => ["products", params] as const,
   productDetail: (slug: string) => ["products", "detail", slug] as const,
   similarProducts: (id: string) => ["products", id, "similar"] as const,
+  topSelling: (limit?: number) => ["products", "top-selling", limit] as const,
   recentlyViewed: () => ["products", "recently-viewed"] as const,
   categories: (params?: { page?: number; size?: number }) =>
     ["categories", params] as const,
@@ -100,6 +101,16 @@ export function useSimilarProductsQuery(id: string) {
       return res.data;
     },
     enabled: !!id,
+  });
+}
+
+export function useTopSellingProductsQuery(limit = 12) {
+  return useQuery({
+    queryKey: PRODUCT_KEYS.topSelling(limit),
+    queryFn: async () => {
+      const res = await productApi.getTopSellingProducts(limit);
+      return res.data ?? [];
+    },
   });
 }
 

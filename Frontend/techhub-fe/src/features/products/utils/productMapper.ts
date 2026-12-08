@@ -24,6 +24,7 @@ export interface CreateCardFallbackProductOptions {
   inStock: boolean;
   rating?: number;
   reviewsCount?: number;
+  soldCount?: number;
 }
 
 export function createCardFallbackProduct(opts: CreateCardFallbackProductOptions): Product {
@@ -39,6 +40,7 @@ export function createCardFallbackProduct(opts: CreateCardFallbackProductOptions
     rating: opts.rating ?? 5.0,
     reviewsCount: opts.reviewsCount ?? 0,
     inStock: opts.inStock,
+    soldCount: opts.soldCount,
   };
 }
 
@@ -53,6 +55,7 @@ export function mapProductSummaryToProduct(summary: ProductSummaryResponse): Pro
     isVerifiedVendor: !summary.isShopPaused,
     imageUrl: summary.coverImageUrl || "",
     inStock: Boolean(summary.inStock),
+    soldCount: summary.soldCount,
   });
 }
 
@@ -139,7 +142,7 @@ export function mapPublicDetailToProductDetailData(
     categorySlug: detail.categoryName ? detail.categoryName.toLowerCase().replace(/\s+/g, "-") : "all",
     rating: 5.0,
     reviewsCount: 0,
-    soldCount: 0,
+    soldCount: detail.soldCount ?? 0,
     images,
     variants: variants.length > 0 ? variants : [
       {

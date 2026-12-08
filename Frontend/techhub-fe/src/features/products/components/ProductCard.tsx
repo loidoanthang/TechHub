@@ -115,11 +115,21 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
-        {/* Rating */}
-        <div className="flex items-center gap-1 text-[11px] sm:text-xs text-[#434656] mt-auto mb-2 sm:mb-3">
-          <Star className="w-3 sm:w-3.5 h-3 sm:h-3.5 fill-amber-400 text-amber-400" />
-          <span className="font-bold text-[#0b1c30]">{(product.rating ?? 0).toFixed(1)}</span>
-          <span className="text-[10px] sm:text-[11px]">({product.reviewsCount ?? 0})</span>
+        {/* Rating & Sold count */}
+        <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#434656] mt-auto mb-2 sm:mb-3 flex-wrap">
+          <div className="flex items-center gap-1">
+            <Star className="w-3 sm:w-3.5 h-3 sm:h-3.5 fill-amber-400 text-amber-400" />
+            <span className="font-bold text-[#0b1c30]">{(product.rating ?? 0).toFixed(1)}</span>
+            <span className="text-[10px] sm:text-[11px]">({product.reviewsCount ?? 0})</span>
+          </div>
+          {product.soldCount !== undefined && product.soldCount > 0 && (
+            <>
+              <span className="text-[#cbd5e1]">•</span>
+              <span className="text-xs font-medium text-[#434656]">
+                Đã bán {product.soldCount >= 1000 ? `${(product.soldCount / 1000).toFixed(1).replace(/\.0$/, "")}k` : product.soldCount}
+              </span>
+            </>
+          )}
         </div>
 
         {/* Price & Action icon */}

@@ -10,6 +10,16 @@ export const rejectionReasonSchema = z.object({
 
 export type RejectionReasonFormValues = z.infer<typeof rejectionReasonSchema>;
 
+export const suspensionReasonSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập lý do đình chỉ sản phẩm")
+    .max(1000, "Lý do đình chỉ không được vượt quá 1000 ký tự"),
+});
+
+export type SuspensionReasonFormValues = z.infer<typeof suspensionReasonSchema>;
+
 export const statusReasonSchema = z.object({
   reason: z
     .string()

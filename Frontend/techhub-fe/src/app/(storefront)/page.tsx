@@ -2,6 +2,7 @@ import {
   HeroBento,
   CategoryGrid,
   FlashDeals,
+  TopSellingProducts,
   RecommendedProducts,
 } from "@/features/home/components";
 
@@ -11,6 +12,7 @@ export default function HomePage() {
       <HeroBento />
       <CategoryGrid />
       {/* <FlashDeals /> */}
+      <TopSellingProducts />
       <RecommendedProducts />
     </div>
   );

@@ -43,9 +43,11 @@ export interface AdminProductSummaryResponse {
   approvalStatus: ProductApprovalStatus;
   visibilityStatus: ProductVisibilityStatus;
   isSuspended: boolean;
+  suspensionReason?: string | null;
   isDeleted: boolean;
   createdAt: string;
   updatedAt: string;
+  soldCount?: number;
 }
 
 export interface AdminProductDetailResponse {
@@ -66,11 +68,13 @@ export interface AdminProductDetailResponse {
   visibilityStatus: ProductVisibilityStatus;
   rejectionReason?: string | null;
   isSuspended: boolean;
+  suspensionReason?: string | null;
   isDeleted: boolean;
   images: AdminProductImageDto[];
   variants: AdminProductVariantDto[];
   createdAt: string;
   updatedAt: string;
+  soldCount?: number;
 }
 
 export interface UpdateProductApprovalRequest {
@@ -80,6 +84,7 @@ export interface UpdateProductApprovalRequest {
 
 export interface UpdateProductSuspendRequest {
   isSuspended: boolean;
+  suspensionReason?: string;
 }
 
 export interface AdminProductsQueryParams {

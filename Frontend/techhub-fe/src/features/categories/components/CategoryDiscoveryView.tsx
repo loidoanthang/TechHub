@@ -33,6 +33,7 @@ const SORT_TABS: Array<{
   label: string;
 }> = [
   { key: "newest", label: "Mới nhất" },
+  { key: "best_selling", label: "Bán chạy" },
   { key: "price_asc", label: "Giá thấp" },
   { key: "price_desc", label: "Giá cao" },
 ];
@@ -49,7 +50,9 @@ export function CategoryDiscoveryView({ slug }: CategoryDiscoveryViewProps) {
   const specs = searchParams.getAll("specs");
   const sortByParam = searchParams.get("sortBy");
   const sortBy: NonNullable<CategoryProductsParams["sortBy"]> =
-    sortByParam === "price_asc" || sortByParam === "price_desc"
+    sortByParam === "price_asc" ||
+    sortByParam === "price_desc" ||
+    sortByParam === "best_selling"
       ? sortByParam
       : "newest";
   const page = Math.max(0, Number(searchParams.get("page") ?? "0") || 0);

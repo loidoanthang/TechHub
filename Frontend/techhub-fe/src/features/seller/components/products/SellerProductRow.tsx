@@ -150,6 +150,9 @@ export function SellerProductRow({
             {product.totalStock}
           </span>
         )}
+        <div className="text-[10px] text-slate-500 mt-0.5 tabular-nums">
+          Đã bán {product.soldCount ?? 0}
+        </div>
       </td>
 
       {/* 4. Trạng thái kiểm duyệt - ALIGN CENTER */}

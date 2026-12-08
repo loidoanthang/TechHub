@@ -27,7 +27,7 @@ export interface CategoryProductsParams {
   minPrice?: number;
   maxPrice?: number;
   specs?: string[];
-  sortBy?: "newest" | "price_asc" | "price_desc";
+  sortBy?: "newest" | "price_asc" | "price_desc" | "best_selling";
   page?: number;
   size?: number;
 }

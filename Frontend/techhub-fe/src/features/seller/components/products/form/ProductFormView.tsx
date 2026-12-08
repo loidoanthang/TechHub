@@ -699,6 +699,14 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto w-full pb-24">
       {/* Top Breadcrumb & Page Header */}
+      {isEditMode && productDetail?.isSuspended && productDetail?.suspensionReason && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex flex-col gap-1">
+          <p className="font-bold text-rose-900">
+            Sản phẩm đang bị tạm đình chỉ hiển thị
+          </p>
+          <p>Lý do: {productDetail.suspensionReason}</p>
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         {isEditMode && (<div className="flex items-center gap-2 text-xs text-slate-500">
           <Link

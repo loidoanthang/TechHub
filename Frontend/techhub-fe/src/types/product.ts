@@ -15,6 +15,7 @@ export interface ProductSummaryResponse {
   price: number;
   inStock: boolean;
   createdAt: string;
+  soldCount?: number;
 }
 
 export interface ProductImageResponse {
@@ -57,6 +58,7 @@ export interface PublicProductDetailResponse {
   totalStock: number;
   inStock: boolean;
   createdAt: string;
+  soldCount?: number;
   //sellerid - for chat
   sellerUserId?: string | null;
 }
@@ -77,6 +79,7 @@ export interface Product {
   imageUrl: string;
   tags?: string[];
   inStock?: boolean;
+  soldCount?: number;
 }
 
 export interface RecentlyViewedResponse {

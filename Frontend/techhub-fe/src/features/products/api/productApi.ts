@@ -112,4 +112,12 @@ export const productApi = {
   ): Promise<ApiResponse<ProductSummaryResponse[]>> => {
     return apiClient.get(API_ENDPOINTS.PRODUCTS.SIMILAR(id));
   },
+
+  getTopSellingProducts: (
+    limit = 12
+  ): Promise<ApiResponse<ProductSummaryResponse[]>> => {
+    return apiClient.get(API_ENDPOINTS.PRODUCTS.TOP_SELLING, {
+      params: { limit },
+    });
+  },
 };

@@ -25,6 +25,8 @@ import { useAdminDialogA11y } from "../../hooks/useAdminDialogA11y";
 import {
   rejectionReasonSchema,
   type RejectionReasonFormValues,
+  suspensionReasonSchema,
+  type SuspensionReasonFormValues,
 } from "../../schemas/moderationSchema";
 import { formatPrice, getThumbnailUrl } from "@/lib/utils";
 
@@ -57,8 +59,10 @@ export function ProductModerationDrawer({
 
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [showSuspendBox, setShowSuspendBox] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const rejectBoxRef = useRef<HTMLFormElement>(null);
+  const suspendBoxRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (showRejectBox) {
@@ -66,8 +70,15 @@ export function ProductModerationDrawer({
     }
   }, [showRejectBox]);
 
+  useEffect(() => {
+    if (showSuspendBox) {
+      suspendBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [showSuspendBox]);
+
   const handleClose = useCallback(() => {
     setShowRejectBox(false);
+    setShowSuspendBox(false);
     setSelectedImageIdx(0);
     setActionError(null);
     onClose();
@@ -86,11 +97,22 @@ export function ProductModerationDrawer({
     defaultValues: { reason: "" },
   });
 
+  const {
+    register: registerSuspend,
+    handleSubmit: handleSubmitSuspend,
+    reset: resetSuspend,
+    formState: { errors: suspendErrors },
+  } = useForm<SuspensionReasonFormValues>({
+    resolver: zodResolver(suspensionReasonSchema),
+    defaultValues: { reason: "" },
+  });
+
   useEffect(() => {
     if (productId) {
       reset({ reason: "" });
+      resetSuspend({ reason: "" });
     }
-  }, [productId, reset]);
+  }, [productId, reset, resetSuspend]);
 
   if (!productId) return null;
 
@@ -131,21 +153,46 @@ export function ProductModerationDrawer({
     }
   };
 
-  const handleToggleSuspend = async () => {
+  const handleSuspendSubmit = async (values: SuspensionReasonFormValues) => {
     if (!product) return;
     setActionError(null);
     try {
-      const nextSuspended = !product.isSuspended;
       await suspendMutation.mutateAsync({
         id: productId,
-        data: { isSuspended: nextSuspended },
+        data: {
+          isSuspended: true,
+          suspensionReason: values.reason.trim(),
+        },
       });
       onActionSuccess?.(
-        nextSuspended
-          ? `Đã tạm đình chỉ hiển thị sản phẩm "${product.name}".`
-          : `Đã gỡ đình chỉ sản phẩm "${product.name}".`
+        `Đã tạm đình chỉ hiển thị sản phẩm "${product.name}".`
       );
-      onClose();
+      handleClose();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || "Thao tác đình chỉ sản phẩm thất bại.";
+      setActionError(msg);
+    }
+  };
+
+  const handleToggleSuspend = async () => {
+    if (!product) return;
+    if (!product.isSuspended) {
+      setShowRejectBox(false);
+      setShowSuspendBox(true);
+      return;
+    }
+    setActionError(null);
+    try {
+      await suspendMutation.mutateAsync({
+        id: productId,
+        data: { isSuspended: false },
+      });
+      onActionSuccess?.(
+        `Đã gỡ đình chỉ sản phẩm "${product.name}".`
+      );
+      handleClose();
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
@@ -185,7 +232,7 @@ export function ProductModerationDrawer({
               Hồ sơ Kiểm duyệt Sản phẩm
             </h2>
             <p className="text-[11px] text-slate-600 font-mono truncate">
-              ID: {productId}
+              ID: {productId.slice(0, 8)}…
             </p>
           </div>
           <button
@@ -230,36 +277,48 @@ export function ProductModerationDrawer({
                 </div>
               )}
 
-              {/* Status Banner */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
-                    product.approvalStatus === "APPROVED"
-                      ? "bg-emerald-100 text-emerald-700"
-                      : product.approvalStatus === "PENDING_APPROVAL"
-                      ? "bg-amber-100 text-amber-800"
-                      : product.approvalStatus === "REJECTED"
-                      ? "bg-rose-100 text-rose-700"
-                      : "bg-slate-100 text-slate-700"
-                  }`}
-                >
-                  Duyệt: {product.approvalStatus}
-                </span>
-
-                <span
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                    product.visibilityStatus === "PUBLISHED"
-                      ? "bg-blue-100 text-[#0045cc]"
-                      : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  Hiển thị: {product.visibilityStatus}
-                </span>
-
-                {product.isSuspended && (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-600 text-white">
-                    ĐANG BỊ ĐÌNH CHỈ
-                  </span>
+              {/* Status Summary */}
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                {product.isSuspended ? (
+                  <>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md font-semibold bg-rose-50 text-[#ba1a1a] border border-rose-200">
+                      Đang bị đình chỉ
+                    </span>
+                    <span className="text-slate-500">
+                      ·{" "}
+                      {product.approvalStatus === "APPROVED"
+                        ? "Đã duyệt trước đó"
+                        : product.approvalStatus === "PENDING_APPROVAL"
+                        ? "Chờ duyệt"
+                        : "Bị từ chối"}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-md font-semibold border ${
+                        product.approvalStatus === "APPROVED"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : product.approvalStatus === "PENDING_APPROVAL"
+                          ? "bg-amber-50 text-amber-800 border-amber-200"
+                          : "bg-rose-50 text-[#ba1a1a] border-rose-200"
+                      }`}
+                    >
+                      {product.approvalStatus === "APPROVED"
+                        ? "Đã duyệt"
+                        : product.approvalStatus === "PENDING_APPROVAL"
+                        ? "Chờ duyệt"
+                        : product.approvalStatus === "REJECTED"
+                        ? "Bị từ chối"
+                        : product.approvalStatus}
+                    </span>
+                    <span className="text-slate-500">
+                      ·{" "}
+                      {product.visibilityStatus === "PUBLISHED"
+                        ? "Đang hiển thị"
+                        : "Đang ẩn"}
+                    </span>
+                  </>
                 )}
               </div>
 
@@ -267,6 +326,13 @@ export function ProductModerationDrawer({
                 <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
                   <p className="font-bold mb-1">Lý do từ chối trước đó:</p>
                   <p>{product.rejectionReason}</p>
+                </div>
+              )}
+
+              {product.isSuspended && product.suspensionReason && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                  <p className="font-bold mb-1">Lý do đình chỉ sản phẩm:</p>
+                  <p>{product.suspensionReason}</p>
                 </div>
               )}
 
@@ -278,12 +344,14 @@ export function ProductModerationDrawer({
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
                   <span className="flex items-center gap-1 font-semibold text-[#0045cc]">
                     <Store className="w-3.5 h-3.5" />
-                    {product.shopName} ({product.shopStatus})
+                    {product.shopName}
+                    {product.shopStatus !== "ACTIVE" && ` (${product.shopStatus})`}
                   </span>
                   <span>•</span>
                   <span className="flex items-center gap-1">
                     <Tag className="w-3.5 h-3.5 text-slate-400" />
-                    {product.categoryName} ({product.categoryStatus})
+                    {product.categoryName}
+                    {product.categoryStatus !== "ACTIVE" && ` (${product.categoryStatus})`}
                   </span>
                   <span>•</span>
                   <span>Thương hiệu: {product.brandName}</span>
@@ -479,6 +547,48 @@ export function ProductModerationDrawer({
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       )}
                       <span>Xác nhận Từ chối</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+              {/* Suspend Reason Form Box */}
+              {showSuspendBox && !product.isSuspended && (
+                <form
+                  ref={suspendBoxRef}
+                  onSubmit={handleSubmitSuspend(handleSuspendSubmit)}
+                  className="p-4 rounded-xl bg-rose-50 border border-rose-200 flex flex-col gap-3"
+                >
+                  <p className="text-xs font-bold text-rose-800">
+                    Nhập lý do đình chỉ sản phẩm (Bắt buộc, tối đa 1000 ký tự):
+                  </p>
+                  <textarea
+                    {...registerSuspend("reason")}
+                    rows={3}
+                    placeholder="Ví dụ: Sản phẩm vi phạm bản quyền thương hiệu hoặc thông tin sai lệch..."
+                    className="w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                  {suspendErrors.reason && (
+                    <p className="text-[11px] font-semibold text-rose-600">
+                      {suspendErrors.reason.message}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowSuspendBox(false)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-white cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={suspendMutation.isPending}
+                      className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {suspendMutation.isPending && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      )}
+                      <span>Xác nhận Đình chỉ</span>
                     </button>
                   </div>
                 </form>

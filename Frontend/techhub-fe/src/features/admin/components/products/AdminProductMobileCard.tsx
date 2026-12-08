@@ -98,8 +98,13 @@ export function AdminProductMobileCard({
           </div>
         </div>
 
-        <div className="text-[11px] text-slate-600 font-medium shrink-0 self-center">
-          Kho: <strong className="font-mono text-slate-900">{product.totalStock}</strong>
+        <div className="text-[11px] text-slate-600 font-medium shrink-0 self-center text-right">
+          <div>
+            Kho: <strong className="font-mono text-slate-900">{product.totalStock}</strong>
+          </div>
+          <div className="text-[10px] text-slate-500">
+            Đã bán: <strong className="font-mono text-slate-700">{product.soldCount ?? 0}</strong>
+          </div>
         </div>
       </div>
 

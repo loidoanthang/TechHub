@@ -45,6 +45,7 @@ export function AdminProductsView() {
   const [keyword, setKeyword] = useState("");
   const [debouncedKeyword, setDebouncedKeyword] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [sortBy, setSortBy] = useState<"createdAt" | "soldCount">("createdAt");
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(5);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(
@@ -75,6 +76,8 @@ export function AdminProductsView() {
     isSuspended: activeTab === "SUSPENDED" ? true : undefined,
     categoryId: categoryId || undefined,
     keyword: debouncedKeyword || undefined,
+    sortBy,
+    sortDir: "desc",
     page,
     size,
   });
@@ -137,16 +140,9 @@ export function AdminProductsView() {
             </div>
           </ScrollableTabsWrapper>
 
-          <AdminTablePagination
-            variant="top-mini"
-            page={page}
-            size={size}
-            totalElements={totalElements}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            isLoading={isFetching}
-            className="self-end sm:self-auto"
-          />
+          <span className="text-xs font-medium text-slate-500 self-end sm:self-auto shrink-0 tabular-nums">
+            {totalElements} sản phẩm
+          </span>
         </div>
 
         {/* Search & Category */}
@@ -179,6 +175,22 @@ export function AdminProductsView() {
                 value: cat.id,
                 label: cat.name,
               })),
+            ]}
+          />
+
+          <SelectDropdown
+            value={sortBy}
+            ariaLabel="Sắp xếp sản phẩm"
+            onChange={(val) => {
+              setSortBy(val as "createdAt" | "soldCount");
+              setPage(0);
+            }}
+            className="w-full sm:w-44"
+            align="right"
+            buttonClassName="h-10 px-3.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white focus:outline-none focus:border-primary"
+            options={[
+              { value: "createdAt", label: "Mới nhất" },
+              { value: "soldCount", label: "Bán chạy nhất" },
             ]}
           />
         </div>
@@ -307,7 +319,10 @@ export function AdminProductsView() {
                     </td>
 
                     <td className="py-2 px-2 text-center font-mono font-semibold text-slate-700">
-                      {p.totalStock}
+                      <div>{p.totalStock}</div>
+                      <div className="text-[10px] font-sans font-normal text-slate-500">
+                        Đã bán {p.soldCount ?? 0}
+                      </div>
                     </td>
 
                     <td className="py-2 px-3 text-center">

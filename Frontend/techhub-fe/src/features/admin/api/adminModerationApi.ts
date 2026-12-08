@@ -32,7 +32,10 @@ export const adminModerationApi = {
     params?: AdminProductsQueryParams
   ): Promise<ApiResponse<PageResponse<AdminProductSummaryResponse>>> => {
     return apiClient.get(ENDPOINTS.ADMIN.PRODUCTS, {
-      params: cleanParams(params),
+      params: cleanParams({
+        isDeleted: false,
+        ...params,
+      }),
     });
   },
 

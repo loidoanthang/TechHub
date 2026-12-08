@@ -18,15 +18,17 @@ export interface SellerProductSummaryResponse {
   approvalStatus: ProductApprovalStatus;
   visibilityStatus: ProductVisibilityStatus;
   isSuspended: boolean;
+  suspensionReason?: string | null;
   isDeleted: boolean;
   createdAt: string;
   updatedAt: string;
+  soldCount?: number;
 }
 
 /**
  * 4 trường sắp xếp Backend hỗ trợ thực tế
  */
-export type SellerProductSortBy = "createdAt" | "updatedAt" | "name" | "brandName";
+export type SellerProductSortBy = "createdAt" | "updatedAt" | "name" | "brandName" | "soldCount";
 export type SortDirection = "asc" | "desc";
 
 /**
@@ -145,6 +147,7 @@ export interface ProductDetailResponse {
   approvalStatus: ProductApprovalStatus;
   visibilityStatus: ProductVisibilityStatus;
   isSuspended: boolean;
+  suspensionReason?: string | null;
   isDeleted: boolean;
   images: Array<{
     id: string;
@@ -163,6 +166,7 @@ export interface ProductDetailResponse {
   staleAttributes?: StaleAttributeWarning[] | null;
   createdAt: string;
   updatedAt: string;
+  soldCount?: number;
 }
 
 export interface StaleAttributeWarning {

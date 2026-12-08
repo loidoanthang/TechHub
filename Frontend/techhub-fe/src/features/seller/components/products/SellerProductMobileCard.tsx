@@ -110,6 +110,9 @@ export function SellerProductMobileCard({
             {product.totalStock}{" "}
             <span className="text-[10px] font-normal text-slate-500">cái</span>
           </span>
+          <span className="text-[10px] text-slate-500 block mt-0.5">
+            Đã bán {product.soldCount ?? 0}
+          </span>
         </div>
       </div>
 

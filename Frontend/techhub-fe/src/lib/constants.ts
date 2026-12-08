@@ -55,6 +55,7 @@ export const API_ENDPOINTS = {
     RECORD_VIEW: (id: string) => `/api/products/${id}/view`,
     RECENTLY_VIEWED: "/api/products/recently-viewed",
     SIMILAR: (id: string) => `/api/products/${id}/similar`,
+    TOP_SELLING: "/api/products/top-selling",
   },
   CART: {
     BASE: "/api/cart",
