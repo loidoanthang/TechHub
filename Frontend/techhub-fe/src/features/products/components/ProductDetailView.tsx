@@ -489,53 +489,6 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     ? product.reviews.filter((r) => r.rating === selectedStarFilter)
     : product.reviews;
 
-  // Dynamic Specs with Variant Attribute Override (BR-09 / Module 4: products.attributes & product_variants.attributes)
-  const resolvedSpecs = useMemo(() => {
-    // Clone base specs
-    const specsMap = new Map<string, string>();
-    product.specs.forEach((spec) => {
-      specsMap.set(spec.label.toLowerCase(), spec.value);
-    });
-
-    // Check if activeVariant has overriding attributes
-    if (activeVariant && activeVariant.attributes) {
-      Object.entries(activeVariant.attributes).forEach(([attrKey, attrVal]) => {
-        // If spec already exists with similar label or variant specifies it
-        specsMap.set(attrKey.toLowerCase(), attrVal);
-      });
-    }
-
-    // Reconstruct list keeping base spec order, then adding any variant-specific attributes
-    const renderedKeys = new Set<string>();
-    const result: { label: string; value: string; isOverridden?: boolean }[] = [];
-
-    product.specs.forEach((spec) => {
-      const lowerKey = spec.label.toLowerCase();
-      renderedKeys.add(lowerKey);
-      const variantOverride = activeVariant?.attributes?.[spec.label];
-      result.push({
-        label: spec.label,
-        value: variantOverride || spec.value,
-        isOverridden: !!variantOverride && variantOverride !== spec.value,
-      });
-    });
-
-    // Add remaining variant attributes not explicitly in base specs (e.g. Colorway, Switch Type)
-    if (activeVariant && activeVariant.attributes) {
-      Object.entries(activeVariant.attributes).forEach(([attrKey, attrVal]) => {
-        if (!renderedKeys.has(attrKey.toLowerCase())) {
-          result.unshift({
-            label: attrKey,
-            value: attrVal,
-            isOverridden: true,
-          });
-        }
-      });
-    }
-
-    return result;
-  }, [product.specs, activeVariant]);
-
   return (
     <div className="w-full pb-20 space-y-8">
       {/* 1. Breadcrumbs */}
@@ -700,11 +653,6 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                 {product.brandName && (
                   <span className="px-2.5 py-0.5 rounded-full bg-[#eff4ff] text-[#434656] font-semibold text-xs font-mono">
                     Thương hiệu: {product.brandName}
-                  </span>
-                )}
-                {product.merchant.verified && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#53f8d9]/20 text-[#006b5b] font-bold text-xs flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5" /> Chính hãng 100%
                   </span>
                 )}
               </div>
@@ -982,11 +930,6 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                     >
                       {displayShopName}
                     </Link>
-                    {product.merchant.verified && (
-                      <span className="px-2 py-0.5 rounded bg-blue-50 text-[#0045cc] text-[10px] font-bold">
-                        CHÍNH HÃNG
-                      </span>
-                    )}
                     {isShopPaused && (
                       <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-600 text-[10px] font-bold">
                         TẠM NGHỈ
@@ -1092,44 +1035,22 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       {/* 4. Technical Specification Matrix */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-12 w-full">
         <div className="p-6 md:p-8 rounded-2xl bg-white shadow-sm border border-[#eff4ff]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
-            <div>
-              <h2 className="text-xl font-bold text-[#0b1c30] font-heading">
-                Thông số kỹ thuật
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Thông số kỹ thuật tiêu chuẩn được xác thực bởi TechHub
-              </p>
-            </div>
-            {activeVariant && (
-              <div className="flex items-center gap-2 self-start sm:self-auto">
-                <span className="text-[11px] font-medium text-slate-500">Phiên bản:</span>
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#eff4ff] text-[#0045cc] border border-[#dce9ff]">
-                  {activeVariant.name}
-                </span>
-              </div>
-            )}
+          <div className="pb-5 border-b border-slate-100">
+            <h2 className="text-xl font-bold text-[#0b1c30] font-heading">
+              Thông số kỹ thuật
+            </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 pt-6">
-            {resolvedSpecs.map((spec, idx) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 pt-2">
+            {product.specs.map((spec, idx) => (
               <div
-                key={idx}
-                className={`flex items-center justify-between py-2.5 px-3 rounded-lg text-xs transition-colors ${
-                  spec.isOverridden
-                    ? "bg-[#eff4ff]/80 border border-[#dce9ff]"
-                    : "even:bg-[#eff4ff]/40"
-                }`}
+                key={`${spec.label}-${idx}`}
+                className="flex items-baseline justify-between gap-4 py-3.5 border-b border-slate-100 text-[13px]"
               >
-                <div className="flex items-center gap-1.5">
-                  <span className="text-slate-500 font-medium">{spec.label}</span>
-                  {spec.isOverridden && (
-                    <span className="text-[10px] font-semibold text-[#0045cc] bg-white px-1.5 py-0.5 rounded border border-[#dce9ff]">
-                      Variant
-                    </span>
-                  )}
-                </div>
-                <span className="font-mono font-semibold text-[#0b1c30] text-right">
+                <span className="text-slate-500 font-medium shrink-0">
+                  {spec.label}
+                </span>
+                <span className="font-sans font-medium text-[#0b1c30] text-right">
                   {spec.value}
                 </span>
               </div>
@@ -1212,9 +1133,6 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
               <h2 className="text-xl font-bold text-[#0b1c30] font-heading">
                 Đánh giá từ Khách hàng
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Nhận xét thực tế từ người mua đã nhận hàng (Verified Purchase)
-              </p>
             </div>
             {selectedStarFilter && (
               <button
