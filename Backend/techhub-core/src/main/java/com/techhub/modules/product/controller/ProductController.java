@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,17 +26,12 @@ public class ProductController {
     @GetMapping
     public ApiResponse<PageResponse<ProductSummaryResponse>> getProducts(
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) UUID categoryId,
-            @RequestParam(required = false) String brandName,
-            @RequestParam(required = false) BigDecimal minPrice,
-            @RequestParam(required = false) BigDecimal maxPrice,
-            @RequestParam(defaultValue = "false") Boolean inStockOnly,
             @RequestParam(defaultValue = "newest") String sortBy,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                keyword, categoryId, brandName, minPrice, maxPrice, inStockOnly, sortBy, page, size
+                keyword, sortBy, page, size
         );
         return ApiResponse.success(response, "Fetched marketplace products successfully", null);
     }

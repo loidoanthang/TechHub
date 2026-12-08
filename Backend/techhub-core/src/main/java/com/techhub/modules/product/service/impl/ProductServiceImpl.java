@@ -54,29 +54,23 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     public PageResponse<ProductSummaryResponse> getPublicProducts(
             String keyword,
-            UUID categoryId,
-            String brandName,
-            BigDecimal minPrice,
-            BigDecimal maxPrice,
-            Boolean inStockOnly,
             String sortBy,
             int page,
             int size
     ) {
-        log.info("Public search products: keyword='{}', categoryId='{}', brandName='{}', minPrice='{}', maxPrice='{}', inStockOnly='{}', sortBy='{}', page={}, size={}",
-                keyword, categoryId, brandName, minPrice, maxPrice, inStockOnly, sortBy, page, size);
+        log.info("Public search products: keyword='{}', sortBy='{}', page={}, size={}",
+                keyword, sortBy, page, size);
 
-        validatePriceRange(minPrice, maxPrice);
         String sanitizedSortBy = sanitizeSortBy(sortBy);
         Pageable pageable = buildPageable(page, size, sanitizedSortBy);
 
         Specification<Product> spec = ProductSpecification.filterPublicProducts(
                 keyword,
-                categoryId,
-                brandName,
-                minPrice,
-                maxPrice,
-                inStockOnly,
+                null,
+                null,
+                null,
+                null,
+                false,
                 null,
                 sanitizedSortBy
         );

@@ -12,11 +12,6 @@ import java.util.UUID;
 public interface ProductService {
     PageResponse<ProductSummaryResponse> getPublicProducts(
             String keyword,
-            UUID categoryId,
-            String brandName,
-            BigDecimal minPrice,
-            BigDecimal maxPrice,
-            Boolean inStockOnly,
             String sortBy,
             int page,
             int size

@@ -87,11 +87,11 @@ class ProductControllerTest {
                 List.of(item), 0, 20, 1, 1, true
         );
 
-        when(productService.getPublicProducts(null, null, null, null, null, false, "newest", 0, 20))
+        when(productService.getPublicProducts(null, "newest", 0, 20))
                 .thenReturn(pageResponse);
 
         ApiResponse<PageResponse<ProductSummaryResponse>> response = productController.getProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertNotNull(response);
@@ -107,11 +107,11 @@ class ProductControllerTest {
         PageResponse<ProductSummaryResponse> emptyPage = new PageResponse<>(
                 List.of(), 0, 20, 0, 0, true
         );
-        when(productService.getPublicProducts(any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
+        when(productService.getPublicProducts(any(), any(), anyInt(), anyInt()))
                 .thenReturn(emptyPage);
 
         ApiResponse<PageResponse<ProductSummaryResponse>> response = productController.getProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertNotNull(response);
@@ -122,26 +122,18 @@ class ProductControllerTest {
     @Test
     @DisplayName("TC-24: getPublicProducts_WithFullQueryParams_BindsCorrectly")
     void getPublicProducts_WithFullQueryParams_BindsCorrectly() {
-        UUID catId = UUID.randomUUID();
-        BigDecimal minPrice = new BigDecimal("10000000");
-        BigDecimal maxPrice = new BigDecimal("30000000");
-
         PageResponse<ProductSummaryResponse> pageResponse = new PageResponse<>(
                 List.of(), 1, 10, 0, 0, true
         );
 
-        when(productService.getPublicProducts(
-                "laptop", catId, "Dell", minPrice, maxPrice, true, "price_asc", 1, 10
-        )).thenReturn(pageResponse);
+        when(productService.getPublicProducts("laptop", "price_asc", 1, 10)).thenReturn(pageResponse);
 
         ApiResponse<PageResponse<ProductSummaryResponse>> response = productController.getProducts(
-                "laptop", catId, "Dell", minPrice, maxPrice, true, "price_asc", 1, 10
+                "laptop", "price_asc", 1, 10
         );
 
         assertNotNull(response);
-        verify(productService).getPublicProducts(
-                "laptop", catId, "Dell", minPrice, maxPrice, true, "price_asc", 1, 10
-        );
+        verify(productService).getPublicProducts("laptop", "price_asc", 1, 10);
     }
 
     @Test
@@ -151,18 +143,14 @@ class ProductControllerTest {
                 List.of(), 0, 100, 0, 0, true
         );
 
-        when(productService.getPublicProducts(
-                null, null, null, null, null, false, "newest", -1, 500
-        )).thenReturn(pageResponse);
+        when(productService.getPublicProducts(null, "newest", -1, 500)).thenReturn(pageResponse);
 
         ApiResponse<PageResponse<ProductSummaryResponse>> response = productController.getProducts(
-                null, null, null, null, null, false, "newest", -1, 500
+                null, "newest", -1, 500
         );
 
         assertNotNull(response);
-        verify(productService).getPublicProducts(
-                null, null, null, null, null, false, "newest", -1, 500
-        );
+        verify(productService).getPublicProducts(null, "newest", -1, 500);
     }
 
     @Test
@@ -177,7 +165,7 @@ class ProductControllerTest {
         assertFalse(clazz.isAnnotationPresent(PreAuthorize.class), "Controller must NOT have @PreAuthorize");
 
         // Method-level annotations
-        Method method = clazz.getMethod("getProducts", String.class, UUID.class, String.class, BigDecimal.class, BigDecimal.class, Boolean.class, String.class, int.class, int.class);
+        Method method = clazz.getMethod("getProducts", String.class, String.class, int.class, int.class);
         assertTrue(method.isAnnotationPresent(GetMapping.class));
         assertFalse(method.isAnnotationPresent(PreAuthorize.class), "getProducts method must NOT have @PreAuthorize for public access");
     }

@@ -141,7 +141,7 @@ class ProductServiceImplTest {
         ));
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertNotNull(response);
@@ -174,73 +174,11 @@ class ProductServiceImplTest {
         when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList())).thenReturn(Collections.emptyList());
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                "apple", null, null, null, null, false, "newest", 0, 20
+                "apple", "newest", 0, 20
         );
 
         assertEquals(2, response.content().size());
         verify(productRepository).findAll(any(Specification.class), any(Pageable.class));
-    }
-
-    @Test
-    @DisplayName("TC-03: getPublicProducts_FilterByCategoryId_MatchesCategory")
-    void getPublicProducts_FilterByCategoryId_MatchesCategory() {
-        Page<Product> page = new PageImpl<>(List.of(product1), PageRequest.of(0, 20), 1);
-        when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
-        when(productImageRepository.findCoverImagesByProductIds(anyList())).thenReturn(Collections.emptyList());
-        when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList())).thenReturn(Collections.emptyList());
-
-        PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, categoryId, null, null, null, false, "newest", 0, 20
-        );
-
-        assertEquals(1, response.content().size());
-    }
-
-    @Test
-    @DisplayName("TC-04: getPublicProducts_FilterByBrandName_CaseInsensitive")
-    void getPublicProducts_FilterByBrandName_CaseInsensitive() {
-        Page<Product> page = new PageImpl<>(List.of(product2), PageRequest.of(0, 20), 1);
-        when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
-        when(productImageRepository.findCoverImagesByProductIds(anyList())).thenReturn(Collections.emptyList());
-        when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList())).thenReturn(Collections.emptyList());
-
-        PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, "DELL", null, null, false, "newest", 0, 20
-        );
-
-        assertEquals(1, response.content().size());
-        assertEquals("Dell XPS 13", response.content().get(0).name());
-    }
-
-    @Test
-    @DisplayName("TC-05: getPublicProducts_FilterByPriceRange_Success")
-    void getPublicProducts_FilterByPriceRange_Success() {
-        Page<Product> page = new PageImpl<>(List.of(product1), PageRequest.of(0, 20), 1);
-        when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
-        when(productImageRepository.findCoverImagesByProductIds(anyList())).thenReturn(Collections.emptyList());
-        when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList())).thenReturn(Collections.emptyList());
-
-        PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, new BigDecimal("25000000"), new BigDecimal("30000000"), false, "newest", 0, 20
-        );
-
-        assertNotNull(response);
-        assertEquals(1, response.content().size());
-    }
-
-    @Test
-    @DisplayName("TC-06: getPublicProducts_FilterInStockOnly_ExcludesOutOfStock")
-    void getPublicProducts_FilterInStockOnly_ExcludesOutOfStock() {
-        Page<Product> page = new PageImpl<>(List.of(product1, product2), PageRequest.of(0, 20), 2);
-        when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
-        when(productImageRepository.findCoverImagesByProductIds(anyList())).thenReturn(Collections.emptyList());
-        when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList())).thenReturn(Collections.emptyList());
-
-        PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, null, null, true, "newest", 0, 20
-        );
-
-        assertEquals(2, response.content().size());
     }
 
     @Test
@@ -253,7 +191,7 @@ class ProductServiceImplTest {
         when(productImageRepository.findCoverImagesByProductIds(anyList())).thenReturn(Collections.emptyList());
         when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList())).thenReturn(Collections.emptyList());
 
-        productService.getPublicProducts(null, null, null, null, null, false, "newest", 0, 20);
+        productService.getPublicProducts(null, "newest", 0, 20);
 
         Pageable capturedPageable = pageableCaptor.getValue();
         assertEquals(Sort.by(Sort.Direction.DESC, "createdAt"), capturedPageable.getSort());
@@ -269,7 +207,7 @@ class ProductServiceImplTest {
         when(productImageRepository.findCoverImagesByProductIds(anyList())).thenReturn(Collections.emptyList());
         when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList())).thenReturn(Collections.emptyList());
 
-        productService.getPublicProducts(null, null, null, null, null, false, "price_asc", 0, 20);
+        productService.getPublicProducts(null, "price_asc", 0, 20);
 
         Pageable capturedPageable = pageableCaptor.getValue();
         assertTrue(capturedPageable.getSort().isUnsorted()); // Sorted via CriteriaBuilder subquery
@@ -285,7 +223,7 @@ class ProductServiceImplTest {
         when(productImageRepository.findCoverImagesByProductIds(anyList())).thenReturn(Collections.emptyList());
         when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList())).thenReturn(Collections.emptyList());
 
-        productService.getPublicProducts(null, null, null, null, null, false, "price_desc", 0, 20);
+        productService.getPublicProducts(null, "price_desc", 0, 20);
 
         Pageable capturedPageable = pageableCaptor.getValue();
         assertTrue(capturedPageable.getSort().isUnsorted()); // Sorted via CriteriaBuilder subquery
@@ -301,7 +239,7 @@ class ProductServiceImplTest {
         when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList())).thenReturn(Collections.emptyList());
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertEquals(1, response.content().size());
@@ -315,7 +253,7 @@ class ProductServiceImplTest {
         when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertTrue(response.content().isEmpty());
@@ -328,7 +266,7 @@ class ProductServiceImplTest {
         when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertEquals(0, response.totalElements());
@@ -341,7 +279,7 @@ class ProductServiceImplTest {
         when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertEquals(0, response.totalElements());
@@ -354,7 +292,7 @@ class ProductServiceImplTest {
         when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertTrue(response.content().isEmpty());
@@ -391,7 +329,7 @@ class ProductServiceImplTest {
         ));
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertEquals(1, response.content().size());
@@ -407,7 +345,7 @@ class ProductServiceImplTest {
         when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertEquals(0, response.totalElements());
@@ -420,18 +358,21 @@ class ProductServiceImplTest {
         when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                null, null, null, null, null, false, "newest", 0, 20
+                null, "newest", 0, 20
         );
 
         assertTrue(response.content().isEmpty());
     }
 
     @Test
-    @DisplayName("TC-18: getPublicProducts_InvalidPriceRange_MinGreaterThanMax_Throws400")
-    void getPublicProducts_InvalidPriceRange_MinGreaterThanMax_Throws400() {
+    @DisplayName("TC-18: getProductsByCategorySlug_InvalidPriceRange_MinGreaterThanMax_Throws400")
+    void getProductsByCategorySlug_InvalidPriceRange_MinGreaterThanMax_Throws400() {
+        category.setSlug("laptop");
+        when(categoryRepository.findBySlugAndIsDeletedFalse("laptop")).thenReturn(Optional.of(category));
+
         BusinessException ex = assertThrows(BusinessException.class, () ->
-                productService.getPublicProducts(
-                        null, null, null, new BigDecimal("30000000"), new BigDecimal("10000000"), false, "newest", 0, 20
+                productService.getProductsByCategorySlug(
+                        "laptop", null, new BigDecimal("30000000"), new BigDecimal("10000000"), null, "newest", 0, 20
                 )
         );
 
@@ -440,18 +381,21 @@ class ProductServiceImplTest {
     }
 
     @Test
-    @DisplayName("TC-19: getPublicProducts_NegativePrice_Throws400")
-    void getPublicProducts_NegativePrice_Throws400() {
+    @DisplayName("TC-19: getProductsByCategorySlug_NegativePrice_Throws400")
+    void getProductsByCategorySlug_NegativePrice_Throws400() {
+        category.setSlug("laptop");
+        when(categoryRepository.findBySlugAndIsDeletedFalse("laptop")).thenReturn(Optional.of(category));
+
         BusinessException ex1 = assertThrows(BusinessException.class, () ->
-                productService.getPublicProducts(
-                        null, null, null, new BigDecimal("-1000"), new BigDecimal("10000000"), false, "newest", 0, 20
+                productService.getProductsByCategorySlug(
+                        "laptop", null, new BigDecimal("-1000"), new BigDecimal("10000000"), null, "newest", 0, 20
                 )
         );
         assertEquals(ErrorCode.INVALID_PRICE_RANGE, ex1.getErrorCode());
 
         BusinessException ex2 = assertThrows(BusinessException.class, () ->
-                productService.getPublicProducts(
-                        null, null, null, new BigDecimal("1000"), new BigDecimal("-500"), false, "newest", 0, 20
+                productService.getProductsByCategorySlug(
+                        "laptop", null, new BigDecimal("1000"), new BigDecimal("-500"), null, "newest", 0, 20
                 )
         );
         assertEquals(ErrorCode.INVALID_PRICE_RANGE, ex2.getErrorCode());
@@ -466,7 +410,7 @@ class ProductServiceImplTest {
         when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(emptyPage);
 
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                "non_existing_keyword", null, null, null, null, false, "newest", 0, 20
+                "non_existing_keyword", "newest", 0, 20
         );
 
         assertNotNull(response);
@@ -487,7 +431,7 @@ class ProductServiceImplTest {
         when(productImageRepository.findCoverImagesByProductIds(anyList())).thenReturn(Collections.emptyList());
         when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(anyList())).thenReturn(Collections.emptyList());
 
-        productService.getPublicProducts(null, null, null, null, null, false, "newest", 0, 20);
+        productService.getPublicProducts(null, "newest", 0, 20);
 
         // Verify exactly 1 call to findAll (with eager fetch), 1 call to cover images, 1 call to active metrics
         verify(productRepository, times(1)).findAll(any(Specification.class), any(Pageable.class));
@@ -1002,7 +946,7 @@ class ProductServiceImplTest {
         when(productRepository.findAll(any(Specification.class), pageableCaptor.capture()))
                 .thenReturn(emptyPage);
 
-        productService.getPublicProducts(null, null, null, null, null, false, "best_selling", 0, 20);
+        productService.getPublicProducts(null, "best_selling", 0, 20);
 
         Sort.Order soldOrder = pageableCaptor.getValue().getSort().getOrderFor("soldCount");
         assertNotNull(soldOrder);
