@@ -4,87 +4,41 @@ import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  X,
-  RotateCcw,
-  SlidersHorizontal,
   Loader2,
   PackageSearch,
-  Search,
   AlertCircle,
 } from "lucide-react";
 import { ProductCard } from "@/components/shared";
-import { SearchFilterSidebar, type FilterState } from "./SearchFilterSidebar";
-import {
-  useProductsQuery,
-  useCategoriesQuery,
-} from "@/features/products/hooks/useProductQueries";
+import { useProductsQuery } from "@/features/products/hooks/useProductQueries";
 import { mapProductSummaryToProduct } from "@/features/products/utils/productMapper";
-import { isValidUuid as isUuid } from "@/lib/utils";
 
 export function SearchContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const queryParam = searchParams.get("q") || searchParams.get("keyword") || "";
-  const categoryParam =
-    searchParams.get("categoryId") || searchParams.get("category") || "";
-
-  const [filters, setFilters] = useState<FilterState>({
-    categoryId: categoryParam,
-    subcategoryId: "",
-    minPrice: searchParams.get("minPrice") || "",
-    maxPrice: searchParams.get("maxPrice") || "",
-    selectedBrands: [],
-    attributes: {},
-  });
 
   const [keyword, setKeyword] = useState(queryParam);
-  const [searchInput, setSearchInput] = useState(queryParam);
   const initialSortParam = searchParams.get("sortBy");
-  const [sortBy, setSortBy] = useState(() =>
-    initialSortParam === "best_selling" ||
-    initialSortParam === "price-asc" ||
-    initialSortParam === "price-desc"
-      ? initialSortParam
-      : "newest"
-  );
+  const [sortBy, setSortBy] = useState(() => {
+    if (initialSortParam === "best_selling") return "best_selling";
+    if (initialSortParam === "price-asc" || initialSortParam === "price_asc") {
+      return "price-asc";
+    }
+    if (initialSortParam === "price-desc" || initialSortParam === "price_desc") {
+      return "price-desc";
+    }
+    return "newest";
+  });
   const [currentPage, setCurrentPage] = useState(0);
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  // Fetch categories to resolve category names/slugs to UUID
-  const { data: serverCategories = [] } = useCategoriesQuery();
-
-  // Sync keyword & searchInput when queryParam changes
+  // Sync keyword when queryParam changes
   useEffect(() => {
     setKeyword(queryParam);
-    setSearchInput(queryParam);
     setCurrentPage(0);
   }, [queryParam]);
-
-  // Sync categoryId when categoryParam changes
-  useEffect(() => {
-    if (categoryParam) {
-      setFilters((prev) => ({ ...prev, categoryId: categoryParam }));
-      setCurrentPage(0);
-    }
-  }, [categoryParam]);
-
-  // Resolve category UUID safely
-  const resolvedCategoryId = useMemo(() => {
-    if (!filters.categoryId) return undefined;
-    if (isUuid(filters.categoryId)) return filters.categoryId;
-
-    const matched = serverCategories.find(
-      (c) =>
-        c.id === filters.categoryId ||
-        c.name.toLowerCase() === filters.categoryId.toLowerCase() ||
-        (c as unknown as { slug?: string }).slug === filters.categoryId
-    );
-    return matched ? matched.id : undefined;
-  }, [filters.categoryId, serverCategories]);
 
   // Map frontend sort to Backend whitelisted sortBy
   const backendSortBy = useMemo(() => {
@@ -109,10 +63,6 @@ export function SearchContent() {
     refetch,
   } = useProductsQuery({
     keyword: keyword.trim() || undefined,
-    categoryId: resolvedCategoryId,
-    brandName: filters.selectedBrands[0] || undefined,
-    minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
-    maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
     sortBy: backendSortBy,
     page: currentPage,
     size: 12,
@@ -123,76 +73,12 @@ export function SearchContent() {
   const totalElements = serverPage?.totalElements ?? 0;
   const totalPages = serverPage?.totalPages ?? 1;
 
-  // Selected Category Name for Badge
-  const selectedCategoryName = useMemo(() => {
-    if (!filters.categoryId) return null;
-    const cat = serverCategories.find(
-      (c) => c.id === filters.categoryId || c.id === resolvedCategoryId
-    );
-    return cat ? cat.name : "Danh mục đã chọn";
-  }, [filters.categoryId, resolvedCategoryId, serverCategories]);
-
-  // Handle in-page search submit
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = searchInput.trim();
-    setKeyword(trimmed);
-    setCurrentPage(0);
-    if (trimmed) {
-      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
-    } else {
-      router.push("/search");
-    }
-  };
-
-  const handleClearKeyword = () => {
-    setSearchInput("");
+  const handleResetSearch = () => {
     setKeyword("");
-    setCurrentPage(0);
-    router.push("/search");
-  };
-
-  const handleResetFilters = () => {
-    setFilters({
-      categoryId: "",
-      subcategoryId: "",
-      minPrice: "",
-      maxPrice: "",
-      selectedBrands: [],
-      attributes: {},
-    });
-    setKeyword("");
-    setSearchInput("");
     setSortBy("newest");
     setCurrentPage(0);
     router.push("/search");
   };
-
-  const removeBrand = (brandName: string) => {
-    setFilters((prev) => ({
-      ...prev,
-      selectedBrands: prev.selectedBrands.filter((b) => b !== brandName),
-    }));
-    setCurrentPage(0);
-  };
-
-  const removeCategory = () => {
-    setFilters((prev) => ({ ...prev, categoryId: "" }));
-    setCurrentPage(0);
-  };
-
-  const removePrice = () => {
-    setFilters((prev) => ({ ...prev, minPrice: "", maxPrice: "" }));
-    setCurrentPage(0);
-  };
-
-  const hasActiveFilters = Boolean(
-    keyword ||
-      filters.categoryId ||
-      filters.selectedBrands.length > 0 ||
-      filters.minPrice ||
-      filters.maxPrice
-  );
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-12 w-full py-6 space-y-6">
@@ -215,10 +101,6 @@ export function SearchContent() {
                 <>
                   Kết quả cho <span className="text-[#0045cc]">&quot;{keyword}&quot;</span>
                 </>
-              ) : selectedCategoryName ? (
-                <>
-                  Danh mục <span className="text-[#0045cc]">{selectedCategoryName}</span>
-                </>
               ) : (
                 "Tất cả sản phẩm công nghệ"
               )}
@@ -234,19 +116,8 @@ export function SearchContent() {
             </p>
           </div>
 
-          {/* Quick Sort Tabs & Mobile Filter Trigger */}
+          {/* Quick Sort Tabs */}
           <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-            {/* Mobile Filter Toggle */}
-            <button
-              type="button"
-              onClick={() => setMobileFilterOpen(!mobileFilterOpen)}
-              className="lg:hidden flex items-center gap-1.5 px-3 py-1.5 bg-white text-[#434656] border border-[#dce9ff] rounded-xl text-xs font-semibold cursor-pointer shadow-2xs hover:bg-[#eff4ff]"
-              aria-label="Mở bộ lọc"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#0045cc]" />
-              <span>Bộ lọc</span>
-            </button>
-
             {/* Sort Tab Pills */}
             <div className="flex flex-wrap sm:inline-flex p-1 bg-white rounded-xl text-xs font-medium border border-[#dce9ff] shadow-2xs max-w-full">
               {[
@@ -276,26 +147,8 @@ export function SearchContent() {
         </div>
       </div>
 
-      {/* 2. Main Two-Column Layout */}
-      <div className="flex flex-col lg:flex-row gap-8 items-start">
-        {/* LEFT SIDEBAR: Comprehensive Filters (w-72) */}
-        <div
-          className={`w-full lg:w-72 shrink-0 ${
-            mobileFilterOpen ? "block" : "hidden lg:block"
-          }`}
-        >
-          <SearchFilterSidebar
-            filters={filters}
-            onFilterChange={(next) => {
-              setFilters(next);
-              setCurrentPage(0);
-            }}
-            onReset={handleResetFilters}
-          />
-        </div>
-
-        {/* RIGHT SIDE: Product Grid */}
-        <div className="flex-1 w-full space-y-6">
+      {/* 2. Product Grid */}
+      <div className="w-full space-y-6">
           {isLoading ? (
             <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-500">
               <Loader2 className="w-8 h-8 animate-spin text-[#0045cc]" />
@@ -332,17 +185,17 @@ export function SearchContent() {
               <p className="text-xs text-[#737688] max-w-sm">
                 {keyword
                   ? `Không có sản phẩm nào khớp với từ khóa "${keyword}". Hãy thử tìm với từ khóa khác.`
-                  : "Không có sản phẩm nào trong tiêu chí lọc này. Hãy thử nới lỏng bộ lọc."}
+                  : "Hiện chưa có sản phẩm nào phù hợp."}
               </p>
               <button
-                onClick={handleResetFilters}
+                onClick={handleResetSearch}
                 className="mt-2 px-5 py-2.5 bg-[#0045cc] text-white text-xs font-bold rounded-xl hover:bg-[#0d5bff] transition-colors shadow-sm cursor-pointer"
               >
                 Xem tất cả sản phẩm
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {serverProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
@@ -417,6 +270,5 @@ export function SearchContent() {
           )}
         </div>
       </div>
-    </div>
   );
 }

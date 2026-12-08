@@ -18,13 +18,17 @@ export const PRODUCT_KEYS = {
     ["categories", id, "attributes", { filterableOnly }] as const,
 };
 
-export function useProductsQuery(params?: GetProductsParams) {
+export function useProductsQuery(
+  params?: GetProductsParams,
+  options?: { enabled?: boolean }
+) {
   return useQuery({
     queryKey: PRODUCT_KEYS.products(params),
     queryFn: async () => {
       const res = await productApi.getProducts(params);
       return res.data;
     },
+    enabled: options?.enabled ?? true,
   });
 }
 

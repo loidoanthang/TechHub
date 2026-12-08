@@ -24,6 +24,7 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useWishlistIdsQuery } from "@/features/account/api/wishlistApi";
 import { ROUTES } from "@/lib/constants";
 import { UserAvatar } from "./UserAvatar";
+import { HeaderSearchBar } from "./HeaderSearchBar";
 import { NotificationBell } from "@/features/notifications/components";
 
 export function Header() {
@@ -280,26 +281,7 @@ export function Header() {
         </div>
 
         {/* Omnisearch field (Full width row on mobile, center flex on desktop) */}
-        <form onSubmit={handleSearchSubmit} className="w-full sm:flex-1 sm:max-w-2xl relative">
-          <div className="flex items-center rounded-lg bg-[#eff4ff] p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)] focus-within:ring-2 focus-within:ring-[#0045cc]/20">
-            <div className="relative flex-1 flex items-center px-2 pl-3">
-              <input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-transparent text-xs sm:text-sm text-[#0b1c30] placeholder:text-[#737688] focus:outline-none"
-                placeholder="Tìm kiếm iPhone, MacBook, phụ kiện..."
-                type="text"
-              />
-            </div>
-            <button
-              type="submit"
-              className="flex items-center justify-center bg-[#0045cc] hover:bg-[#0d5bff] text-white px-3 sm:px-5 py-1.5 sm:py-2 rounded-lg transition-colors shadow-sm cursor-pointer"
-              aria-label="Tìm kiếm"
-            >
-              <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </button>
-          </div>
-        </form>
+        <HeaderSearchBar />
 
         {/* Header Actions for Desktop */}
         <div className="hidden sm:flex items-center gap-4 flex-shrink-0">

@@ -193,7 +193,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   // Query real related products from catalog (fallback)
   const { data: relatedPage } = useProductsQuery({
     size: 6,
-    sortBy: "createdAt",
+    sortBy: "newest",
   });
 
   const realRelatedProducts = useMemo(() => {

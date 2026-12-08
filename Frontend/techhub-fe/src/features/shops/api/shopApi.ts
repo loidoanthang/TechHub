@@ -6,7 +6,7 @@ import type { ProductSummaryResponse } from "@/types/product";
 
 export interface ShopProductsQueryParams {
   keyword?: string;
-  sortBy?: "newest" | "price_asc" | "price_desc" | "rating";
+  sortBy?: "newest" | "price_asc" | "price_desc" | "best_selling";
   page?: number;
   size?: number;
 }

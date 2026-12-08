@@ -14,11 +14,6 @@ import type {
 
 export interface GetProductsParams {
   keyword?: string;
-  categoryId?: string;
-  brandName?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  inStockOnly?: boolean;
   sortBy?: string;
   page?: number;
   size?: number;

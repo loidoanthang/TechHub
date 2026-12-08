@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/AuthProvider";
 import { useChat } from "../context/ChatContext";
@@ -18,7 +18,12 @@ import { FloatingChatWidget } from "./FloatingChatWidget";
  * static prerender never blocks on its data fetching.
  */
 export function ChatRuntime() {
+  const [mounted, setMounted] = useState(false);
   const { isAuthenticated, user } = useAuth();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const { activeConversationId, isOpen } = useChat();
   const queryClient = useQueryClient();
   const currentUserId = user?.id ?? null;
@@ -67,7 +72,7 @@ export function ChatRuntime() {
     );
   }, [isAuthenticated, isOpen, activeConversationId, queryClient]);
 
-  if (!isAuthenticated) return null;
+  if (!mounted || !isAuthenticated) return null;
 
   return <FloatingChatWidget conversations={conversationsPage?.content ?? []} />;
 }

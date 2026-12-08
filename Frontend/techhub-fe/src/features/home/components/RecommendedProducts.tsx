@@ -10,7 +10,7 @@ import { Loader2, ArrowRight } from "lucide-react";
 export function RecommendedProducts() {
   const { data: serverPage, isLoading } = useProductsQuery({
     size: 8,
-    sortBy: "createdAt",
+    sortBy: "newest",
   });
 
   const serverProducts = serverPage?.content?.map(mapProductSummaryToProduct) || [];

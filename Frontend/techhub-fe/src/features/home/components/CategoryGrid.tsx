@@ -106,7 +106,7 @@ export function CategoryGrid() {
               return (
                 <Link
                   key={cat.id}
-                  href={cat.slug ? `/categories/${cat.slug}` : `/search?categoryId=${cat.id}`}
+                  href={cat.slug ? `/categories/${cat.slug}` : "/search"}
                   className="group relative flex-shrink-0 w-44 sm:w-48 bg-white rounded-2xl p-5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border border-slate-200/80 hover:border-primary/40 flex flex-col justify-between overflow-hidden"
                 >
                   {/* Subtle Brand Accent Bar - Only active on hover */}
@@ -139,7 +139,7 @@ export function CategoryGrid() {
               return (
                 <Link
                   key={idx}
-                  href={`/search?category=${cat.slug}`}
+                  href={`/categories/${cat.slug}`}
                   className="group relative flex-shrink-0 w-44 sm:w-48 bg-white rounded-2xl p-5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border border-slate-200/80 hover:border-primary/40 flex flex-col justify-between overflow-hidden"
                 >
                   {/* Subtle Brand Accent Bar - Only active on hover */}
