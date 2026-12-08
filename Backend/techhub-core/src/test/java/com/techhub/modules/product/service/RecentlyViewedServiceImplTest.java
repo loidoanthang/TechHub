@@ -3,6 +3,8 @@ package com.techhub.modules.product.service;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.product.dto.response.RecentlyViewedResponse;
+import com.techhub.modules.category.entity.Category;
+import com.techhub.modules.category.enums.CategoryStatus;
 import com.techhub.modules.product.entity.Product;
 import com.techhub.modules.product.entity.RecentlyViewedProduct;
 import com.techhub.modules.shop.entity.Shop;
@@ -56,6 +58,7 @@ class RecentlyViewedServiceImplTest {
 
     private UUID userId;
     private UUID productId;
+    private Category category;
     private Shop shop;
     private Product product;
 
@@ -63,6 +66,13 @@ class RecentlyViewedServiceImplTest {
     void setUp() {
         userId = UUID.randomUUID();
         productId = UUID.randomUUID();
+
+        category = Category.builder()
+                .id(UUID.randomUUID())
+                .name("Bàn phím")
+                .status(CategoryStatus.ACTIVE)
+                .isDeleted(false)
+                .build();
 
         shop = Shop.builder()
                 .id(UUID.randomUUID())
@@ -74,6 +84,7 @@ class RecentlyViewedServiceImplTest {
                 .id(productId)
                 .name("Bàn phím cơ Keychron K2 Pro")
                 .slug("ban-phim-co-keychron-k2-pro")
+                .category(category)
                 .shop(shop)
                 .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
                 .approvalStatus(ProductApprovalStatus.APPROVED)

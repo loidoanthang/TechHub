@@ -574,6 +574,8 @@ class ProductServiceImplTest {
                 .name("MacBook Air M3")
                 .brandName("Apple")
                 .category(category)
+                .shop(shop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
                 .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
                 .isDeleted(false)
                 .build();
@@ -617,6 +619,8 @@ class ProductServiceImplTest {
                 .name("MacBook Air M3")
                 .brandName("Apple")
                 .category(category)
+                .shop(shop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
                 .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
                 .isDeleted(false)
                 .build();
@@ -641,6 +645,8 @@ class ProductServiceImplTest {
                 .name("MacBook Air M3")
                 .brandName("Apple")
                 .category(category)
+                .shop(shop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
                 .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
                 .isDeleted(false)
                 .build();
@@ -678,6 +684,8 @@ class ProductServiceImplTest {
                 .name("MacBook Air M3")
                 .brandName("Apple")
                 .category(category)
+                .shop(shop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
                 .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
                 .isDeleted(false)
                 .build();
@@ -766,6 +774,8 @@ class ProductServiceImplTest {
                 .id(targetId)
                 .brandName("Apple")
                 .category(category)
+                .shop(shop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
                 .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
                 .isDeleted(false)
                 .build();
@@ -788,6 +798,8 @@ class ProductServiceImplTest {
                 .id(targetId)
                 .brandName("Apple")
                 .category(category)
+                .shop(shop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
                 .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
                 .isDeleted(false)
                 .build();
@@ -810,6 +822,8 @@ class ProductServiceImplTest {
                 .id(targetId)
                 .brandName("Apple")
                 .category(category)
+                .shop(shop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
                 .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
                 .isDeleted(false)
                 .build();
@@ -832,6 +846,8 @@ class ProductServiceImplTest {
                 .id(targetId)
                 .brandName("Apple")
                 .category(category)
+                .shop(shop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
                 .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
                 .isDeleted(false)
                 .build();
@@ -867,6 +883,8 @@ class ProductServiceImplTest {
                 .id(targetId)
                 .brandName("Apple")
                 .category(category)
+                .shop(shop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
                 .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
                 .isDeleted(false)
                 .build();
@@ -1036,5 +1054,40 @@ class ProductServiceImplTest {
         assertNotNull(pageableCaptor.getValue().getSort().getOrderFor("soldCount"));
         assertEquals(1, result.size());
         assertEquals(88L, result.get(0).soldCount());
+    }
+
+    @Test
+    @DisplayName("TC-43: getSimilarProducts_Fail_WhenTargetShopSuspendedOrCategoryInactive")
+    void getSimilarProducts_Fail_WhenTargetShopSuspendedOrCategoryInactive() {
+        UUID targetId = UUID.randomUUID();
+        Shop suspendedShop = Shop.builder().id(UUID.randomUUID()).name("Suspended").status(ShopStatus.SUSPENDED).build();
+        Product targetSuspended = Product.builder()
+                .id(targetId)
+                .category(category)
+                .shop(suspendedShop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
+                .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
+                .isDeleted(false)
+                .build();
+
+        when(productRepository.findById(targetId)).thenReturn(Optional.of(targetSuspended));
+        BusinessException ex1 = assertThrows(BusinessException.class, () -> productService.getSimilarProducts(targetId));
+        assertEquals(ErrorCode.PRODUCT_NOT_FOUND, ex1.getErrorCode());
+
+        Category inactiveCat = Category.builder().id(UUID.randomUUID()).name("Old").status(CategoryStatus.INACTIVE).build();
+        Product targetInactiveCat = Product.builder()
+                .id(targetId)
+                .category(inactiveCat)
+                .shop(shop)
+                .approvalStatus(ProductApprovalStatus.APPROVED)
+                .visibilityStatus(ProductVisibilityStatus.PUBLISHED)
+                .isDeleted(false)
+                .build();
+
+        when(productRepository.findById(targetId)).thenReturn(Optional.of(targetInactiveCat));
+        BusinessException ex2 = assertThrows(BusinessException.class, () -> productService.getSimilarProducts(targetId));
+        assertEquals(ErrorCode.PRODUCT_NOT_FOUND, ex2.getErrorCode());
+
+        verify(productRepository, never()).findSimilarProducts(any(), any(), any(), any());
     }
 }

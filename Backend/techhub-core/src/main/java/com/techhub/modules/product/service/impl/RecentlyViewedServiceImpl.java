@@ -2,6 +2,7 @@ package com.techhub.modules.product.service.impl;
 
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
+import com.techhub.modules.category.enums.CategoryStatus;
 import com.techhub.modules.product.dto.response.RecentlyViewedResponse;
 import com.techhub.modules.product.entity.Product;
 import com.techhub.modules.product.entity.RecentlyViewedProduct;
@@ -62,7 +63,11 @@ public class RecentlyViewedServiceImpl implements RecentlyViewedService {
             throw new BusinessException(ErrorCode.PRODUCT_SUSPENDED);
         }
 
-        if (product.getShop() != null && product.getShop().getStatus() == ShopStatus.BANNED) {
+        if (product.getCategory() != null && (product.getCategory().getStatus() != CategoryStatus.ACTIVE || product.getCategory().isDeleted())) {
+            throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
+        }
+
+        if (product.getShop() != null && (product.getShop().getStatus() == ShopStatus.BANNED || product.getShop().getStatus() == ShopStatus.SUSPENDED)) {
             throw new BusinessException(ErrorCode.SHOP_NOT_ACTIVE);
         }
 

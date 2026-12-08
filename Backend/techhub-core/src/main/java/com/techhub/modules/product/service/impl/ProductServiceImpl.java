@@ -399,7 +399,16 @@ public class ProductServiceImpl implements ProductService {
         Product targetProduct = productRepository.findById(productId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
-        if (targetProduct.isDeleted() || targetProduct.getVisibilityStatus() != ProductVisibilityStatus.PUBLISHED) {
+        if (targetProduct.isDeleted()
+                || targetProduct.getVisibilityStatus() != ProductVisibilityStatus.PUBLISHED
+                || targetProduct.getApprovalStatus() != ProductApprovalStatus.APPROVED
+                || targetProduct.isSuspended()
+                || targetProduct.getCategory() == null
+                || targetProduct.getCategory().getStatus() != CategoryStatus.ACTIVE
+                || targetProduct.getCategory().isDeleted()
+                || targetProduct.getShop() == null
+                || (targetProduct.getShop().getStatus() != ShopStatus.ACTIVE
+                    && targetProduct.getShop().getStatus() != ShopStatus.PAUSED)) {
             throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
         }
 

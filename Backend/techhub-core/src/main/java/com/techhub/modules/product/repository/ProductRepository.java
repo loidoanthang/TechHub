@@ -64,10 +64,12 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
         WHERE c.id = :categoryId 
           AND p.id != :targetProductId 
           AND p.isDeleted = false 
-          AND p.visibilityStatus = com.techhub.modules.product.enums.ProductVisibilityStatus.PUBLISHED 
-          AND p.approvalStatus = com.techhub.modules.product.enums.ProductApprovalStatus.APPROVED 
+          AND p.visibilityStatus = ProductVisibilityStatus.PUBLISHED 
+          AND p.approvalStatus = ProductApprovalStatus.APPROVED 
           AND p.isSuspended = false 
-          AND (s IS NULL OR s.status != com.techhub.modules.shop.enums.ShopStatus.BANNED) 
+          AND c.status = CategoryStatus.ACTIVE 
+          AND c.isDeleted = false 
+          AND s.status IN (ShopStatus.ACTIVE,ShopStatus.PAUSED) 
         ORDER BY 
           CASE WHEN LOWER(p.brandName) = LOWER(:brandName) THEN 0 ELSE 1 END, 
           p.createdAt DESC
@@ -84,8 +86,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
         FROM Product p
         WHERE p.shop.id IN :shopIds
           AND p.isDeleted = false
-          AND p.visibilityStatus = com.techhub.modules.product.enums.ProductVisibilityStatus.PUBLISHED
-          AND p.approvalStatus = com.techhub.modules.product.enums.ProductApprovalStatus.APPROVED
+          AND p.visibilityStatus = ProductVisibilityStatus.PUBLISHED
+          AND p.approvalStatus = ProductApprovalStatus.APPROVED
           AND p.isSuspended = false
         GROUP BY p.shop.id
     """)
@@ -106,8 +108,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
         SELECT COUNT(p.id) FROM Product p 
         WHERE p.shop.id = :shopId 
           AND p.isDeleted = false 
-          AND p.visibilityStatus = com.techhub.modules.product.enums.ProductVisibilityStatus.PUBLISHED 
-          AND p.approvalStatus = com.techhub.modules.product.enums.ProductApprovalStatus.APPROVED 
+          AND p.visibilityStatus = ProductVisibilityStatus.PUBLISHED 
+          AND p.approvalStatus = ProductApprovalStatus.APPROVED 
           AND p.isSuspended = false
     """)
     long countActiveProductsByShopId(@Param("shopId") UUID shopId);

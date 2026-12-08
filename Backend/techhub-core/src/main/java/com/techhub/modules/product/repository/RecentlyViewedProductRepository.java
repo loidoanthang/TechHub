@@ -47,13 +47,16 @@ public interface RecentlyViewedProductRepository extends JpaRepository<RecentlyV
     @Query("""
         SELECT r FROM RecentlyViewedProduct r 
         JOIN FETCH r.product p 
+        JOIN FETCH p.category c 
         LEFT JOIN FETCH p.shop s 
         WHERE r.userId = :userId 
           AND p.isDeleted = false 
-          AND p.visibilityStatus = com.techhub.modules.product.enums.ProductVisibilityStatus.PUBLISHED 
-          AND p.approvalStatus = com.techhub.modules.product.enums.ProductApprovalStatus.APPROVED 
+          AND p.visibilityStatus = ProductVisibilityStatus.PUBLISHED 
+          AND p.approvalStatus = ProductApprovalStatus.APPROVED 
           AND p.isSuspended = false 
-          AND (s IS NULL OR s.status != com.techhub.modules.shop.enums.ShopStatus.BANNED) 
+          AND c.status = CategoryStatus.ACTIVE 
+          AND c.isDeleted = false 
+          AND s.status IN (ShopStatus.ACTIVE, ShopStatus.PAUSED) 
         ORDER BY r.viewedAt DESC, r.id DESC
     """)
     List<RecentlyViewedProduct> findActiveRecentlyViewedByUserId(@Param("userId") UUID userId, Pageable pageable);
