@@ -44,6 +44,10 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
     List<ProductVariant> findByProductIdOrderByCreatedAtAsc(@Param("productId") UUID productId);
 
     Optional<ProductVariant> findByIdAndProductId(UUID id, UUID productId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT pv FROM ProductVariant pv WHERE pv.id = :id AND pv.product.id = :productId")
+    Optional<ProductVariant> findByIdAndProductIdForUpdate(@Param("id") UUID id, @Param("productId") UUID productId);
     boolean existsByProductIdAndSku(UUID productId, String sku);
 
     @Query("SELECT CASE WHEN COUNT(pv) > 0 THEN TRUE ELSE FALSE END FROM ProductVariant pv WHERE pv.product.id = :productId AND LOWER(pv.sku) = LOWER(:sku) AND pv.isDeleted = false")

@@ -184,7 +184,7 @@ class SellerProductUpdateProductTest {
     private void mockCommonSuccessDependencies() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(categoryAttributes);
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(sampleVariants);
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -230,7 +230,7 @@ class SellerProductUpdateProductTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(categoryRepository.findById(newCategoryId)).thenReturn(Optional.of(newCategory));
 
         CategoryAttribute tabletScreenAttr = CategoryAttribute.builder()
@@ -330,7 +330,7 @@ class SellerProductUpdateProductTest {
     void updateProduct_Success_WhenCategoryChanged() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(categoryRepository.findById(newCategoryId)).thenReturn(Optional.of(newCategory));
 
         CategoryAttribute tabletScreenAttr = CategoryAttribute.builder()
@@ -403,7 +403,7 @@ class SellerProductUpdateProductTest {
     void updateProduct_Fail_ProductNotFound() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 sellerProductService.updateProduct(userId, productId, validRequest));
@@ -416,7 +416,7 @@ class SellerProductUpdateProductTest {
     void updateProduct_Fail_CrossTenantAccess_ProductBelongsToAnotherShop() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 sellerProductService.updateProduct(userId, productId, validRequest));
@@ -430,7 +430,7 @@ class SellerProductUpdateProductTest {
         sampleProduct.setDeleted(true);
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 sellerProductService.updateProduct(userId, productId, validRequest));
@@ -443,7 +443,7 @@ class SellerProductUpdateProductTest {
     void updateProduct_Fail_NewCategoryNotFound() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(categoryRepository.findById(newCategoryId)).thenReturn(Optional.empty());
 
         UpdateProductRequest req = new UpdateProductRequest(
@@ -467,7 +467,7 @@ class SellerProductUpdateProductTest {
         newCategory.setStatus(CategoryStatus.INACTIVE);
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(categoryRepository.findById(newCategoryId)).thenReturn(Optional.of(newCategory));
 
         UpdateProductRequest req = new UpdateProductRequest(
@@ -490,7 +490,7 @@ class SellerProductUpdateProductTest {
     void updateProduct_Fail_MissingCategoryAttribute() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(categoryAttributes);
 
         // Chỉ gửi RAM, thiếu Chipset
@@ -521,7 +521,7 @@ class SellerProductUpdateProductTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(List.of(textAttr));
 
         UpdateProductRequest req = new UpdateProductRequest(
@@ -544,7 +544,7 @@ class SellerProductUpdateProductTest {
     void updateProduct_Fail_InvalidAttributeValue_OptionNotInSelect() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(categoryAttributes);
 
         UpdateProductRequest req = new UpdateProductRequest(
@@ -567,7 +567,7 @@ class SellerProductUpdateProductTest {
     void updateProduct_Success_SpecsKeyAllowedToMatchVariantAttributes() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         CategoryAttribute colorAttr = CategoryAttribute.builder()
                 .id(UUID.randomUUID())
@@ -601,9 +601,6 @@ class SellerProductUpdateProductTest {
     void updateProduct_Fail_InvalidImages_NoCoverImage() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(categoryAttributes);
-        when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(sampleVariants);
 
         UpdateProductRequest req = new UpdateProductRequest(
                 categoryId,
@@ -628,9 +625,6 @@ class SellerProductUpdateProductTest {
     void updateProduct_Fail_InvalidImages_MultipleCoverImages() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(categoryAttributes);
-        when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(sampleVariants);
 
         UpdateProductRequest req = new UpdateProductRequest(
                 categoryId,
@@ -655,9 +649,6 @@ class SellerProductUpdateProductTest {
     void updateProduct_Fail_InvalidImages_DuplicateDisplayOrder() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(categoryAttributes);
-        when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(sampleVariants);
 
         UpdateProductRequest req = new UpdateProductRequest(
                 categoryId,
@@ -683,9 +674,6 @@ class SellerProductUpdateProductTest {
     void updateProduct_Fail_InvalidImages_EmptyList() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(categoryAttributes);
-        when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(sampleVariants);
 
         UpdateProductRequest req = new UpdateProductRequest(
                 categoryId,
@@ -707,9 +695,6 @@ class SellerProductUpdateProductTest {
     void updateProduct_Fail_InvalidImages_MoreThan6() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(categoryAttributeRepository.findByCategoryId(categoryId)).thenReturn(categoryAttributes);
-        when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(sampleVariants);
 
         List<CreateProductImageRequest> sevenImages = new ArrayList<>();
         for (int i = 0; i < 7; i++) {

@@ -20,6 +20,7 @@ import com.techhub.modules.product.service.SellerProductService;
 import com.techhub.modules.product.specification.ProductSpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -74,6 +75,12 @@ public class SellerProductServiceImpl implements SellerProductService {
         // 1. Validate Seller and Shop
         Seller seller = sellerRepository.findByUserId(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SELLER_NOT_FOUND));
+
+        if (seller.getVerificationStatus() != SellerVerificationStatus.APPROVED) {
+            log.warn("Seller {} is not approved (status: {}). Rejecting product creation.",
+                    seller.getId(), seller.getVerificationStatus());
+            throw new BusinessException(ErrorCode.NOT_A_SELLER);
+        }
 
         Shop shop = shopRepository.findBySellerId(seller.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.SHOP_NOT_FOUND));
@@ -542,58 +549,7 @@ public class SellerProductServiceImpl implements SellerProductService {
         }
         // Note: Shop PAUSED or ACTIVE is allowed to edit product content
 
-        // 2. Query Product with Multi-tenant Isolation (Anti-ID Enumeration: 404 if not found or belongs to another shop)
-        Product product = productRepository.findByIdAndShopId(productId, shop.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
-
-        if (product.isDeleted()) {
-            log.warn("Product {} is soft-deleted. Rejecting product update.", productId);
-            throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
-        }
-
-        // 3. Resolve Category (BR-11A)
-        Category targetCategory;
-        if (product.getCategory().getId().equals(request.categoryId())) {
-            targetCategory = product.getCategory();
-            if (targetCategory.getStatus() == CategoryStatus.INACTIVE) {
-                log.warn("Category {} is inactive. Rejecting product update.", targetCategory.getId());
-                throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
-            }
-        } else {
-            targetCategory = categoryRepository.findById(request.categoryId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
-            if (targetCategory.getStatus() == CategoryStatus.INACTIVE) {
-                log.warn("Target category {} is inactive. Rejecting product update.", targetCategory.getId());
-                throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
-            }
-        }
-
-        // 4. Validate Strict Schema for Category Attributes (BR-09)
-        List<CategoryAttribute> catAttrs = categoryAttributeRepository.findByCategoryId(targetCategory.getId());
-        Map<String, Object> reqAttrs = request.attributes() != null ? request.attributes() : Collections.emptyMap();
-        Set<String> expectedAttrNames = new HashSet<>();
-
-        for (CategoryAttribute catAttr : catAttrs) {
-            expectedAttrNames.add(catAttr.getName());
-            Object val = reqAttrs.get(catAttr.getName());
-            if (val == null || (val instanceof String s && s.trim().isEmpty())) {
-                log.warn("Missing category attribute '{}' in product update request", catAttr.getName());
-                throw new BusinessException(ErrorCode.MISSING_CATEGORY_ATTRIBUTE);
-            }
-            validateAttributeValue(catAttr, val);
-        }
-
-        for (String key : reqAttrs.keySet()) {
-            if (!expectedAttrNames.contains(key)) {
-                log.warn("Unknown attribute '{}' not defined in category schema", key);
-                throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_VALUE);
-            }
-        }
-
-        // 5. Load Existing Variants for response mapping
-        List<ProductVariant> existingVariants = productVariantRepository.findByProductIdOrderByCreatedAtAsc(product.getId());
-
-        // 6. Validate Images (BR-11)
+        // 2. Validate Images BEFORE acquiring PESSIMISTIC_WRITE lock (BR-11)
         List<CreateProductImageRequest> images = request.images();
         if (images == null || images.isEmpty() || images.size() > 6) {
             throw new BusinessException(ErrorCode.INVALID_PRODUCT_IMAGES);
@@ -617,6 +573,57 @@ public class SellerProductServiceImpl implements SellerProductService {
             log.warn("Invalid product images update: expected exactly one cover image with displayOrder=0, found {}", coverCount);
             throw new BusinessException(ErrorCode.INVALID_PRODUCT_IMAGES);
         }
+
+        // 3. Acquire PESSIMISTIC_WRITE lock on Product with Multi-tenant Isolation (BR-11B)
+        Product product = productRepository.findByIdAndShopIdForUpdate(productId, shop.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        if (product.isDeleted()) {
+            log.warn("Product {} is soft-deleted. Rejecting product update.", productId);
+            throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
+        }
+
+        // 4. Resolve Category (BR-11A)
+        Category targetCategory;
+        if (product.getCategory().getId().equals(request.categoryId())) {
+            targetCategory = product.getCategory();
+            if (targetCategory.getStatus() == CategoryStatus.INACTIVE) {
+                log.warn("Category {} is inactive. Rejecting product update.", targetCategory.getId());
+                throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
+            }
+        } else {
+            targetCategory = categoryRepository.findById(request.categoryId())
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+            if (targetCategory.getStatus() == CategoryStatus.INACTIVE) {
+                log.warn("Target category {} is inactive. Rejecting product update.", targetCategory.getId());
+                throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
+            }
+        }
+
+        // 5. Validate Strict Schema for Category Attributes (BR-09)
+        List<CategoryAttribute> catAttrs = categoryAttributeRepository.findByCategoryId(targetCategory.getId());
+        Map<String, Object> reqAttrs = request.attributes() != null ? request.attributes() : Collections.emptyMap();
+        Set<String> expectedAttrNames = new HashSet<>();
+
+        for (CategoryAttribute catAttr : catAttrs) {
+            expectedAttrNames.add(catAttr.getName());
+            Object val = reqAttrs.get(catAttr.getName());
+            if (val == null || (val instanceof String s && s.trim().isEmpty())) {
+                log.warn("Missing category attribute '{}' in product update request", catAttr.getName());
+                throw new BusinessException(ErrorCode.MISSING_CATEGORY_ATTRIBUTE);
+            }
+            validateAttributeValue(catAttr, val);
+        }
+
+        for (String key : reqAttrs.keySet()) {
+            if (!expectedAttrNames.contains(key)) {
+                log.warn("Unknown attribute '{}' not defined in category schema", key);
+                throw new BusinessException(ErrorCode.INVALID_ATTRIBUTE_VALUE);
+            }
+        }
+
+        // 6. Load Existing Variants for response mapping (after all validations pass)
+        List<ProductVariant> existingVariants = productVariantRepository.findByProductIdOrderByCreatedAtAsc(product.getId());
 
         // 7. Check Name Change & Slug Regeneration (BR-10)
         String trimmedNewName = request.name().trim();
@@ -765,8 +772,8 @@ public class SellerProductServiceImpl implements SellerProductService {
         }
         // Note: Shop PAUSED or ACTIVE is allowed to add variant (internal stock preparation)
 
-        // 2. Query Product with Multi-tenant Isolation (Anti-ID Enumeration BR-11B)
-        Product product = productRepository.findByIdAndShopId(productId, shop.getId())
+        // 2. Acquire PESSIMISTIC_WRITE lock on Product to serialize variant count checks (BR-11)
+        Product product = productRepository.findByIdAndShopIdForUpdate(productId, shop.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         // 3. Check if soft-deleted (BR-11B)
@@ -817,7 +824,13 @@ public class SellerProductServiceImpl implements SellerProductService {
                 .status(ProductVariantStatus.ACTIVE)
                 .build();
 
-        ProductVariant savedVariant = productVariantRepository.save(variant);
+        ProductVariant savedVariant;
+        try {
+            savedVariant = productVariantRepository.save(variant);
+        } catch (DataIntegrityViolationException ex) {
+            log.warn("Concurrent duplicate SKU '{}' detected for product {}", trimmedSku, productId);
+            throw new BusinessException(ErrorCode.DUPLICATE_VARIANT_SKU);
+        }
         log.info("Variant {} added successfully for product {}", savedVariant.getId(), productId);
 
         // 9. Map to Response DTO
@@ -857,8 +870,8 @@ public class SellerProductServiceImpl implements SellerProductService {
         }
         // Note: Shop PAUSED or ACTIVE is allowed to update variant (internal price/inventory management)
 
-        // 2. Query Product with Multi-tenant Isolation (Anti-ID Enumeration BR-11B)
-        Product product = productRepository.findByIdAndShopId(productId, shop.getId())
+        // 2. Acquire PESSIMISTIC_WRITE lock on Product to serialize variant count checks (BR-11)
+        Product product = productRepository.findByIdAndShopIdForUpdate(productId, shop.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         // 3. Check if soft-deleted (BR-11B)
@@ -867,8 +880,8 @@ public class SellerProductServiceImpl implements SellerProductService {
             throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
         }
 
-        // 4. Query Variant by variantId & productId (BR-11B)
-        ProductVariant variant = productVariantRepository.findByIdAndProductId(variantId, productId)
+        // 4. Acquire PESSIMISTIC_WRITE lock on Variant to prevent stock lost updates vs Checkout (BR-11B)
+        ProductVariant variant = productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VARIANT_NOT_FOUND));
 
         if (variant.isDeleted()) {
@@ -968,8 +981,8 @@ public class SellerProductServiceImpl implements SellerProductService {
         }
         // Note: Shop PAUSED or ACTIVE is allowed to delete variant (inventory/catalog decommissioning)
 
-        // 2. Query Product with Multi-tenant Isolation (Anti-ID Enumeration BR-11B)
-        Product product = productRepository.findByIdAndShopId(productId, shop.getId())
+        // 2. Acquire PESSIMISTIC_WRITE lock on Product to serialize variant count checks (BR-11)
+        Product product = productRepository.findByIdAndShopIdForUpdate(productId, shop.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         // 3. Check if soft-deleted (BR-11B)
@@ -978,8 +991,8 @@ public class SellerProductServiceImpl implements SellerProductService {
             throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
         }
 
-        // 4. Query Variant by variantId & productId (BR-11B)
-        ProductVariant variant = productVariantRepository.findByIdAndProductId(variantId, productId)
+        // 4. Acquire PESSIMISTIC_WRITE lock on Variant to prevent stock lost updates vs Checkout (BR-11B)
+        ProductVariant variant = productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VARIANT_NOT_FOUND));
 
         if (variant.isDeleted()) {
@@ -1038,8 +1051,8 @@ public class SellerProductServiceImpl implements SellerProductService {
         }
         // Note: Shop PAUSED or ACTIVE is allowed to submit product for approval (BR-07)
 
-        // 2. Query Product with Multi-tenant Isolation (Anti-ID Enumeration BR-11B)
-        Product product = productRepository.findByIdAndShopId(productId, shop.getId())
+        // 2. Acquire PESSIMISTIC_WRITE lock on Product to serialize variant count checks (BR-11)
+        Product product = productRepository.findByIdAndShopIdForUpdate(productId, shop.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         // 3. Check if soft-deleted (BR-11B)
@@ -1116,8 +1129,8 @@ public class SellerProductServiceImpl implements SellerProductService {
             throw new BusinessException(ErrorCode.SHOP_IS_PAUSED);
         }
 
-        // 2. Query Product with Multi-tenant Isolation (Anti-ID Enumeration BR-11B)
-        Product product = productRepository.findByIdAndShopId(productId, shop.getId())
+        // 2. Acquire PESSIMISTIC_WRITE lock on Product to serialize variant count checks (BR-11)
+        Product product = productRepository.findByIdAndShopIdForUpdate(productId, shop.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         // 3. Check if soft-deleted (BR-11B)

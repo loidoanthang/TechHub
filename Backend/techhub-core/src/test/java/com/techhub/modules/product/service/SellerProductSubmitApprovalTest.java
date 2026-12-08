@@ -156,7 +156,7 @@ class SellerProductSubmitApprovalTest {
     void submitApproval_Success_FromDraft_TransitionsToPendingApproval() {
         // Arrange
         mockSellerAndShop();
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         mockValidReadiness();
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -178,7 +178,7 @@ class SellerProductSubmitApprovalTest {
         // Arrange
         mockSellerAndShop();
         sampleProduct.setApprovalStatus(ProductApprovalStatus.REJECTED);
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         mockValidReadiness();
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -198,7 +198,7 @@ class SellerProductSubmitApprovalTest {
         // Arrange
         shop.setStatus(ShopStatus.PAUSED);
         mockSellerAndShop();
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         mockValidReadiness();
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -216,7 +216,7 @@ class SellerProductSubmitApprovalTest {
         // Arrange
         mockSellerAndShop();
         sampleProduct.setApprovalStatus(ProductApprovalStatus.PENDING_APPROVAL);
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -232,7 +232,7 @@ class SellerProductSubmitApprovalTest {
         // Arrange
         mockSellerAndShop();
         sampleProduct.setApprovalStatus(ProductApprovalStatus.APPROVED);
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -248,7 +248,7 @@ class SellerProductSubmitApprovalTest {
         // Arrange
         mockSellerAndShop();
         category.setStatus(CategoryStatus.INACTIVE);
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -263,7 +263,7 @@ class SellerProductSubmitApprovalTest {
     void submitApproval_Fail_WhenNoVariants_ThrowsInvalidVariantCount() {
         // Arrange
         mockSellerAndShop();
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId))
                 .thenReturn(Collections.emptyList());
 
@@ -280,7 +280,7 @@ class SellerProductSubmitApprovalTest {
     void submitApproval_Fail_WhenNoImages_ThrowsInvalidProductImages() {
         // Arrange
         mockSellerAndShop();
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId))
                 .thenReturn(List.of(sampleVariant));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId))
@@ -306,7 +306,7 @@ class SellerProductSubmitApprovalTest {
                 .displayOrder(1) // Không phải cover
                 .build();
 
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId))
                 .thenReturn(List.of(sampleVariant));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId))
@@ -332,7 +332,7 @@ class SellerProductSubmitApprovalTest {
                 sellerProductService.submitProductForApproval(userId, productId));
 
         assertEquals(ErrorCode.SHOP_NOT_ACTIVE, ex.getErrorCode());
-        verify(productRepository, never()).findByIdAndShopId(any(), any());
+        verify(productRepository, never()).findByIdAndShopIdForUpdate(any(), any());
     }
 
     @Test
@@ -347,7 +347,7 @@ class SellerProductSubmitApprovalTest {
                 sellerProductService.submitProductForApproval(userId, productId));
 
         assertEquals(ErrorCode.SHOP_NOT_ACTIVE, ex.getErrorCode());
-        verify(productRepository, never()).findByIdAndShopId(any(), any());
+        verify(productRepository, never()).findByIdAndShopIdForUpdate(any(), any());
     }
 
     @Test
@@ -355,7 +355,7 @@ class SellerProductSubmitApprovalTest {
     void submitApproval_Fail_ProductNotFound() {
         // Arrange
         mockSellerAndShop();
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.empty());
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -370,7 +370,7 @@ class SellerProductSubmitApprovalTest {
         // Arrange
         mockSellerAndShop();
         UUID otherShopProductId = UUID.randomUUID();
-        when(productRepository.findByIdAndShopId(otherShopProductId, shopId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(otherShopProductId, shopId)).thenReturn(Optional.empty());
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -385,7 +385,7 @@ class SellerProductSubmitApprovalTest {
         // Arrange
         mockSellerAndShop();
         sampleProduct.setDeleted(true);
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->

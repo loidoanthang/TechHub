@@ -143,7 +143,7 @@ class SellerProductUpdateVisibilityTest {
     void updateVisibility_Success_PublishProduct_WhenApprovedAndActiveShop() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductIdAndStatus(productId, ProductVariantStatus.ACTIVE)).thenReturn(1L);
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(List.of(sampleCoverImage));
@@ -165,7 +165,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(List.of(sampleCoverImage));
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(List.of(sampleVariant));
@@ -187,7 +187,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(List.of(sampleCoverImage));
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(List.of(sampleVariant));
@@ -207,7 +207,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductIdAndStatus(productId, ProductVariantStatus.ACTIVE)).thenReturn(1L);
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(List.of(sampleCoverImage));
@@ -227,7 +227,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId)).thenReturn(List.of(sampleCoverImage));
         when(productVariantRepository.findByProductIdOrderByCreatedAtAsc(productId)).thenReturn(List.of(sampleVariant));
 
@@ -246,7 +246,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         UpdateProductVisibilityRequest request = new UpdateProductVisibilityRequest(ProductVisibilityStatus.PUBLISHED);
         BusinessException ex = assertThrows(BusinessException.class,
@@ -262,7 +262,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         UpdateProductVisibilityRequest request = new UpdateProductVisibilityRequest(ProductVisibilityStatus.PUBLISHED);
         BusinessException ex = assertThrows(BusinessException.class,
@@ -278,7 +278,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         UpdateProductVisibilityRequest request = new UpdateProductVisibilityRequest(ProductVisibilityStatus.PUBLISHED);
         BusinessException ex = assertThrows(BusinessException.class,
@@ -294,7 +294,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         UpdateProductVisibilityRequest request = new UpdateProductVisibilityRequest(ProductVisibilityStatus.PUBLISHED);
         BusinessException ex = assertThrows(BusinessException.class,
@@ -323,7 +323,7 @@ class SellerProductUpdateVisibilityTest {
     void updateVisibility_Fail_PublishProduct_WhenAllVariantsInactive() {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductIdAndStatus(productId, ProductVariantStatus.ACTIVE)).thenReturn(0L);
 
         UpdateProductVisibilityRequest request = new UpdateProductVisibilityRequest(ProductVisibilityStatus.PUBLISHED);
@@ -340,7 +340,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         UpdateProductVisibilityRequest request = new UpdateProductVisibilityRequest(ProductVisibilityStatus.PUBLISHED);
         BusinessException ex = assertThrows(BusinessException.class,
@@ -386,7 +386,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(nonExistentId, shopId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(nonExistentId, shopId)).thenReturn(Optional.empty());
 
         UpdateProductVisibilityRequest request = new UpdateProductVisibilityRequest(ProductVisibilityStatus.PUBLISHED);
         BusinessException ex = assertThrows(BusinessException.class,
@@ -402,7 +402,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(otherShopProductId, shopId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(otherShopProductId, shopId)).thenReturn(Optional.empty());
 
         UpdateProductVisibilityRequest request = new UpdateProductVisibilityRequest(ProductVisibilityStatus.PUBLISHED);
         BusinessException ex = assertThrows(BusinessException.class,
@@ -418,7 +418,7 @@ class SellerProductUpdateVisibilityTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         UpdateProductVisibilityRequest request = new UpdateProductVisibilityRequest(ProductVisibilityStatus.PUBLISHED);
         BusinessException ex = assertThrows(BusinessException.class,

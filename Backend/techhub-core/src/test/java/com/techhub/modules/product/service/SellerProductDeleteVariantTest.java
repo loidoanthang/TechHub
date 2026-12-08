@@ -134,8 +134,8 @@ class SellerProductDeleteVariantTest {
     void deleteVariant_Success_WhenMultipleVariants_DeletesSuccessfully() {
         // Arrange
         mockSellerAndShop();
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(productVariantRepository.findByIdAndProductId(variantId, productId)).thenReturn(Optional.of(existingVariant));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)).thenReturn(Optional.of(existingVariant));
         when(productVariantRepository.countByProductId(productId)).thenReturn(3L);
         when(productVariantRepository.countByProductIdAndStatus(productId, ProductVariantStatus.ACTIVE)).thenReturn(2L);
 
@@ -160,8 +160,8 @@ class SellerProductDeleteVariantTest {
         sampleProduct.setApprovalStatus(ProductApprovalStatus.APPROVED);
         sampleProduct.setVisibilityStatus(ProductVisibilityStatus.PUBLISHED);
 
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(productVariantRepository.findByIdAndProductId(variantId, productId)).thenReturn(Optional.of(existingVariant));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)).thenReturn(Optional.of(existingVariant));
         when(productVariantRepository.countByProductId(productId)).thenReturn(2L);
         when(productVariantRepository.countByProductIdAndStatus(productId, ProductVariantStatus.ACTIVE)).thenReturn(1L);
 
@@ -187,8 +187,8 @@ class SellerProductDeleteVariantTest {
         sampleProduct.setApprovalStatus(ProductApprovalStatus.DRAFT);
         sampleProduct.setVisibilityStatus(ProductVisibilityStatus.UNPUBLISHED);
 
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(productVariantRepository.findByIdAndProductId(variantId, productId)).thenReturn(Optional.of(existingVariant));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)).thenReturn(Optional.of(existingVariant));
         when(productVariantRepository.countByProductId(productId)).thenReturn(2L);
 
         // Act
@@ -209,8 +209,8 @@ class SellerProductDeleteVariantTest {
         // Arrange
         shop.setStatus(ShopStatus.PAUSED);
         mockSellerAndShop();
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(productVariantRepository.findByIdAndProductId(variantId, productId)).thenReturn(Optional.of(existingVariant));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)).thenReturn(Optional.of(existingVariant));
         when(productVariantRepository.countByProductId(productId)).thenReturn(2L);
         when(productVariantRepository.countByProductIdAndStatus(productId, ProductVariantStatus.ACTIVE)).thenReturn(1L);
 
@@ -231,8 +231,8 @@ class SellerProductDeleteVariantTest {
         sampleProduct.setApprovalStatus(ProductApprovalStatus.APPROVED);
         sampleProduct.setVisibilityStatus(ProductVisibilityStatus.PUBLISHED);
 
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(productVariantRepository.findByIdAndProductId(variantId, productId)).thenReturn(Optional.of(existingVariant));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)).thenReturn(Optional.of(existingVariant));
         when(productVariantRepository.countByProductId(productId)).thenReturn(2L);
         // Sau khi xóa biến thể ACTIVE này, số biến thể ACTIVE còn lại = 0
         when(productVariantRepository.countByProductIdAndStatus(productId, ProductVariantStatus.ACTIVE)).thenReturn(0L);
@@ -259,8 +259,8 @@ class SellerProductDeleteVariantTest {
         sampleProduct.setApprovalStatus(ProductApprovalStatus.APPROVED);
         sampleProduct.setVisibilityStatus(ProductVisibilityStatus.PUBLISHED);
 
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(productVariantRepository.findByIdAndProductId(variantId, productId)).thenReturn(Optional.of(existingVariant));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)).thenReturn(Optional.of(existingVariant));
         when(productVariantRepository.countByProductId(productId)).thenReturn(3L);
         when(productVariantRepository.countByProductIdAndStatus(productId, ProductVariantStatus.ACTIVE)).thenReturn(2L);
 
@@ -280,8 +280,8 @@ class SellerProductDeleteVariantTest {
     void deleteVariant_Fail_CannotDeleteLastVariant_ThrowsException() {
         // Arrange
         mockSellerAndShop();
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(productVariantRepository.findByIdAndProductId(variantId, productId)).thenReturn(Optional.of(existingVariant));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)).thenReturn(Optional.of(existingVariant));
         when(productVariantRepository.countByProductId(productId)).thenReturn(1L);
 
         // Act & Assert
@@ -304,7 +304,7 @@ class SellerProductDeleteVariantTest {
                 sellerProductService.deleteProductVariant(userId, productId, variantId));
 
         assertEquals(ErrorCode.SHOP_NOT_ACTIVE, ex.getErrorCode());
-        verify(productRepository, never()).findByIdAndShopId(any(), any());
+        verify(productRepository, never()).findByIdAndShopIdForUpdate(any(), any());
     }
 
     @Test
@@ -319,7 +319,7 @@ class SellerProductDeleteVariantTest {
                 sellerProductService.deleteProductVariant(userId, productId, variantId));
 
         assertEquals(ErrorCode.SHOP_NOT_ACTIVE, ex.getErrorCode());
-        verify(productRepository, never()).findByIdAndShopId(any(), any());
+        verify(productRepository, never()).findByIdAndShopIdForUpdate(any(), any());
     }
 
     @Test
@@ -327,14 +327,14 @@ class SellerProductDeleteVariantTest {
     void deleteVariant_Fail_ProductNotFound() {
         // Arrange
         mockSellerAndShop();
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.empty());
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 sellerProductService.deleteProductVariant(userId, productId, variantId));
 
         assertEquals(ErrorCode.PRODUCT_NOT_FOUND, ex.getErrorCode());
-        verify(productVariantRepository, never()).findByIdAndProductId(any(), any());
+        verify(productVariantRepository, never()).findByIdAndProductIdForUpdate(any(), any());
     }
 
     @Test
@@ -343,14 +343,14 @@ class SellerProductDeleteVariantTest {
         // Arrange
         mockSellerAndShop();
         UUID otherShopProductId = UUID.randomUUID();
-        when(productRepository.findByIdAndShopId(otherShopProductId, shopId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(otherShopProductId, shopId)).thenReturn(Optional.empty());
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 sellerProductService.deleteProductVariant(userId, otherShopProductId, variantId));
 
         assertEquals(ErrorCode.PRODUCT_NOT_FOUND, ex.getErrorCode());
-        verify(productVariantRepository, never()).findByIdAndProductId(any(), any());
+        verify(productVariantRepository, never()).findByIdAndProductIdForUpdate(any(), any());
     }
 
     @Test
@@ -359,14 +359,14 @@ class SellerProductDeleteVariantTest {
         // Arrange
         mockSellerAndShop();
         sampleProduct.setDeleted(true);
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 sellerProductService.deleteProductVariant(userId, productId, variantId));
 
         assertEquals(ErrorCode.PRODUCT_NOT_FOUND, ex.getErrorCode());
-        verify(productVariantRepository, never()).findByIdAndProductId(any(), any());
+        verify(productVariantRepository, never()).findByIdAndProductIdForUpdate(any(), any());
     }
 
     @Test
@@ -374,8 +374,8 @@ class SellerProductDeleteVariantTest {
     void deleteVariant_Fail_VariantNotFoundOrNotBelongToProduct() {
         // Arrange
         mockSellerAndShop();
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(productVariantRepository.findByIdAndProductId(variantId, productId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)).thenReturn(Optional.empty());
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -406,8 +406,8 @@ class SellerProductDeleteVariantTest {
         // Arrange
         mockSellerAndShop();
         existingVariant.setDeleted(true);
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
-        when(productVariantRepository.findByIdAndProductId(variantId, productId)).thenReturn(Optional.of(existingVariant));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productVariantRepository.findByIdAndProductIdForUpdate(variantId, productId)).thenReturn(Optional.of(existingVariant));
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class, () ->

@@ -36,6 +36,11 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
     @EntityGraph(attributePaths = {"category"})
     Optional<Product> findByIdAndShopId(UUID id, UUID shopId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"category"})
+    @Query("SELECT p FROM Product p WHERE p.id = :id AND p.shop.id = :shopId")
+    Optional<Product> findByIdAndShopIdForUpdate(@Param("id") UUID id, @Param("shopId") UUID shopId);
+
     @Override
     @EntityGraph(attributePaths = {"category", "shop", "shop.seller"})
     Optional<Product> findById(UUID id);

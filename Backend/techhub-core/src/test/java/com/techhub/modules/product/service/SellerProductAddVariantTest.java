@@ -137,7 +137,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(1L);
         when(productVariantRepository.existsByProductIdAndSkuIgnoreCase(productId, "IP15PM-512-NAT")).thenReturn(false);
 
@@ -174,7 +174,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(2L);
         when(productVariantRepository.existsByProductIdAndSkuIgnoreCase(productId, "IP15PM-512-NAT")).thenReturn(false);
 
@@ -204,7 +204,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(1L);
         when(productVariantRepository.existsByProductIdAndSkuIgnoreCase(productId, "IP15PM-512-NAT")).thenReturn(false);
 
@@ -233,7 +233,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(1L);
         when(productVariantRepository.existsByProductIdAndSkuIgnoreCase(productId, "IP15PM-512-NAT")).thenReturn(false);
 
@@ -265,7 +265,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(0L);
         when(productVariantRepository.existsByProductIdAndSkuIgnoreCase(productId, "IP15PM-DEFAULT")).thenReturn(false);
 
@@ -325,7 +325,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 sellerProductService.addProductVariant(userId, productId, request)
@@ -342,7 +342,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.empty());
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 sellerProductService.addProductVariant(userId, productId, request)
@@ -361,7 +361,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 sellerProductService.addProductVariant(userId, productId, request)
@@ -378,7 +378,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(50L);
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
@@ -396,7 +396,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(3L);
         when(productVariantRepository.existsByProductIdAndSkuIgnoreCase(productId, "IP15PM-512-NAT")).thenReturn(true);
 
@@ -415,7 +415,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(3L);
         when(productVariantRepository.existsByProductIdAndSkuIgnoreCase(productId, "ip15pm-512-nat")).thenReturn(true);
 
@@ -443,7 +443,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(2L);
         when(productVariantRepository.existsByProductIdAndSkuIgnoreCase(productId, "IP15PM-OVERLAP")).thenReturn(false);
         when(productVariantRepository.save(any(ProductVariant.class))).thenAnswer(invocation -> {
@@ -522,7 +522,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(1L);
         when(productVariantRepository.existsByProductIdAndSkuIgnoreCase(productId, "IP15PM-BLANK-IMG")).thenReturn(false);
 
@@ -554,7 +554,7 @@ class SellerProductAddVariantTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(productRepository.findByIdAndShopId(productId, shopId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.findByIdAndShopIdForUpdate(productId, shopId)).thenReturn(Optional.of(sampleProduct));
         when(productVariantRepository.countByProductId(productId)).thenReturn(2L);
         when(productVariantRepository.existsByProductIdAndSkuIgnoreCase(productId, "IP15PM-SPACES-KEY")).thenReturn(false);
         when(productVariantRepository.save(any(ProductVariant.class))).thenAnswer(invocation -> {
