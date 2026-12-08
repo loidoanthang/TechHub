@@ -60,6 +60,7 @@ public class OrderEscrowScheduledTasks {
     private final VoucherRedemptionRepository voucherRedemptionRepository;
     private final VoucherRepository voucherRepository;
     private final com.techhub.modules.policy.service.PlatformPolicyProvider platformPolicyProvider;
+    private final com.techhub.modules.order.service.ProductSalesRecorder productSalesRecorder;
 
     /**
      * Job 1: Auto-complete DELIVERED orders past 72h inspection window.
@@ -99,8 +100,11 @@ public class OrderEscrowScheduledTasks {
         Order order = orderRepository.findById(orderId).orElse(null);
         if (order == null) return;
 
-        // Settle funds into Seller Wallet
+        // Settle funds into Seller Wallet & Record Product Sold Count
         settleOrderToSellerWallet(order, now);
+        if (productSalesRecorder != null) {
+            productSalesRecorder.recordCompletedOrderSales(order.getId());
+        }
 
         // Check COD payment status
         Payment payment = order.getPayment();

@@ -974,4 +974,67 @@ class ProductServiceImplTest {
         assertNotNull(createdAtOrder);
         assertEquals(Sort.Direction.DESC, createdAtOrder.getDirection());
     }
+
+    @Test
+    @DisplayName("TC-40: getPublicProducts_SortByBestSelling_SortsBySoldCountDesc")
+    void getPublicProducts_SortByBestSelling_SortsBySoldCountDesc() {
+        Page<Product> emptyPage = new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 20), 0);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+
+        when(productRepository.findAll(any(Specification.class), pageableCaptor.capture()))
+                .thenReturn(emptyPage);
+
+        productService.getPublicProducts(null, null, null, null, null, false, "best_selling", 0, 20);
+
+        Sort.Order soldOrder = pageableCaptor.getValue().getSort().getOrderFor("soldCount");
+        assertNotNull(soldOrder);
+        assertEquals(Sort.Direction.DESC, soldOrder.getDirection());
+    }
+
+    @Test
+    @DisplayName("TC-41: getProductsByCategorySlug_SortByBestSelling_SortsBySoldCountDesc")
+    void getProductsByCategorySlug_SortByBestSelling_SortsBySoldCountDesc() {
+        category.setSlug("laptop");
+        Page<Product> emptyPage = new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 20), 0);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+
+        when(categoryRepository.findBySlugAndIsDeletedFalse("laptop")).thenReturn(Optional.of(category));
+        when(productRepository.findAll(any(Specification.class), pageableCaptor.capture())).thenReturn(emptyPage);
+
+        productService.getProductsByCategorySlug("laptop", null, null, null, null, "best_selling", 0, 20);
+
+        Sort.Order soldOrder = pageableCaptor.getValue().getSort().getOrderFor("soldCount");
+        assertNotNull(soldOrder);
+        assertEquals(Sort.Direction.DESC, soldOrder.getDirection());
+    }
+
+    @Test
+    @DisplayName("TC-42: getTopSellingProducts_SanitizesLimitAndMapsSoldCount")
+    void getTopSellingProducts_SanitizesLimitAndMapsSoldCount() {
+        UUID pId = UUID.randomUUID();
+        Product topProduct = Product.builder()
+                .id(pId)
+                .name("iPhone 15 Pro Max")
+                .slug("iphone-15-pro-max-abc")
+                .brandName("Apple")
+                .category(category)
+                .shop(shop)
+                .soldCount(88L)
+                .createdAt(LocalDateTime.now())
+                .build();
+
+        Page<Product> page = new PageImpl<>(List.of(topProduct), PageRequest.of(0, 50), 1);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+
+        when(productRepository.findAll(any(Specification.class), pageableCaptor.capture())).thenReturn(page);
+        when(productImageRepository.findCoverImagesByProductIds(List.of(pId))).thenReturn(Collections.emptyList());
+        when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(List.of(pId))).thenReturn(Collections.emptyList());
+
+        List<ProductSummaryResponse> result = productService.getTopSellingProducts(999);
+
+        assertEquals(50, pageableCaptor.getValue().getPageSize());
+        assertNotNull(pageableCaptor.getValue().getSort().getOrderFor("soldCount"));
+        assertEquals(1, result.size());
+        assertEquals(88L, result.get(0).soldCount());
+    }
 }

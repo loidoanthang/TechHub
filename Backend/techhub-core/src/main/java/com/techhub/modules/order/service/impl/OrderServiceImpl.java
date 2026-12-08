@@ -18,6 +18,7 @@ import com.techhub.modules.notification.service.NotificationDispatcher;
 import com.techhub.modules.order.dto.request.CancelOrderRequest;
 import com.techhub.modules.order.dto.response.CancellationRequestResponse;
 import com.techhub.modules.order.service.OrderService;
+import com.techhub.modules.order.service.ProductSalesRecorder;
 import com.techhub.modules.order.specification.OrderSpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -81,6 +82,7 @@ import com.techhub.modules.voucher.entity.VoucherRedemption;
 import com.techhub.modules.voucher.repository.VoucherRedemptionRepository;
 import com.techhub.modules.voucher.repository.VoucherRepository;
 import com.techhub.modules.order.service.OrderService;
+import com.techhub.modules.order.service.ProductSalesRecorder;
 
 @Slf4j
 @Service
@@ -103,6 +105,7 @@ public class OrderServiceImpl implements OrderService {
     );
 
     private final UserRepository userRepository;
+    private final ProductSalesRecorder productSalesRecorder;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final PaymentRepository paymentRepository;
@@ -270,8 +273,11 @@ public class OrderServiceImpl implements OrderService {
         order.setUpdatedAt(now);
         order = orderRepository.save(order);
 
-        // 7. Settle to Seller Wallet (Chặng 6 & Issue #5)
+        // 7. Settle to Seller Wallet (Chặng 6 & Issue #5) & Record Product Sold Count
         settleOrderToSellerWallet(order, now);
+        if (productSalesRecorder != null) {
+            productSalesRecorder.recordCompletedOrderSales(order.getId());
+        }
 
         // 8. Synchronize COD Settlement (BR-13, BR-19)
         Payment payment = order.getPayment();

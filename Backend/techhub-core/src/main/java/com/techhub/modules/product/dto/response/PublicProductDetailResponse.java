@@ -28,8 +28,23 @@ public record PublicProductDetailResponse(
         long totalStock,
         boolean inStock,
         LocalDateTime createdAt,
-        UUID sellerUserId
+        UUID sellerUserId,
+        long soldCount
 ) {
+    public PublicProductDetailResponse(
+            UUID id, String name, String slug, String brandName, String description,
+            UUID categoryId, String categoryName, UUID shopId, String shopName,
+            String sellerName, String shopAvatarUrl, boolean isShopPaused,
+            Map<String, Object> attributes, List<ProductImageResponse> images,
+            List<ProductVariantResponse> variants, UUID defaultVariantId,
+            BigDecimal minPrice, BigDecimal maxPrice, long totalStock,
+            boolean inStock, LocalDateTime createdAt, UUID sellerUserId
+    ) {
+        this(id, name, slug, brandName, description, categoryId, categoryName, shopId,
+                shopName, sellerName, shopAvatarUrl, isShopPaused, attributes, images, variants,
+                defaultVariantId, minPrice, maxPrice, totalStock, inStock, createdAt, sellerUserId, 0L);
+    }
+
     public PublicProductDetailResponse(
             UUID id,
             String name,
@@ -54,6 +69,6 @@ public record PublicProductDetailResponse(
     ) {
         this(id, name, slug, brandName, description, categoryId, categoryName, shopId,
                 shopName, null, shopAvatarUrl, isShopPaused, attributes, images, variants,
-                defaultVariantId, minPrice, maxPrice, totalStock, inStock, createdAt, null);
+                defaultVariantId, minPrice, maxPrice, totalStock, inStock, createdAt, null, 0L);
     }
 }

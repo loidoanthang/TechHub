@@ -36,4 +36,6 @@ public interface ProductService {
     PublicProductDetailResponse getPublicProductBySlug(String slug);
 
     List<ProductSummaryResponse> getSimilarProducts(UUID productId);
+
+    List<ProductSummaryResponse> getTopSellingProducts(int limit);
 }

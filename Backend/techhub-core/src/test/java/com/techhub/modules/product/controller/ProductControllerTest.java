@@ -533,4 +533,37 @@ class ProductControllerTest {
 
         verify(productService, times(1)).getSimilarProducts(productId);
     }
+
+    @Test
+    @DisplayName("TC-36: controller_getTopSellingProducts_Success_Returns200 - Lấy danh sách sản phẩm bán chạy")
+    void controller_getTopSellingProducts_Success_Returns200() {
+        ProductSummaryResponse topItem = new ProductSummaryResponse(
+                UUID.randomUUID(),
+                "iPhone 15 Pro Max",
+                "iphone-15-pro-max-abc",
+                "Apple",
+                UUID.randomUUID(),
+                "Điện thoại",
+                UUID.randomUUID(),
+                "Apple Store",
+                "apple-flagship-store",
+                false,
+                "https://cdn.techhub.com/ip15.jpg",
+                new BigDecimal("29990000.00"),
+                true,
+                LocalDateTime.now(),
+                150L
+        );
+
+        when(productService.getTopSellingProducts(10)).thenReturn(List.of(topItem));
+
+        ApiResponse<List<ProductSummaryResponse>> response = productController.getTopSellingProducts(10);
+
+        assertNotNull(response);
+        assertTrue(response.isSuccess());
+        assertEquals("Fetched top-selling products successfully", response.getMessage());
+        assertEquals(1, response.getData().size());
+        assertEquals(150L, response.getData().get(0).soldCount());
+        verify(productService, times(1)).getTopSellingProducts(10);
+    }
 }

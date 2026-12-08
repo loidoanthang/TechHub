@@ -27,5 +27,18 @@ public record AdminProductSummaryResponse(
         boolean isSuspended,
         boolean isDeleted,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
-) {}
+        LocalDateTime updatedAt,
+        long soldCount
+) {
+    public AdminProductSummaryResponse(
+            UUID id, UUID shopId, String shopName, String sellerName, String name, String slug,
+            String brandName, UUID categoryId, String categoryName, String coverImageUrl,
+            BigDecimal minPrice, BigDecimal maxPrice, long totalStock, long variantsCount,
+            ProductApprovalStatus approvalStatus, ProductVisibilityStatus visibilityStatus,
+            boolean isSuspended, boolean isDeleted, LocalDateTime createdAt, LocalDateTime updatedAt
+    ) {
+        this(id, shopId, shopName, sellerName, name, slug, brandName, categoryId, categoryName,
+                coverImageUrl, minPrice, maxPrice, totalStock, variantsCount, approvalStatus,
+                visibilityStatus, isSuspended, isDeleted, createdAt, updatedAt, 0L);
+    }
+}

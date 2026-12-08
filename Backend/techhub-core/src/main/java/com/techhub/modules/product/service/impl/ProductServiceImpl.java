@@ -147,7 +147,7 @@ public class ProductServiceImpl implements ProductService {
             return "newest";
         }
         String lowerSort = sortBy.trim().toLowerCase();
-        if ("price_asc".equals(lowerSort) || "price_desc".equals(lowerSort)) {
+        if ("price_asc".equals(lowerSort) || "price_desc".equals(lowerSort) || "best_selling".equals(lowerSort)) {
             return lowerSort;
         }
         return "newest";
@@ -158,6 +158,13 @@ public class ProductServiceImpl implements ProductService {
         int sanitizedSize = Math.min(Math.max(1, size), 100);
         if ("price_asc".equals(sanitizedSortBy) || "price_desc".equals(sanitizedSortBy)) {
             return PageRequest.of(sanitizedPage, sanitizedSize, Sort.unsorted());
+        }
+        if ("best_selling".equals(sanitizedSortBy)) {
+            return PageRequest.of(
+                    sanitizedPage,
+                    sanitizedSize,
+                    Sort.by(Sort.Direction.DESC, "soldCount").and(Sort.by(Sort.Direction.DESC, "createdAt"))
+            );
         }
         return PageRequest.of(sanitizedPage, sanitizedSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
@@ -239,7 +246,8 @@ public class ProductServiceImpl implements ProductService {
                             coverImageMap.get(product.getId()),
                             displayPrice,
                             inStock,
-                            product.getCreatedAt()
+                            product.getCreatedAt(),
+                            product.getSoldCount()
                     );
                 })
                 .toList();
@@ -373,7 +381,8 @@ public class ProductServiceImpl implements ProductService {
                 totalStock,
                 inStock,
                 product.getCreatedAt(),
-                sellerUserId
+                sellerUserId,
+                product.getSoldCount()
         );
     }
 
@@ -454,9 +463,36 @@ public class ProductServiceImpl implements ProductService {
                             coverImageMap.get(product.getId()),
                             displayPrice,
                             inStock,
-                            product.getCreatedAt()
+                            product.getCreatedAt(),
+                            product.getSoldCount()
                     );
                 })
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductSummaryResponse> getTopSellingProducts(int limit) {
+        int safeLimit = Math.min(Math.max(1, limit), 50);
+        log.info("Fetching top-selling marketplace products: limit={}", safeLimit);
+
+        Pageable pageable = PageRequest.of(
+                0,
+                safeLimit,
+                Sort.by(Sort.Direction.DESC, "soldCount").and(Sort.by(Sort.Direction.DESC, "createdAt"))
+        );
+
+        Specification<Product> spec = ProductSpecification.filterPublicProducts(
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                null,
+                "best_selling"
+        );
+
+        return executePublicProductQuery(spec, pageable).content();
     }
 }

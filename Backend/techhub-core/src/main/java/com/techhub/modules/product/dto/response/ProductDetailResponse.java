@@ -28,8 +28,22 @@ public record ProductDetailResponse(
         List<ProductVariantResponse> variants,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
-        List<StaleAttributeWarning> staleAttributes
+        List<StaleAttributeWarning> staleAttributes,
+        long soldCount
 ) {
+    public ProductDetailResponse(
+            UUID id, UUID shopId, String sellerName, UUID categoryId, String categoryName,
+            String brandName, String name, String slug, String description, Map<String, Object> attributes,
+            ProductApprovalStatus approvalStatus, ProductVisibilityStatus visibilityStatus,
+            boolean isSuspended, boolean isDeleted, List<ProductImageResponse> images,
+            List<ProductVariantResponse> variants, LocalDateTime createdAt, LocalDateTime updatedAt,
+            List<StaleAttributeWarning> staleAttributes
+    ) {
+        this(id, shopId, sellerName, categoryId, categoryName, brandName, name, slug, description,
+                attributes, approvalStatus, visibilityStatus, isSuspended, isDeleted,
+                images, variants, createdAt, updatedAt, staleAttributes, 0L);
+    }
+
     public ProductDetailResponse(
             UUID id,
             UUID shopId,
@@ -52,7 +66,7 @@ public record ProductDetailResponse(
     ) {
         this(id, shopId, sellerName, categoryId, categoryName, brandName, name, slug, description,
                 attributes, approvalStatus, visibilityStatus, isSuspended, isDeleted,
-                images, variants, createdAt, updatedAt, Collections.emptyList());
+                images, variants, createdAt, updatedAt, Collections.emptyList(), 0L);
     }
 
     public ProductDetailResponse(
@@ -76,6 +90,6 @@ public record ProductDetailResponse(
     ) {
         this(id, shopId, null, categoryId, categoryName, brandName, name, slug, description,
                 attributes, approvalStatus, visibilityStatus, isSuspended, isDeleted,
-                images, variants, createdAt, updatedAt, Collections.emptyList());
+                images, variants, createdAt, updatedAt, Collections.emptyList(), 0L);
     }
 }

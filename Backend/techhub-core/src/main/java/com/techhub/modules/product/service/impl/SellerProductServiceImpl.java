@@ -244,7 +244,9 @@ public class SellerProductServiceImpl implements SellerProductService {
                 imgResponses,
                 varResponses,
                 savedProduct.getCreatedAt(),
-                savedProduct.getUpdatedAt()
+                savedProduct.getUpdatedAt(),
+                Collections.emptyList(),
+                savedProduct.getSoldCount()
         );
     }
 
@@ -280,7 +282,9 @@ public class SellerProductServiceImpl implements SellerProductService {
             "updated_at", "updatedAt",
             "name", "name",
             "brandname", "brandName",
-            "brand_name", "brandName"
+            "brand_name", "brandName",
+            "soldcount", "soldCount",
+            "sold_count", "soldCount"
     );
 
     @Override
@@ -384,7 +388,8 @@ public class SellerProductServiceImpl implements SellerProductService {
                             product.isSuspended(),
                             product.isDeleted(),
                             product.getCreatedAt(),
-                            product.getUpdatedAt()
+                            product.getUpdatedAt(),
+                            product.getSoldCount()
                     );
                 })
                 .toList();
@@ -467,7 +472,8 @@ public class SellerProductServiceImpl implements SellerProductService {
                 varResponses,
                 product.getCreatedAt(),
                 product.getUpdatedAt(),
-                staleAttributes
+                staleAttributes,
+                product.getSoldCount()
         );
     }
 
@@ -687,7 +693,9 @@ public class SellerProductServiceImpl implements SellerProductService {
                 imgResponses,
                 varResponses,
                 updatedProduct.getCreatedAt(),
-                updatedProduct.getUpdatedAt()
+                updatedProduct.getUpdatedAt(),
+                Collections.emptyList(),
+                updatedProduct.getSoldCount()
         );
     }
 
@@ -1199,7 +1207,9 @@ public class SellerProductServiceImpl implements SellerProductService {
                 imgResponses,
                 varResponses,
                 product.getCreatedAt(),
-                product.getUpdatedAt()
+                product.getUpdatedAt(),
+                Collections.emptyList(),
+                product.getSoldCount()
         );
     }
 }

@@ -2194,6 +2194,9 @@ public class TestDataInitializer implements CommandLineRunner {
                 .createdAt(orderTime)
                 .build();
         orderItemRepository.save(orderItem);
+        if (orderStatus == OrderStatus.COMPLETED && variant.getProduct() != null) {
+            productRepository.incrementSoldCount(variant.getProduct().getId(), quantity);
+        }
         return order;
     }
 

@@ -30,7 +30,8 @@ import com.techhub.modules.shop.entity.Shop;
                 @Index(name = "idx_products_shop_id", columnList = "shop_id"),
                 @Index(name = "idx_products_category_id", columnList = "category_id"),
                 @Index(name = "idx_products_gatekeeper", columnList = "approval_status, visibility_status, is_suspended, is_deleted"),
-                @Index(name = "idx_products_brand_name", columnList = "brand_name")
+                @Index(name = "idx_products_brand_name", columnList = "brand_name"),
+                @Index(name = "idx_products_sold_count", columnList = "sold_count")
         }
 )
 public class Product {
@@ -83,6 +84,10 @@ public class Product {
     @Column(name = "is_deleted", nullable = false)
     @Builder.Default
     private boolean isDeleted = false;
+
+    @Column(name = "sold_count", nullable = false)
+    @Builder.Default
+    private long soldCount = 0L;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

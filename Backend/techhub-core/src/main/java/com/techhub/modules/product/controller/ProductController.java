@@ -42,6 +42,14 @@ public class ProductController {
         return ApiResponse.success(response, "Fetched marketplace products successfully", null);
     }
 
+    @GetMapping("/top-selling")
+    public ApiResponse<List<ProductSummaryResponse>> getTopSellingProducts(
+            @RequestParam(defaultValue = "10") int limit
+    ) {
+        List<ProductSummaryResponse> response = productService.getTopSellingProducts(limit);
+        return ApiResponse.success(response, "Fetched top-selling products successfully", null);
+    }
+
     @GetMapping("/recently-viewed")
     @PreAuthorize("hasRole('BUYER')")
     public ApiResponse<List<RecentlyViewedResponse>> getRecentlyViewedProducts() {

@@ -54,7 +54,9 @@ public class AdminProductServiceImpl implements AdminProductService {
             "updated_at", "updatedAt",
             "name", "name",
             "brandname", "brandName",
-            "brand_name", "brandName"
+            "brand_name", "brandName",
+            "soldcount", "soldCount",
+            "sold_count", "soldCount"
     );
 
     @Override
@@ -148,7 +150,8 @@ public class AdminProductServiceImpl implements AdminProductService {
                             product.isSuspended(),
                             product.isDeleted(),
                             product.getCreatedAt(),
-                            product.getUpdatedAt()
+                            product.getUpdatedAt(),
+                            product.getSoldCount()
                     );
                 })
                 .toList();
@@ -323,7 +326,8 @@ public class AdminProductServiceImpl implements AdminProductService {
                 imgResponses,
                 varResponses,
                 product.getCreatedAt(),
-                product.getUpdatedAt()
+                product.getUpdatedAt(),
+                product.getSoldCount()
         );
     }
 }

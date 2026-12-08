@@ -104,5 +104,9 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
           AND p.isSuspended = false
     """)
     long countActiveProductsByShopId(@Param("shopId") UUID shopId);
+
+    @Modifying
+    @Query("UPDATE Product p SET p.soldCount = p.soldCount + :quantity WHERE p.id = :productId")
+    int incrementSoldCount(@Param("productId") UUID productId, @Param("quantity") long quantity);
 }
 

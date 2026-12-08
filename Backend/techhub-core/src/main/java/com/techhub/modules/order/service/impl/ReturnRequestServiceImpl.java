@@ -8,6 +8,7 @@ import com.techhub.modules.notification.service.NotificationDispatcher;
 import com.techhub.modules.order.dto.request.CreateReturnRequest;
 import com.techhub.modules.order.dto.request.ProcessReturnRequest;
 import com.techhub.modules.order.dto.response.ReturnRequestResponse;
+import com.techhub.modules.order.service.ProductSalesRecorder;
 import com.techhub.modules.order.service.ReturnRequestService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +50,7 @@ import com.techhub.modules.shop.entity.Shop;
 import com.techhub.modules.shop.repository.ShopRepository;
 import com.techhub.modules.user.entity.User;
 import com.techhub.modules.user.repository.UserRepository;
+import com.techhub.modules.order.service.ProductSalesRecorder;
 import com.techhub.modules.order.service.ReturnRequestService;
 
 @Slf4j
@@ -57,6 +59,7 @@ import com.techhub.modules.order.service.ReturnRequestService;
 public class ReturnRequestServiceImpl implements ReturnRequestService {
 
     private final UserRepository userRepository;
+    private final ProductSalesRecorder productSalesRecorder;
     private final OrderRepository orderRepository;
     private final SellerRepository sellerRepository;
     private final ShopRepository shopRepository;
@@ -182,6 +185,12 @@ public class ReturnRequestServiceImpl implements ReturnRequestService {
                 order.setStatus(OrderStatus.COMPLETED);
                 order.setCompletedAt(now);
                 settleOrderToSellerWallet(order, now);
+            if (productSalesRecorder != null) {
+                productSalesRecorder.recordCompletedOrderSales(order.getId());
+            }
+                if (productSalesRecorder != null) {
+                    productSalesRecorder.recordCompletedOrderSales(order.getId());
+                }
             } else {
                 // Still within window: restore to DELIVERED
                 order.setStatus(OrderStatus.DELIVERED);
@@ -296,6 +305,9 @@ public class ReturnRequestServiceImpl implements ReturnRequestService {
             orderRepository.save(order);
 
             settleOrderToSellerWallet(order, now);
+            if (productSalesRecorder != null) {
+                productSalesRecorder.recordCompletedOrderSales(order.getId());
+            }
 
             // Auto-trigger Notification to Buyer
             if (order.getUser() != null) {
