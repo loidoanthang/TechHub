@@ -1,6 +1,16 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  statusTransitionSchema,
+  cancelOrderSchema,
+  rejectRequestSchema,
+  type StatusTransitionFormValues,
+  type CancelOrderFormValues,
+  type RejectRequestFormValues,
+} from "@/features/seller/schemas/sellerOrderActionSchema";
 import {
   X,
   AlertTriangle,
@@ -60,26 +70,37 @@ export function StatusTransitionModal({
   onConfirm,
   isLoading,
 }: StatusTransitionModalProps) {
-  const [note, setNote] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit: handleFormSubmit,
+    reset,
+    watch,
+    formState: { errors },
+  } = useForm<StatusTransitionFormValues>({
+    resolver: zodResolver(statusTransitionSchema),
+    defaultValues: { note: "" },
+  });
+
+  const noteValue = watch("note") ?? "";
 
   useModalAccessibility(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {
-      setNote("");
+      reset({ note: "" });
       setErrorMessage(null);
     }
-  }, [isOpen]);
+  }, [isOpen, reset]);
 
   if (!isOpen || !order || !targetStatus) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: StatusTransitionFormValues) => {
     setErrorMessage(null);
     try {
-      await onConfirm(order.orderId, targetStatus, note.trim() || undefined);
-      setNote("");
+      await onConfirm(order.orderId, targetStatus, values.note?.trim() || undefined);
+      reset({ note: "" });
       onClose();
     } catch (err: unknown) {
       const msg =
@@ -148,22 +169,24 @@ export function StatusTransitionModal({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleFormSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="status-transition-note" className="text-xs font-bold text-on-surface">
               Ghi chú nội bộ Shop (Tùy chọn):
             </label>
             <textarea
               id="status-transition-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
+              {...register("note")}
               maxLength={500}
               placeholder="VD: Đã kiểm tra số serial phần cứng, đóng gói 3 lớp xốp..."
               rows={3}
               className="w-full text-xs p-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary text-on-surface placeholder:text-slate-500"
             />
+            {errors.note && (
+              <p className="text-[11px] text-red-600">{errors.note.message}</p>
+            )}
             <span className="text-[10px] text-slate-600 text-right">
-              {note.length}/500 ký tự
+              {noteValue.length}/500 ký tự
             </span>
           </div>
 
@@ -209,27 +232,44 @@ export function CancelOrderModal({
   onConfirm,
   isLoading,
 }: CancelOrderModalProps) {
-  const [reasonCode, setReasonCode] = useState<CancellationReasonCode>(DEFAULT_REASON);
-  const [reasonDetail, setReasonDetail] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useModalAccessibility(isOpen, onClose);
 
+  const {
+    register: registerCancel,
+    control: cancelControl,
+    handleSubmit: handleCancelSubmit,
+    reset: resetCancel,
+    formState: { errors: cancelErrors },
+  } = useForm<CancelOrderFormValues>({
+    resolver: zodResolver(cancelOrderSchema),
+    defaultValues: {
+      reasonCode: DEFAULT_REASON,
+      reasonDetail: "",
+    },
+  });
+
   useEffect(() => {
     if (isOpen) {
-      setReasonCode(DEFAULT_REASON);
-      setReasonDetail("");
+      resetCancel({
+        reasonCode: DEFAULT_REASON,
+        reasonDetail: "",
+      });
       setErrorMessage(null);
     }
-  }, [isOpen]);
+  }, [isOpen, resetCancel]);
 
   if (!isOpen || !order) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onCancelSubmit = async (values: CancelOrderFormValues) => {
     setErrorMessage(null);
     try {
-      await onConfirm(order.orderId, reasonCode, reasonDetail.trim() || undefined);
+      await onConfirm(
+        order.orderId,
+        values.reasonCode as CancellationReasonCode,
+        values.reasonDetail?.trim() || undefined
+      );
       onClose();
     } catch (err: unknown) {
       const msg =
@@ -280,22 +320,31 @@ export function CancelOrderModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleCancelSubmit(onCancelSubmit)} noValidate className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="cancel-order-reason-select" className="text-xs font-bold text-on-surface">
               Lý do hủy đơn <span className="text-red-600">*</span>
             </label>
-            <SelectDropdown
-              id="cancel-order-reason-select"
-              value={reasonCode}
-              onChange={(val) => setReasonCode(val as CancellationReasonCode)}
-              ariaLabel="Lý do hủy đơn"
-              buttonClassName="h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-primary text-xs text-on-surface font-medium"
-              options={SELLER_CANCELLATION_REASONS.map((opt) => ({
-                value: opt.code,
-                label: opt.label,
-              }))}
+            <Controller
+              name="reasonCode"
+              control={cancelControl}
+              render={({ field }) => (
+                <SelectDropdown
+                  id="cancel-order-reason-select"
+                  value={field.value}
+                  onChange={(val) => field.onChange(val)}
+                  ariaLabel="Lý do hủy đơn"
+                  buttonClassName="h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-primary text-xs text-on-surface font-medium"
+                  options={SELLER_CANCELLATION_REASONS.map((opt) => ({
+                    value: opt.code,
+                    label: opt.label,
+                  }))}
+                />
+              )}
             />
+            {cancelErrors.reasonCode && (
+              <p className="text-[11px] text-red-600">{cancelErrors.reasonCode.message}</p>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -304,12 +353,14 @@ export function CancelOrderModal({
             </label>
             <textarea
               id="cancel-order-reason-detail"
-              value={reasonDetail}
-              onChange={(e) => setReasonDetail(e.target.value)}
+              {...registerCancel("reasonDetail")}
               placeholder="Nhập lý do cụ thể gửi đến người mua..."
               rows={3}
               className="w-full text-xs p-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-primary text-on-surface placeholder:text-slate-500"
             />
+            {cancelErrors.reasonDetail && (
+              <p className="text-[11px] text-red-600">{cancelErrors.reasonDetail.message}</p>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
@@ -359,28 +410,34 @@ export function RejectRequestModal({
 
   useModalAccessibility(isOpen, onClose);
 
+  const {
+    register: registerReject,
+    handleSubmit: handleRejectSubmit,
+    reset: resetReject,
+    formState: { errors: rejectErrors },
+  } = useForm<RejectRequestFormValues>({
+    resolver: zodResolver(rejectRequestSchema),
+    defaultValues: { note: "" },
+  });
+
   useEffect(() => {
     if (isOpen) {
-      setNote(
-        type === "CANCELLATION"
-          ? "Hàng đã được đóng gói và niêm phong gửi bưu tá, không thể chấp thuận hủy."
-          : "Sản phẩm không thuộc diện đổi trả hoặc đã quá hạn theo quy định bảo hành."
-      );
+      resetReject({
+        note:
+          type === "CANCELLATION"
+            ? "Hàng đã được đóng gói và niêm phong gửi bưu tá, không thể chấp thuận hủy."
+            : "Sản phẩm không thuộc diện đổi trả hoặc đã quá hạn theo quy định bảo hành.",
+      });
       setErrorMessage(null);
     }
-  }, [isOpen, type]);
+  }, [isOpen, type, resetReject]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!note.trim()) {
-      setErrorMessage("Vui lòng nhập lý do từ chối để phản hồi đến người mua.");
-      return;
-    }
+  const onRejectSubmit = async (values: RejectRequestFormValues) => {
     setErrorMessage(null);
     try {
-      await onConfirm(note.trim());
+      await onConfirm(values.note);
       onClose();
     } catch (err: unknown) {
       const msg =
@@ -433,20 +490,22 @@ export function RejectRequestModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleRejectSubmit(onRejectSubmit)} noValidate className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="reject-request-note" className="text-xs font-bold text-on-surface">
               Lý do từ chối gửi người mua <span className="text-red-600">*</span>:
             </label>
             <textarea
               id="reject-request-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
+              {...registerReject("note")}
               rows={3}
               maxLength={400}
               placeholder="Nhập lý do giải trình cụ thể..."
               className="w-full text-xs p-3 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-primary text-on-surface placeholder:text-slate-500"
             />
+            {rejectErrors.note && (
+              <p className="text-[11px] text-red-600">{rejectErrors.note.message}</p>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">

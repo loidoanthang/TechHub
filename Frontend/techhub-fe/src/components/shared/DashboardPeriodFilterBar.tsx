@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Calendar, RefreshCw, X } from "lucide-react";
+import {
+  dashboardPeriodSchema,
+  type DashboardPeriodFormValues,
+} from "./schemas/dashboardPeriodSchema";
 
 export type DashboardPeriodType = "TODAY" | "LAST_7_DAYS" | "THIS_MONTH" | "CUSTOM";
 
@@ -36,16 +42,34 @@ export function DashboardPeriodFilterBar({
   className = "",
 }: DashboardPeriodFilterBarProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [tempStart, setTempStart] = useState(startDate);
-  const [tempEnd, setTempEnd] = useState(endDate);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const todayStr = new Date().toISOString().split("T")[0];
 
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<DashboardPeriodFormValues>({
+    resolver: zodResolver(dashboardPeriodSchema),
+    defaultValues: {
+      startDate: startDate || todayStr,
+      endDate: endDate || todayStr,
+    },
+  });
+
+  const watchedStart = watch("startDate");
+  const watchedEnd = watch("endDate");
+
   const handleSelectPeriod = (p: DashboardPeriodType) => {
     if (p === "CUSTOM") {
-      setTempStart(startDate || todayStr);
-      setTempEnd(endDate || todayStr);
+      reset({
+        startDate: startDate || todayStr,
+        endDate: endDate || todayStr,
+      });
       setIsDropdownOpen((prev) => !prev);
     } else {
       setIsDropdownOpen(false);
@@ -53,10 +77,8 @@ export function DashboardPeriodFilterBar({
     }
   };
 
-  const handleApplyCustom = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!tempStart || !tempEnd) return;
-    onDateRangeChange(tempStart, tempEnd);
+  const onSubmitCustom = (values: DashboardPeriodFormValues) => {
+    onDateRangeChange(values.startDate, values.endDate);
     onPeriodChange("CUSTOM");
     setIsDropdownOpen(false);
   };
@@ -160,7 +182,7 @@ export function DashboardPeriodFilterBar({
             </button>
           </div>
 
-          <form onSubmit={handleApplyCustom} className="flex flex-col gap-3">
+          <form onSubmit={handleSubmit(onSubmitCustom)} noValidate className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-2">
               <div className="flex flex-col gap-1">
                 <label
@@ -172,12 +194,13 @@ export function DashboardPeriodFilterBar({
                 <input
                   id="period-popover-start"
                   type="date"
-                  required
-                  max={tempEnd || todayStr}
-                  value={tempStart}
-                  onChange={(e) => setTempStart(e.target.value)}
+                  max={watchedEnd || todayStr}
+                  {...register("startDate")}
                   className="h-8.5 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0045cc]"
                 />
+                {errors.startDate && (
+                  <p className="text-[11px] text-rose-600">{errors.startDate.message}</p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1">
@@ -190,13 +213,14 @@ export function DashboardPeriodFilterBar({
                 <input
                   id="period-popover-end"
                   type="date"
-                  required
-                  min={tempStart}
+                  min={watchedStart}
                   max={todayStr}
-                  value={tempEnd}
-                  onChange={(e) => setTempEnd(e.target.value)}
+                  {...register("endDate")}
                   className="h-8.5 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0045cc]"
                 />
+                {errors.endDate && (
+                  <p className="text-[11px] text-rose-600">{errors.endDate.message}</p>
+                )}
               </div>
             </div>
 
@@ -207,8 +231,8 @@ export function DashboardPeriodFilterBar({
                 onClick={() => {
                   const d = new Date();
                   d.setDate(d.getDate() - 14);
-                  setTempStart(d.toISOString().split("T")[0]);
-                  setTempEnd(todayStr);
+                  setValue("startDate", d.toISOString().split("T")[0], { shouldValidate: true });
+                  setValue("endDate", todayStr, { shouldValidate: true });
                 }}
                 className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold transition-colors"
               >
@@ -219,8 +243,8 @@ export function DashboardPeriodFilterBar({
                 onClick={() => {
                   const d = new Date();
                   d.setDate(d.getDate() - 30);
-                  setTempStart(d.toISOString().split("T")[0]);
-                  setTempEnd(todayStr);
+                  setValue("startDate", d.toISOString().split("T")[0], { shouldValidate: true });
+                  setValue("endDate", todayStr, { shouldValidate: true });
                 }}
                 className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold transition-colors"
               >
@@ -231,8 +255,8 @@ export function DashboardPeriodFilterBar({
                 onClick={() => {
                   const d = new Date();
                   d.setDate(d.getDate() - 90);
-                  setTempStart(d.toISOString().split("T")[0]);
-                  setTempEnd(todayStr);
+                  setValue("startDate", d.toISOString().split("T")[0], { shouldValidate: true });
+                  setValue("endDate", todayStr, { shouldValidate: true });
                 }}
                 className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold transition-colors"
               >
