@@ -7,7 +7,7 @@ import { mapProductSummaryToProduct } from "@/features/products/utils/productMap
 import { ArrowRight, AlertCircle, RotateCw } from "lucide-react";
 
 export function TopSellingProducts() {
-  const { data: topSelling, isLoading, isError, refetch } = useTopSellingProductsQuery(12);
+  const { data: topSelling, isLoading, isError, refetch } = useTopSellingProductsQuery(8);
 
   const products = (topSelling ?? []).map(mapProductSummaryToProduct);
 
@@ -22,9 +22,6 @@ export function TopSellingProducts() {
           <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-[#0b1c30] tracking-tight font-[family-name:var(--font-heading)]">
             Sản phẩm bán chạy
           </h2>
-          <p className="text-xs text-[#434656] mt-1">
-            Những thiết bị công nghệ được cộng đồng TechHub lựa chọn nhiều nhất
-          </p>
         </div>
         <Link
           href="/search?sortBy=best_selling"

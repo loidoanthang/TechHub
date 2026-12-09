@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AccountPageHeader } from "./AccountPageHeader";
 import Link from "next/link";
 import { ProductThumbnail } from "@/components/shared";
 import {
@@ -45,49 +46,40 @@ export function WishlistView() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* 1. Header Bento Card */}
-      <div className="bg-white rounded-2xl p-6 border border-[#c3c5d9]/30 shadow-sm relative overflow-hidden flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex flex-col gap-1 z-10">
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-heading text-xl sm:text-2xl font-bold text-[#0b1c30] tracking-tight">
-              Danh sách Yêu thích
-            </h1>
-            <span
-              className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors whitespace-nowrap shrink-0 ${
-                totalElements >= MAX_WISHLIST_LIMIT
-                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                  : "bg-blue-50 text-[#0045cc] border-blue-200"
-              }`}
-            >
-              {totalElements}/{MAX_WISHLIST_LIMIT} sản phẩm
-            </span>
+      {/* 1. Header */}
+      <AccountPageHeader
+        title="Danh sách Yêu thích"
+        subtitle="Lưu giữ các sản phẩm công nghệ bạn quan tâm"
+        badge={
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+              totalElements >= MAX_WISHLIST_LIMIT
+                ? "bg-rose-50 text-rose-700 border-rose-200"
+                : "bg-[#eff4ff] text-[#0045cc] border-[#0045cc]/20"
+            }`}
+          >
+            {totalElements}/{MAX_WISHLIST_LIMIT} sản phẩm
+          </span>
+        }
+        action={
+          <div className="w-full md:w-48 flex flex-col gap-1.5">
+            <div className="flex justify-between text-xs font-medium text-[#737688]">
+              <span>Sức chứa</span>
+              <span>{Math.round((totalElements / MAX_WISHLIST_LIMIT) * 100)}%</span>
+            </div>
+            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  totalElements >= MAX_WISHLIST_LIMIT ? "bg-rose-500" : "bg-[#0045cc]"
+                }`}
+                style={{
+                  width: `${Math.min(100, (totalElements / MAX_WISHLIST_LIMIT) * 100)}%`,
+                }}
+              />
+            </div>
           </div>
-          <p className="text-xs sm:text-sm text-[#434656]">
-            Lưu trữ sản phẩm quan tâm để theo dõi giá và đặt mua nhanh.
-          </p>
-        </div>
-
-        {/* Progress Bar indicator */}
-        <div className="w-full sm:w-48 flex flex-col gap-1.5 z-10">
-          <div className="flex justify-between text-[11px] font-medium text-[#737688]">
-            <span>Sức chứa</span>
-            <span>{Math.round((totalElements / MAX_WISHLIST_LIMIT) * 100)}%</span>
-          </div>
-          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                totalElements >= MAX_WISHLIST_LIMIT ? "bg-rose-500" : "bg-[#0045cc]"
-              }`}
-              style={{
-                width: `${Math.min(100, (totalElements / MAX_WISHLIST_LIMIT) * 100)}%`,
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Decorative blur backdrop */}
-        <div className="absolute -right-8 -top-8 w-40 h-40 bg-[#0045cc]/5 rounded-full pointer-events-none blur-2xl" />
-      </div>
+        }
+      />
 
       {/* 2. Content View */}
       {isLoading ? (

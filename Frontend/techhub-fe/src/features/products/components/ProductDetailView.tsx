@@ -974,7 +974,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
             {/* Right: Stats Matrix */}
             <div className="grid grid-cols-3 gap-6 w-full lg:w-auto text-left lg:text-center text-xs border-t lg:border-t-0 pt-4 lg:pt-0 border-slate-100">
               <div>
-                <p className="text-slate-400">Đánh giá Shop</p>
+                {/* <p className="text-slate-400">Đánh giá Shop</p>
                 {typeof product.merchant.rating === "number" ? (
                   <p className="font-bold text-amber-500 text-sm mt-0.5 flex items-center justify-start lg:justify-center gap-1">
                     <span>{product.merchant.rating.toFixed(1)}</span>
@@ -984,13 +984,13 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                   <p className="font-semibold text-slate-500 text-sm mt-0.5">
                     Chưa có
                   </p>
-                )}
+                )} */}
               </div>
               <div>
-                <p className="text-slate-400">Phản hồi</p>
+                {/* <p className="text-slate-400">Phản hồi</p>
                 <p className="font-bold text-[#006b5b] text-sm mt-0.5">
                   {product.merchant.positiveFeedback || "Trong ngày"}
-                </p>
+                </p> */}
               </div>
               <div>
                 <p className="text-slate-400">Tổng sản phẩm</p>

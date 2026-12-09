@@ -24,9 +24,6 @@ export function RecommendedProducts() {
           <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-[#0b1c30] tracking-tight font-[family-name:var(--font-heading)]">
             Gợi ý dành cho bạn
           </h2>
-          <p className="text-xs text-[#434656] mt-1">
-            Thiết bị công nghệ tuyển chọn phù hợp với nhu cầu và hiệu năng của bạn
-          </p>
         </div>
         <Link
           href="/search"

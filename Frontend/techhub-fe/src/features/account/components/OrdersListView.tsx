@@ -31,6 +31,7 @@ import type { OrderStatus } from "@/types/enums";
 import type { BuyerOrderResponse, BuyerOrderItemResponse } from "@/types/order";
 import { CancelOrderModal } from "./CancelOrderModal";
 import { ReturnRefundModal } from "./ReturnRefundModal";
+import { AccountPageHeader } from "./AccountPageHeader";
 
 const TABS: { label: string; status: OrderStatus | "ALL" }[] = [
   { label: "Tất cả đơn", status: "ALL" },
@@ -145,37 +146,43 @@ export function OrdersListView() {
 
   return (
     <div className="w-full flex flex-col gap-6">
-      {/* Top Controls: Search Bar */}
-      <form onSubmit={handleSearchSubmit} className="relative w-full">
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Tìm theo mã đơn hàng, tên Shop hoặc tên sản phẩm..."
-          aria-label="Tìm kiếm đơn hàng"
-          className="w-full h-12 pl-11 pr-28 rounded-2xl bg-white border border-[#c3c5d9]/30 text-xs text-[#0b1c30] placeholder:text-[#737688] focus:outline-none focus:ring-2 focus:ring-[#0045cc]/20 focus:border-[#0045cc] transition-all shadow-sm"
-        />
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#737688]" />
-        {(searchQuery || debouncedKeyword) && (
-          <button
-            type="button"
-            aria-label="Xóa từ khóa tìm kiếm"
-            onClick={() => {
-              setSearchQuery("");
-              setDebouncedKeyword("");
-            }}
-            className="absolute right-24 top-1/2 -translate-y-1/2 p-1 rounded-full text-[#737688] hover:text-[#0b1c30] hover:bg-[#eff4ff] cursor-pointer"
-          >
-            <XCircle className="w-4 h-4" />
-          </button>
-        )}
-        <button
-          type="submit"
-          className="absolute right-2 top-1/2 -translate-y-1/2 px-4 py-1.5 rounded-xl bg-[#0045cc] text-white text-xs font-semibold hover:bg-[#0d5bff] transition-colors cursor-pointer"
-        >
-          Tìm
-        </button>
-      </form>
+      {/* Top Controls: Title & Search Bar */}
+      <AccountPageHeader
+        title="Đơn mua của tôi"
+        subtitle="Theo dõi trạng thái và lịch sử đơn hàng của bạn"
+        action={
+          <form onSubmit={handleSearchSubmit} className="relative w-full md:w-80 lg:w-96">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm theo mã đơn, tên Shop hoặc sản phẩm..."
+              aria-label="Tìm kiếm đơn hàng"
+              className="w-full h-11 pl-10 pr-24 rounded-2xl bg-white border border-[#c3c5d9]/30 text-xs text-[#0b1c30] placeholder:text-[#737688] focus:outline-none focus:ring-2 focus:ring-[#0045cc]/20 focus:border-[#0045cc] transition-all shadow-sm"
+            />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#737688]" />
+            {(searchQuery || debouncedKeyword) && (
+              <button
+                type="button"
+                aria-label="Xóa từ khóa tìm kiếm"
+                onClick={() => {
+                  setSearchQuery("");
+                  setDebouncedKeyword("");
+                }}
+                className="absolute right-20 top-1/2 -translate-y-1/2 p-1 rounded-full text-[#737688] hover:text-[#0b1c30] hover:bg-[#eff4ff] cursor-pointer"
+              >
+                <XCircle className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="submit"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 px-3.5 py-1.5 rounded-xl bg-[#0045cc] text-white text-xs font-semibold hover:bg-[#0d5bff] transition-colors cursor-pointer"
+            >
+              Tìm
+            </button>
+          </form>
+        }
+      />
 
       {/* Order Status Tabs */}
       <ScrollableTabsWrapper

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AccountPageHeader } from "./AccountPageHeader";
 import { toast } from "@/lib/toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -128,18 +129,14 @@ export function ProfileView() {
 
   return (
     <div className="w-full h-full flex flex-col gap-6">
+      <AccountPageHeader
+        title="Hồ sơ cá nhân & Thông tin liên hệ"
+        subtitle="Quản lý thông tin hiển thị và phương thức liên hệ của bạn"
+      />
       <form
         onSubmit={handleSubmit(onSubmit)}
-        className="bg-white rounded-2xl p-4 sm:p-8 shadow-sm border border-[#c3c5d9]/25 flex flex-col gap-6 flex-1 h-full"
+        className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-[#c3c5d9]/25 flex flex-col gap-6 flex-1 h-full"
       >
-        <div className="flex flex-col gap-1 border-b border-[#eff4ff] pb-4">
-          <h1 className="font-heading text-xl sm:text-2xl font-bold text-[#0b1c30] tracking-tight">
-            Hồ sơ cá nhân &amp; Thông tin liên hệ
-          </h1>
-          <p className="text-xs text-[#737688]">
-            Quản lý thông tin cá nhân, số điện thoại xác thực và email tài khoản.
-          </p>
-        </div>
 
         {error && (
           <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
