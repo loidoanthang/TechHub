@@ -4,12 +4,12 @@ import React from "react";
 import Image from "next/image";
 import {
   Star,
-  ShieldAlert,
   Store,
   Eye,
   Trash2,
   Image as ImageIcon,
 } from "lucide-react";
+import { StatusChip } from "@/components/shared";
 import type { AdminReviewResponse } from "@/types/review";
 import { formatDate } from "@/lib/utils";
 
@@ -57,10 +57,11 @@ export function AdminReviewMobileCard({
         {/* Badges */}
         <div className="flex items-center gap-1.5 shrink-0">
           {review.isReported && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
-              <ShieldAlert className="w-3 h-3" />
-              Báo cáo ({review.reportCount || 1})
-            </span>
+            <StatusChip
+              label={`Báo cáo (${review.reportCount || 1})`}
+              dotClassName="bg-rose-500"
+              size="xs"
+            />
           )}
         </div>
       </div>

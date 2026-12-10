@@ -97,20 +97,10 @@ export function AdminDashboardView() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Link
           href={`${ROUTES.ADMIN.PRODUCTS}?approvalStatus=PENDING_APPROVAL`}
-          className={`p-4 rounded-2xl border transition-colors duration-150 flex items-center justify-between gap-3 ${
-            pendingProductsCount > 0
-              ? "bg-amber-50/80 border-amber-200 hover:border-amber-300"
-              : "bg-white border-slate-200/80 hover:border-[#0045cc]/30"
-          }`}
+          className="p-4 rounded-2xl border bg-white border-slate-200/80 hover:border-[#0045cc]/30 transition-colors duration-150 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                pendingProductsCount > 0
-                  ? "bg-amber-500 text-white"
-                  : "bg-slate-100 text-slate-500"
-              }`}
-            >
+            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
               <PackageCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -125,13 +115,12 @@ export function AdminDashboardView() {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span
-              className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${
-                pendingProductsCount > 0
-                  ? "bg-amber-600 text-white"
-                  : "bg-slate-100 text-slate-600"
-              }`}
-            >
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-[#0b1c30] tabular-nums">
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  pendingProductsCount > 0 ? "bg-amber-500" : "bg-slate-400"
+                }`}
+              />
               {pendingProductsCount}
             </span>
             <ArrowRight className="w-4 h-4 text-slate-400" />
@@ -140,20 +129,10 @@ export function AdminDashboardView() {
 
         <Link
           href={`${ROUTES.ADMIN.SELLERS}?status=PENDING`}
-          className={`p-4 rounded-2xl border transition-colors duration-150 flex items-center justify-between gap-3 ${
-            pendingSellersCount > 0
-              ? "bg-[#eff4ff] border-[#0045cc]/30 hover:border-[#0045cc]/50"
-              : "bg-white border-slate-200/80 hover:border-[#0045cc]/30"
-          }`}
+          className="p-4 rounded-2xl border bg-white border-slate-200/80 hover:border-[#0045cc]/30 transition-colors duration-150 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                pendingSellersCount > 0
-                  ? "bg-[#0045cc] text-white"
-                  : "bg-slate-100 text-slate-500"
-              }`}
-            >
+            <div className="w-10 h-10 rounded-xl bg-[#eff4ff] text-[#0045cc] flex items-center justify-center shrink-0">
               <Store className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -168,13 +147,12 @@ export function AdminDashboardView() {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <span
-              className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${
-                pendingSellersCount > 0
-                  ? "bg-[#0045cc] text-white"
-                  : "bg-slate-100 text-slate-600"
-              }`}
-            >
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-white border border-slate-200 text-[#0b1c30] tabular-nums">
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  pendingSellersCount > 0 ? "bg-[#0045cc]" : "bg-slate-400"
+                }`}
+              />
               {pendingSellersCount}
             </span>
             <ArrowRight className="w-4 h-4 text-slate-400" />
@@ -235,11 +213,11 @@ export function AdminDashboardView() {
                 <span className="text-xs font-bold text-slate-500">
                   Doanh thu Hoa hồng Sàn
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
                   <Coins className="w-4 h-4" />
                 </div>
               </div>
-              <div className="font-heading text-xl sm:text-2xl font-extrabold text-emerald-700 font-mono">
+              <div className="font-heading text-xl sm:text-2xl font-extrabold text-[#0b1c30] font-mono">
                 {formatVND(metrics.summary.platformCommissionRevenue)}
               </div>
               <div className="text-[11px] text-slate-500 border-t border-slate-100 pt-2.5 flex items-center justify-between">
@@ -256,7 +234,7 @@ export function AdminDashboardView() {
                 <span className="text-xs font-bold text-slate-500">
                   Tổng Đơn hàng & Sản lượng
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
                   <ShoppingBag className="w-4 h-4" />
                 </div>
               </div>
@@ -285,7 +263,7 @@ export function AdminDashboardView() {
                 <span className="text-xs font-bold text-slate-500">
                   Quỹ Ví Seller & Payout
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
                   <Wallet className="w-4 h-4" />
                 </div>
               </div>
@@ -322,54 +300,55 @@ export function AdminDashboardView() {
                   {
                     label: "Chờ xác nhận",
                     val: metrics.orderStatusBreakdown.pendingConfirmation,
-                    tone: "bg-amber-50 text-amber-800 border-amber-200/60",
+                    dot: "bg-amber-500",
                   },
                   {
                     label: "Đang chuẩn bị",
                     val: metrics.orderStatusBreakdown.preparing,
-                    tone: "bg-sky-50 text-sky-800 border-sky-200/60",
+                    dot: "bg-[#0045cc]",
                   },
                   {
                     label: "Chờ lấy hàng",
                     val: metrics.orderStatusBreakdown.waitingForPickup,
-                    tone: "bg-indigo-50 text-indigo-800 border-indigo-200/60",
+                    dot: "bg-[#0045cc]",
                   },
                   {
                     label: "Đang giao hàng",
                     val: metrics.orderStatusBreakdown.shipping,
-                    tone: "bg-blue-50 text-blue-800 border-blue-200/60",
+                    dot: "bg-[#0045cc]",
                   },
                   {
                     label: "Đã giao",
                     val: metrics.orderStatusBreakdown.delivered,
-                    tone: "bg-teal-50 text-teal-800 border-teal-200/60",
+                    dot: "bg-emerald-500",
                   },
                   {
                     label: "Hoàn thành",
                     val: metrics.orderStatusBreakdown.completed,
-                    tone: "bg-emerald-50 text-emerald-800 border-emerald-200/60",
+                    dot: "bg-emerald-500",
                   },
                   {
                     label: "Đã hủy",
                     val: metrics.orderStatusBreakdown.cancelled,
-                    tone: "bg-slate-50 text-slate-700 border-slate-200",
+                    dot: "bg-slate-400",
                   },
                   {
                     label: "Yêu cầu trả hàng",
                     val: metrics.orderStatusBreakdown.returnRequested,
-                    tone: "bg-orange-50 text-orange-800 border-orange-200/60",
+                    dot: "bg-amber-500",
                   },
                   {
                     label: "Đã hoàn tiền",
                     val: metrics.orderStatusBreakdown.refunded,
-                    tone: "bg-rose-50 text-rose-800 border-rose-200/60",
+                    dot: "bg-rose-500",
                   },
                 ].map((item) => (
                   <div
                     key={item.label}
-                    className={`p-3 rounded-xl border flex flex-col gap-1 ${item.tone}`}
+                    className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col gap-1 text-[#0b1c30]"
                   >
-                    <span className="text-[11px] font-semibold opacity-80">
+                    <span className="text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1.5">
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${item.dot}`} />
                       {item.label}
                     </span>
                     <span className="font-heading text-lg font-extrabold font-mono">
@@ -390,7 +369,7 @@ export function AdminDashboardView() {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-xl bg-[#eff4ff]/70 border border-[#0045cc]/15">
+                <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200">
                   <span className="text-[11px] font-semibold text-slate-600">
                     Người dùng mới
                   </span>
@@ -398,11 +377,11 @@ export function AdminDashboardView() {
                     +{metrics.growthMetrics.newUsersCount}
                   </p>
                 </div>
-                <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+                <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200">
                   <span className="text-[11px] font-semibold text-slate-600">
                     Shop mới mở
                   </span>
-                  <p className="font-heading text-xl font-extrabold text-emerald-700 font-mono mt-0.5">
+                  <p className="font-heading text-xl font-extrabold text-[#0b1c30] font-mono mt-0.5">
                     +{metrics.growthMetrics.newShopsCount}
                   </p>
                 </div>
@@ -410,26 +389,38 @@ export function AdminDashboardView() {
 
               <div className="flex flex-col gap-2 text-xs pt-1">
                 <div className="flex items-center justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-600">Shop đang hoạt động</span>
-                  <span className="font-bold text-emerald-700 font-mono">
+                  <span className="text-slate-600 inline-flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Shop đang hoạt động
+                  </span>
+                  <span className="font-bold text-[#0b1c30] font-mono">
                     {metrics.growthMetrics.totalActiveShops}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-600">Shop đang tạm nghỉ</span>
-                  <span className="font-bold text-amber-600 font-mono">
+                  <span className="text-slate-600 inline-flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    Shop đang tạm nghỉ
+                  </span>
+                  <span className="font-bold text-[#0b1c30] font-mono">
                     {metrics.growthMetrics.totalPausedShops}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-slate-100">
-                  <span className="text-slate-600">Shop bị đình chỉ</span>
-                  <span className="font-bold text-orange-600 font-mono">
+                  <span className="text-slate-600 inline-flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    Shop bị đình chỉ
+                  </span>
+                  <span className="font-bold text-[#0b1c30] font-mono">
                     {metrics.growthMetrics.totalSuspendedShops}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2">
-                  <span className="text-slate-600">Shop bị cấm vĩnh viễn</span>
-                  <span className="font-bold text-rose-600 font-mono">
+                  <span className="text-slate-600 inline-flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                    Shop bị cấm vĩnh viễn
+                  </span>
+                  <span className="font-bold text-[#0b1c30] font-mono">
                     {metrics.growthMetrics.totalBannedShops}
                   </span>
                 </div>

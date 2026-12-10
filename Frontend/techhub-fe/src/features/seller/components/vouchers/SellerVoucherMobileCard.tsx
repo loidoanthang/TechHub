@@ -2,19 +2,14 @@
 
 import React, { useState } from "react";
 import {
-  Tag,
   Copy,
   Check,
   Edit,
   Trash2,
-  Calendar,
-  Package,
-  Truck,
-  Percent,
-  DollarSign,
-  Loader2,
 } from "lucide-react";
-import type { ShopVoucherResponse, VoucherStatus } from "@/types/sellerVoucher";
+import { StatusChip } from "@/components/shared";
+import { getVoucherStatusMeta } from "../../utils/sellerStatusUtils";
+import type { ShopVoucherResponse } from "@/types/sellerVoucher";
 
 interface SellerVoucherMobileCardProps {
   voucher: ShopVoucherResponse;
@@ -57,37 +52,7 @@ export function SellerVoucherMobileCard({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const getStatusMeta = (status: VoucherStatus) => {
-    switch (status) {
-      case "ONGOING":
-        return {
-          label: "Đang diễn ra",
-          badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
-        };
-      case "UPCOMING":
-        return {
-          label: "Sắp diễn ra",
-          badgeClass: "bg-blue-50 text-[#0045cc] border-blue-200",
-        };
-      case "EXPIRED":
-        return {
-          label: "Đã kết thúc",
-          badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
-        };
-      case "DISABLED":
-        return {
-          label: "Đã tạm dừng",
-          badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
-        };
-      default:
-        return {
-          label: status,
-          badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
-        };
-    }
-  };
-
-  const statusMeta = getStatusMeta(voucher.status);
+  const statusMeta = getVoucherStatusMeta(voucher.status);
 
   return (
     <div className="p-4 space-y-3 bg-white">
@@ -111,11 +76,11 @@ export function SellerVoucherMobileCard({
           </button>
         </div>
 
-        <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${statusMeta.badgeClass}`}
-        >
-          {statusMeta.label}
-        </span>
+        <StatusChip
+          label={statusMeta.label}
+          dotClassName={statusMeta.dotClass}
+          size="xs"
+        />
       </div>
 
       {/* 2. Voucher Name & Discount */}

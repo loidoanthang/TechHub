@@ -1,6 +1,12 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  checkoutSchema,
+  type CheckoutFormValues,
+} from "@/features/cart/schemas/checkoutSchema";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -40,6 +46,7 @@ import {
   useInitiateTokenLinkMutation,
 } from "@/features/account/hooks/usePaymentInfoQueries";
 import { ROUTES } from "@/lib/constants";
+import { isSafeExternalRedirectUrl } from "@/lib/security";
 import { isValidUuid as isUuid } from "@/lib/utils";
 import { isBuyerSuspendedError, getApiErrorMessage } from "@/lib/api/error";
 import type { PaymentMethod } from "@/types/enums";
@@ -57,8 +64,30 @@ export function CheckoutView() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [hasInitializedSelection, setHasInitializedSelection] = useState(false);
 
-  // Address selection state
-  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
+  const {
+    handleSubmit: handleCheckoutSubmit,
+    setValue,
+    watch,
+    formState: { errors: formErrors },
+  } = useForm<CheckoutFormValues>({
+    resolver: zodResolver(checkoutSchema),
+    defaultValues: {
+      addressId: "",
+      paymentMethod: "vnpay",
+      selectedCardId: null,
+    },
+  });
+
+  const selectedAddressId = watch("addressId");
+  const paymentMethod = watch("paymentMethod");
+  const selectedCardId = watch("selectedCardId") ?? null;
+
+  const setSelectedAddressId = (id: string) =>
+    setValue("addressId", id, { shouldValidate: true });
+  const setPaymentMethod = (method: "vnpay" | "cod" | "token") =>
+    setValue("paymentMethod", method, { shouldValidate: true });
+  const setSelectedCardId = (id: string | null) =>
+    setValue("selectedCardId", id, { shouldValidate: true });
 
   // Voucher state
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
@@ -67,9 +96,6 @@ export function CheckoutView() {
   // Payment state & Linked Cards
   const { data: savedCards = [], isLoading: isLoadingCards } = usePaymentInfosQuery();
   const initiateTokenMutation = useInitiateTokenLinkMutation();
-
-  const [paymentMethod, setPaymentMethod] = useState<"vnpay" | "cod" | "token">("vnpay");
-  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
 
   // Auto select default card if available
   useEffect(() => {
@@ -260,8 +286,7 @@ export function CheckoutView() {
         allocatedPlatformShippingDiscount: 0,
       }));
 
-  const handlePlaceOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onPlaceOrder = async (values: CheckoutFormValues) => {
     if (selectedItems.length === 0) return;
     setSubmitError(null);
 
@@ -272,11 +297,6 @@ export function CheckoutView() {
 
     if (isBuyerSuspended) {
       setSubmitError("Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm. Bạn không thể đặt đơn mới vào lúc này.");
-      return;
-    }
-
-    if (!selectedAddressId && addresses.length > 0) {
-      setSubmitError("Vui lòng chọn địa chỉ nhận hàng.");
       return;
     }
 
@@ -294,9 +314,9 @@ export function CheckoutView() {
 
     try {
       let mappedPaymentMethod: PaymentMethod = "VNPAY";
-      if (paymentMethod === "cod") {
+      if (values.paymentMethod === "cod") {
         mappedPaymentMethod = "COD";
-      } else if (paymentMethod === "token") {
+      } else if (values.paymentMethod === "token") {
         mappedPaymentMethod = "VNPAY_TOKEN";
       }
 
@@ -311,9 +331,9 @@ export function CheckoutView() {
 
       // Call Backend Checkout API
       const res = await checkoutApi.placeOrder({
-        addressId: selectedAddressId,
+        addressId: values.addressId,
         paymentMethod: mappedPaymentMethod,
-        paymentInfoId: mappedPaymentMethod === "VNPAY_TOKEN" ? selectedCardId : null,
+        paymentInfoId: mappedPaymentMethod === "VNPAY_TOKEN" ? (values.selectedCardId ?? null) : null,
         selectedCartItemIds: validCartItemIds,
         shopOrders,
         platformVoucherId: selectedVoucher && !isShippingVoucher ? selectedVoucher.id : null,
@@ -323,6 +343,10 @@ export function CheckoutView() {
       // VNPay Payment redirect
       if (mappedPaymentMethod === "VNPAY" && res.data.paymentUrl) {
         clearSelectedCartItemIds();
+        if (!isSafeExternalRedirectUrl(res.data.paymentUrl)) {
+          setSubmitError("Đơn hàng đã được tạo nhưng đường dẫn thanh toán không hợp lệ. Vui lòng thanh toán lại trong mục Đơn mua.");
+          return;
+        }
         window.location.href = res.data.paymentUrl;
         return;
       }
@@ -502,7 +526,12 @@ export function CheckoutView() {
                 </p>
               </div>
             )}
-            <form onSubmit={handlePlaceOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <form onSubmit={handleCheckoutSubmit(onPlaceOrder)} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {formErrors.addressId && (
+          <div className="lg:col-span-12 rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-700 font-medium">
+            {formErrors.addressId.message}
+          </div>
+        )}
             {/* Left Column (8 cols): Cart Items + Shipping Address + Shipping Service + Payment */}
             <div className="lg:col-span-8 flex flex-col gap-5">
               {/* Selected Items Summary Header (Read-only) */}
@@ -870,8 +899,10 @@ export function CheckoutView() {
                         onClick={async () => {
                           try {
                             const res = await initiateTokenMutation.mutateAsync();
-                            if (res.data?.redirectUrl) {
+                            if (res.data?.redirectUrl && isSafeExternalRedirectUrl(res.data.redirectUrl)) {
                               window.location.href = res.data.redirectUrl;
+                            } else if (res.data?.redirectUrl) {
+                              setSubmitError("Đường dẫn liên kết thẻ trả về không hợp lệ.");
                             }
                           } catch {
                             setSubmitError("Không thể chuyển tới trang liên kết thẻ. Vui lòng thử lại sau.");

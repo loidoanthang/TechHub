@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
-import { Eye, Store, User, CreditCard } from "lucide-react";
+import { Eye, Store } from "lucide-react";
+import { StatusChip } from "@/components/shared";
+import { getAdminSellerVerificationMeta } from "../../utils/adminStatusUtils";
 import type { AdminSellerResponse } from "@/types/admin";
 
 interface AdminSellerMobileCardProps {
@@ -13,16 +15,7 @@ export function AdminSellerMobileCard({
   seller,
   onInspect,
 }: AdminSellerMobileCardProps) {
-  const getBadgeClass = (status: string) => {
-    switch (status) {
-      case "APPROVED":
-        return "bg-emerald-100 text-emerald-800 border-emerald-200";
-      case "PENDING":
-        return "bg-amber-100 text-amber-800 border-amber-200";
-      default:
-        return "bg-rose-100 text-rose-800 border-rose-200";
-    }
-  };
+  const statusMeta = getAdminSellerVerificationMeta(seller.verificationStatus);
 
   return (
     <div className="p-3.5 space-y-2.5 bg-white">
@@ -40,13 +33,11 @@ export function AdminSellerMobileCard({
           </p>
         </div>
 
-        <span
-          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getBadgeClass(
-            seller.verificationStatus
-          )}`}
-        >
-          {seller.verificationStatus}
-        </span>
+        <StatusChip
+          label={statusMeta.label}
+          dotClassName={statusMeta.dotClass}
+          size="xs"
+        />
       </div>
 
       {/* 2. Owner & Bank Details */}

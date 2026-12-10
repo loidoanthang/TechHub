@@ -26,6 +26,7 @@ import {
 import type { AddressResponse } from "@/types/address";
 import type { AddressLabel } from "@/types/enums";
 import { AddressModal } from "./AddressModal";
+import { AccountPageHeader } from "./AccountPageHeader";
 
 function formatBackendErrorMessage(rawMessage?: string): string {
   if (!rawMessage) return "Đã xảy ra lỗi. Vui lòng thử lại.";
@@ -184,31 +185,26 @@ export function AddressesView() {
   return (
     <main className="w-full flex flex-col gap-6">
       {/* Top Controls: Title, Counter & Add Button */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-col gap-0.5">
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-heading text-xl sm:text-2xl font-bold text-[#0b1c30] tracking-tight">
-              Sổ địa chỉ nhận hàng
-            </h1>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#eff4ff] text-[#0045cc] border border-[#0045cc]/20">
-              {addresses.length}/10 đã lưu
-            </span>
-          </div>
-          <p className="text-xs text-[#737688]">
-            Quản lý các địa chỉ giao nhận cho các đơn mua thiết bị công nghệ &amp; linh kiện phần cứng.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleOpenAdd}
-          disabled={addresses.length >= 10}
-          className="px-4 py-2.5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-xs font-bold transition-all shadow-sm flex items-center gap-2 self-start sm:self-center shrink-0 active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Thêm địa chỉ mới</span>
-        </button>
-      </div>
+      <AccountPageHeader
+        title="Sổ địa chỉ nhận hàng"
+        subtitle="Quản lý địa chỉ giao hàng mặc định và các địa chỉ nhận hàng khác"
+        badge={
+          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#eff4ff] text-[#0045cc] border border-[#0045cc]/20">
+            {addresses.length}/10 đã lưu
+          </span>
+        }
+        action={
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            disabled={addresses.length >= 10}
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 shrink-0 active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm địa chỉ mới</span>
+          </button>
+        }
+      />
 
       {error && (
         <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-3">

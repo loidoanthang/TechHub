@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
+import { STORAGE_KEYS } from "@/lib/constants";
 import type { ChatProductContext } from "../types/chat";
 import { ChatRuntime } from "../components/ChatRuntime";
 
@@ -44,7 +45,7 @@ export function useChat(): ChatContextValue {
   return ctx;
 }
 
-const STORAGE_KEY = "techhub.chat.ui";
+const STORAGE_KEY = STORAGE_KEYS.CHAT_UI;
 
 interface PersistedChatUiState {
   isOpen: boolean;

@@ -22,13 +22,12 @@ import {
   MessageSquare,
   AlertTriangle,
   Loader2,
-  X,
   Ticket,
   MapPin,
   Store,
   ImageIcon,
 } from "lucide-react";
-import { ProductCard, UserAvatar } from "@/components/shared";
+import { ProductCard, UserAvatar, ImageLightboxModal } from "@/components/shared";
 import { Pagination } from "@/components/shared/Pagination";
 import { useCart } from "@/features/cart/context/CartContext";
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -559,15 +558,22 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
               )}
 
               {productImages[selectedImg] ? (
-                <Image
-                  src={productImages[selectedImg]}
-                  alt={product.title}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-contain p-4 hover:scale-105 transition-transform duration-300"
-                  unoptimized
-                />
+                <button
+                  type="button"
+                  onClick={() => setPreviewMediaUrl(productImages[selectedImg])}
+                  aria-label="Phóng to ảnh sản phẩm"
+                  className="relative w-full h-full cursor-zoom-in"
+                >
+                  <Image
+                    src={productImages[selectedImg]}
+                    alt={product.title}
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-contain p-4 hover:scale-105 transition-transform duration-300"
+                    unoptimized
+                  />
+                </button>
               ) : (
                 <div className="flex flex-col items-center justify-center gap-2 text-slate-400">
                   <ImageIcon className="w-12 h-12 stroke-[1.5]" />
@@ -974,7 +980,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
             {/* Right: Stats Matrix */}
             <div className="grid grid-cols-3 gap-6 w-full lg:w-auto text-left lg:text-center text-xs border-t lg:border-t-0 pt-4 lg:pt-0 border-slate-100">
               <div>
-                <p className="text-slate-400">Đánh giá Shop</p>
+                {/* <p className="text-slate-400">Đánh giá Shop</p>
                 {typeof product.merchant.rating === "number" ? (
                   <p className="font-bold text-amber-500 text-sm mt-0.5 flex items-center justify-start lg:justify-center gap-1">
                     <span>{product.merchant.rating.toFixed(1)}</span>
@@ -984,13 +990,13 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                   <p className="font-semibold text-slate-500 text-sm mt-0.5">
                     Chưa có
                   </p>
-                )}
+                )} */}
               </div>
               <div>
-                <p className="text-slate-400">Phản hồi</p>
+                {/* <p className="text-slate-400">Phản hồi</p>
                 <p className="font-bold text-[#006b5b] text-sm mt-0.5">
                   {product.merchant.positiveFeedback || "Trong ngày"}
-                </p>
+                </p> */}
               </div>
               <div>
                 <p className="text-slate-400">Tổng sản phẩm</p>
@@ -1575,42 +1581,11 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         </div>
 
         {/* Media Fullscreen Preview Modal */}
-        {previewMediaUrl && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Xem ảnh phóng to"
-            tabIndex={-1}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setPreviewMediaUrl(null);
-            }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs animate-in fade-in"
-            onClick={() => setPreviewMediaUrl(null)}
-          >
-            <div
-              className="relative max-w-3xl w-full max-h-[85vh] bg-black rounded-2xl overflow-hidden flex items-center justify-center"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                aria-label="Đóng ảnh phóng to"
-                onClick={() => setPreviewMediaUrl(null)}
-                className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/20 hover:bg-white/40 text-white flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-              <div className="relative w-full h-[70vh]">
-                <Image
-                  src={previewMediaUrl}
-                  alt="Ảnh phóng to"
-                  fill
-                  className="object-contain"
-                  unoptimized
-                />
-              </div>
-            </div>
-          </div>
-        )}
+        <ImageLightboxModal
+          src={previewMediaUrl}
+          alt={product.title}
+          onClose={() => setPreviewMediaUrl(null)}
+        />
       </section>
 
       {/* 7. Recommendations Section */}

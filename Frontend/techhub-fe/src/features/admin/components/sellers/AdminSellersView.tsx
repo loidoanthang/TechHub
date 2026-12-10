@@ -24,6 +24,11 @@ import { AdminSellerMobileCard } from "./AdminSellerMobileCard";
 import { AdminShopMobileCard } from "./AdminShopMobileCard";
 import { ScrollableTabsWrapper } from "@/components/shared/ScrollableTabsWrapper";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
+import { StatusChip } from "@/components/shared";
+import {
+  getAdminSellerVerificationMeta,
+  getAdminShopStatusMeta,
+} from "../../utils/adminStatusUtils";
 import { formatPrice } from "@/lib/utils";
 import type { SellerVerificationStatus, ShopStatus } from "@/types/enums";
 
@@ -315,23 +320,24 @@ export function AdminSellersView() {
                         </p>
                       </td>
                       <td className="py-2 px-3 text-center">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                            s.verificationStatus === "APPROVED"
-                              ? "bg-emerald-100 text-emerald-700"
-                              : s.verificationStatus === "PENDING"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-rose-100 text-rose-700"
-                          }`}
-                        >
-                          {s.verificationStatus}
-                        </span>
+                        {(() => {
+                          const meta = getAdminSellerVerificationMeta(
+                            s.verificationStatus
+                          );
+                          return (
+                            <StatusChip
+                              label={meta.label}
+                              dotClassName={meta.dotClass}
+                              size="xs"
+                            />
+                          );
+                        })()}
                       </td>
                       <td className="py-2 px-4 text-right">
                         <button
                           type="button"
                           onClick={() => setSelectedSellerId(s.id)}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#eff4ff] hover:bg-[#0045cc] text-[#0045cc] hover:text-white text-xs font-bold transition-colors duration-150 inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-[#0045cc] text-slate-700 hover:text-[#0045cc] text-xs font-bold transition-colors duration-150 inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Thẩm định</span>
@@ -416,25 +422,22 @@ export function AdminSellersView() {
                         {formatPrice(shop.balance || 0)}
                       </td>
                       <td className="py-2 px-3 text-center">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                            shop.status === "ACTIVE"
-                              ? "bg-emerald-100 text-emerald-700"
-                              : shop.status === "PAUSED"
-                              ? "bg-amber-100 text-amber-800"
-                              : shop.status === "SUSPENDED"
-                              ? "bg-orange-100 text-orange-800"
-                              : "bg-rose-600 text-white"
-                          }`}
-                        >
-                          {shop.status}
-                        </span>
+                        {(() => {
+                          const meta = getAdminShopStatusMeta(shop.status);
+                          return (
+                            <StatusChip
+                              label={meta.label}
+                              dotClassName={meta.dotClass}
+                              size="xs"
+                            />
+                          );
+                        })()}
                       </td>
                       <td className="py-2 px-4 text-right">
                         <button
                           type="button"
                           onClick={() => setSelectedShopId(shop.id)}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#eff4ff] hover:bg-[#0045cc] text-[#0045cc] hover:text-white text-xs font-bold transition-colors duration-150 inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-[#0045cc] text-slate-700 hover:text-[#0045cc] text-xs font-bold transition-colors duration-150 inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Quản lý</span>

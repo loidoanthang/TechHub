@@ -382,8 +382,8 @@ export function CategoryAttributesDrawer({
                           {attr.dataType}
                         </span>
                         {attr.isFilterable && (
-                          <span className="px-2 py-0.5 rounded-md bg-blue-50 text-[#0045cc] text-[10px] font-semibold">
-                            Filterable
+                          <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#0045cc] text-[10px] font-semibold">
+                            Có thể lọc
                           </span>
                         )}
                       </div>

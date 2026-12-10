@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AccountPageHeader } from "./AccountPageHeader";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -44,25 +45,16 @@ export function FollowedShopsView() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* 1. Header Bento Card */}
-      <div className="bg-white rounded-2xl p-6 border border-[#c3c5d9]/30 shadow-sm relative overflow-hidden flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex flex-col gap-1 z-10">
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-heading text-xl sm:text-2xl font-bold text-[#0b1c30] tracking-tight">
-              Gian hàng đang theo dõi
-            </h1>
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0045cc] border border-blue-200">
-              {totalElements} gian hàng
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-[#434656]">
-            Theo dõi các thương hiệu & shop công nghệ để cập nhật sản phẩm mới và voucher ưu đãi độc quyền.
-          </p>
-        </div>
-
-        {/* Decorative blur backdrop */}
-        <div className="absolute -right-8 -top-8 w-40 h-40 bg-[#0045cc]/5 rounded-full pointer-events-none blur-2xl" />
-      </div>
+      {/* 1. Header */}
+      <AccountPageHeader
+        title="Gian hàng đang theo dõi"
+        subtitle="Cập nhật sản phẩm mới và ưu đãi từ các shop bạn yêu thích"
+        badge={
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#eff4ff] text-[#0045cc] border border-[#0045cc]/20">
+            {totalElements} gian hàng
+          </span>
+        }
+      />
 
       {/* 2. Content */}
       {isLoading ? (

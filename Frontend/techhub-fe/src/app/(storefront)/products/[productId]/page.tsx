@@ -28,7 +28,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
   const result = await resolveProductDetail(productId);
 
   if (result.type === "REDIRECT") {
-    redirect(`/products/${result.targetSlug}`);
+    redirect(`/products/${encodeURIComponent(result.targetSlug)}`);
   }
 
   if (result.type === "NOT_FOUND") {

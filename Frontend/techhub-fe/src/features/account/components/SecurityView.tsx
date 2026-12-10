@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   KeyRound,
   Eye,
@@ -25,11 +25,12 @@ import {
   type ChangePasswordFormData,
 } from "../schemas/securitySchema";
 import { DeleteAccountModal } from "./DeleteAccountModal";
+import { AccountPageHeader } from "./AccountPageHeader";
 import type { AxiosError } from "axios";
 import type { ApiResponse } from "@/types/api";
 
 export function SecurityView() {
-  const router = useRouter();
+  const queryClient = useQueryClient();
 
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -37,6 +38,15 @@ export function SecurityView() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const changePasswordMutation = useChangePasswordMutation();
 
@@ -103,9 +113,10 @@ export function SecurityView() {
       });
 
       if (response && response.success !== false) {
+        clearTokens();
+        queryClient.clear();
         setIsSuccessModalOpen(true);
-        // Tự động chuyển hướng về trang login sau 3 giây để người dùng đăng nhập lại
-        setTimeout(() => {
+        redirectTimerRef.current = setTimeout(() => {
           handleProceedToLogin();
         }, 3000);
       }
@@ -137,35 +148,29 @@ export function SecurityView() {
 
   const handleProceedToLogin = () => {
     clearTokens();
-    router.push(`${ROUTES.LOGIN}?changed=true`);
+    queryClient.clear();
+    // Hard redirect tears down AuthProvider, SSE, and STOMP state in memory
+    if (typeof window !== "undefined") {
+      window.location.href = `${ROUTES.LOGIN}?changed=true`;
+    }
   };
 
   return (
     <main className="w-full flex flex-col gap-6">
       {/* Top Header */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl sm:text-2xl font-bold text-[#0b1c30] tracking-tight">
-          Bảo mật &amp; Mật khẩu
-        </h1>
-        <p className="text-xs text-[#737688]">
-          Quản lý mật khẩu đăng nhập và bảo vệ an toàn cho tài khoản TechHub của bạn.
-        </p>
-      </div>
+      <AccountPageHeader
+        title="Bảo mật & Mật khẩu"
+        subtitle="Cập nhật mật khẩu và quản lý an toàn tài khoản"
+      />
 
       {/* Extended Full-Width Bento Card */}
       <div className="w-full bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-[#c3c5d9]/25 flex flex-col gap-6">
         {/* Card Header */}
         <div className="flex items-center gap-3.5 pb-4 border-b border-[#eff4ff]">
-          <div className="w-10 h-10 rounded-xl bg-[#eff4ff] text-[#0045cc] flex items-center justify-center shrink-0 shadow-sm">
-            <KeyRound className="w-5 h-5" />
-          </div>
           <div>
             <h2 className="text-base font-bold text-[#0b1c30] font-heading">
               Thay đổi mật khẩu đăng nhập
             </h2>
-            <p className="text-xs text-[#737688]">
-              Tạo mật khẩu mạnh kết hợp chữ cái, số và ký tự đặc biệt để tối ưu bảo mật.
-            </p>
           </div>
         </div>
 
@@ -496,16 +501,10 @@ export function SecurityView() {
       {/* Section: Danger Zone (Xóa tài khoản) */}
       <div className="bg-white rounded-2xl border border-rose-200 shadow-sm p-6 sm:p-7 flex flex-col gap-5">
         <div className="flex items-center gap-3 pb-4 border-b border-rose-100">
-          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-            <Trash2 className="w-5 h-5" />
-          </div>
           <div>
             <h2 className="font-heading text-base font-bold text-slate-900">
               Vùng nguy hiểm (Danger Zone)
             </h2>
-            <p className="text-xs text-rose-600 font-medium">
-              Các thao tác tại đây có thể dẫn tới mất quyền truy cập vĩnh viễn
-            </p>
           </div>
         </div>
 

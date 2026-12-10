@@ -10,8 +10,7 @@ interface ShopPageProps {
 
 export async function generateMetadata({ params }: ShopPageProps): Promise<Metadata> {
   const { sellerName } = await params;
-  const decoded = decodeURIComponent(sellerName);
-  const formattedName = decoded
+  const formattedName = sellerName
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
@@ -24,8 +23,7 @@ export async function generateMetadata({ params }: ShopPageProps): Promise<Metad
 
 async function ShopProfileLoader({ params }: ShopPageProps) {
   const { sellerName } = await params;
-  const decoded = decodeURIComponent(sellerName);
-  return <ShopProfileView sellerName={decoded} />;
+  return <ShopProfileView sellerName={sellerName} />;
 }
 
 export default function ShopPage({ params }: ShopPageProps) {

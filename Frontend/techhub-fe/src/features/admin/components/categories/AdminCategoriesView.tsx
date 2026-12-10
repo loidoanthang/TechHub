@@ -27,6 +27,8 @@ import { AdminTablePagination } from "../shared/AdminTablePagination";
 import { AdminCategoryMobileCard } from "./AdminCategoryMobileCard";
 import { useAdminDialogA11y } from "../../hooks/useAdminDialogA11y";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
+import { StatusChip } from "@/components/shared";
+import { getAdminCategoryStatusMeta } from "../../utils/adminStatusUtils";
 import type { CategoryStatus } from "@/types/enums";
 import type { CategorySummaryResponse } from "@/types/adminCatalog";
 
@@ -279,26 +281,26 @@ export function AdminCategoriesView() {
                       <button
                         type="button"
                         onClick={() => setAttrDrawerCategoryId(cat.id)}
-                        className="px-2 py-1 rounded-lg bg-[#eff4ff] text-[#0045cc] hover:bg-[#0045cc] hover:text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors duration-150 cursor-pointer"
+                        className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-[#0045cc] hover:text-[#0045cc] text-[11px] font-bold inline-flex items-center gap-1 transition-colors duration-150 cursor-pointer"
                       >
                         <ListChecks className="w-3.5 h-3.5" />
                         <span>{cat.attributesCount} mẫu</span>
                       </button>
                     </td>
                     <td className="py-2 px-2 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleStatus(cat)}
-                        disabled={statusMutation.isPending}
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold cursor-pointer transition-colors ${
-                          cat.status === "ACTIVE"
-                            ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
-                            : "bg-slate-200 text-slate-600 hover:bg-slate-300"
-                        }`}
-                        title="Bấm để chuyển đổi trạng thái"
-                      >
-                        {cat.status}
-                      </button>
+                      {(() => {
+                        const statusMeta = getAdminCategoryStatusMeta(cat.status);
+                        return (
+                          <StatusChip
+                            label={statusMeta.label}
+                            dotClassName={statusMeta.dotClass}
+                            size="xs"
+                            disabled={statusMutation.isPending}
+                            onClick={() => handleToggleStatus(cat)}
+                            title="Bấm để chuyển đổi trạng thái"
+                          />
+                        );
+                      })()}
                     </td>
                     <td className="py-2 px-4 text-right">
                       <div className="inline-flex items-center gap-1">

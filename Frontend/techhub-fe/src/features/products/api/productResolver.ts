@@ -9,12 +9,24 @@ export type ResolveProductResult =
   | { type: "REDIRECT"; targetSlug: string }
   | { type: "NOT_FOUND" };
 
+function isSafeRouteSegment(segment: string): boolean {
+  if (!segment || segment.length > 200) return false;
+  if (/[\x00-\x1F\x7F\/\\?#]/.test(segment) || segment.includes("..")) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Centrally resolves a product detail request by slug directly against Backend API.
  * Wrapped in React cache() to deduplicate server fetches between generateMetadata and Page render.
  */
 export const resolveProductDetail = cache(
   async (productIdOrSlug: string): Promise<ResolveProductResult> => {
+    if (!isSafeRouteSegment(productIdOrSlug)) {
+      return { type: "NOT_FOUND" };
+    }
+
     try {
       const res = await productApi.getProductBySlug(productIdOrSlug);
       if (res?.data) {

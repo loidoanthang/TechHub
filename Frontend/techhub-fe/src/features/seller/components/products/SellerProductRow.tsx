@@ -6,10 +6,10 @@ import {
   Edit,
   Send,
   Trash2,
-  Lock,
   Layers,
   Package,
 } from "lucide-react";
+import { StatusChip } from "@/components/shared";
 import type { SellerProductSummaryResponse } from "@/types/sellerProduct";
 import {
   canPublishProduct,
@@ -80,21 +80,22 @@ export function SellerProductRow({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
               {product.brandName && (
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 shrink-0">
+                <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-white text-slate-700 border border-slate-200 shrink-0">
                   {product.brandName}
                 </span>
               )}
               {product.variantsCount > 1 && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium bg-blue-50 text-blue-700 shrink-0">
-                  <Layers className="w-2.5 h-2.5" />
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium bg-white text-slate-700 border border-slate-200 shrink-0">
+                  <Layers className="w-2.5 h-2.5 text-[#0045cc]" />
                   {product.variantsCount} phân loại
                 </span>
               )}
               {product.isSuspended && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-100 text-rose-700 shrink-0">
-                  <Lock className="w-2.5 h-2.5" />
-                  Bị khóa
-                </span>
+                <StatusChip
+                  label="Bị khóa"
+                  dotClassName="bg-rose-500"
+                  size="xs"
+                />
               )}
             </div>
 
@@ -138,9 +139,7 @@ export function SellerProductRow({
       {/* 3. Tồn kho - ALIGN CENTER */}
       <td className="py-2.5 px-1.5 whitespace-nowrap text-center">
         {isOutOfStock ? (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">
-            Hết
-          </span>
+          <StatusChip label="Hết" dotClassName="bg-rose-500" size="xs" />
         ) : isLowStock ? (
           <span className="font-bold text-xs text-amber-600">
             {product.totalStock}
@@ -157,12 +156,11 @@ export function SellerProductRow({
 
       {/* 4. Trạng thái kiểm duyệt - ALIGN CENTER */}
       <td className="py-2.5 px-1.5 whitespace-nowrap text-center">
-        <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${approvalMeta.badgeClass}`}
-        >
-          <span className={`w-1.5 h-1.5 rounded-full ${approvalMeta.dotClass}`} />
-          {approvalMeta.label}
-        </span>
+        <StatusChip
+          label={approvalMeta.label}
+          dotClassName={approvalMeta.dotClass}
+          size="xs"
+        />
       </td>
 
       {/* 5. Mở bán (Switch Toggle only) - ALIGN CENTER */}

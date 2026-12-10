@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Edit, Send, Trash2, Layers, Package, Loader2 } from "lucide-react";
+import { StatusChip } from "@/components/shared";
 import type { SellerProductSummaryResponse } from "@/types/sellerProduct";
 import { canPublishProduct, getApprovalStatusMeta } from "../../utils/sellerProductUtils";
 
@@ -64,15 +65,18 @@ export function SellerProductMobileCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
             {product.brandName && (
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white text-slate-700 border border-slate-200">
                 {product.brandName}
               </span>
             )}
             {product.variantsCount > 1 && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700">
-                <Layers className="w-2.5 h-2.5" />
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-white text-slate-700 border border-slate-200">
+                <Layers className="w-2.5 h-2.5 text-[#0045cc]" />
                 {product.variantsCount} phân loại
               </span>
+            )}
+            {product.isSuspended && (
+              <StatusChip label="Bị khóa" dotClassName="bg-rose-500" size="xs" />
             )}
           </div>
           <h4 className="font-bold text-xs text-slate-900 line-clamp-2 leading-snug">
@@ -119,11 +123,11 @@ export function SellerProductMobileCard({
       {/* Status & Visibility Row */}
       <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 text-xs">
         {/* Approval Badge */}
-        <span
-          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${approvalMeta.badgeClass}`}
-        >
-          {approvalMeta.label}
-        </span>
+        <StatusChip
+          label={approvalMeta.label}
+          dotClassName={approvalMeta.dotClass}
+          size="sm"
+        />
 
         {/* Toggle Publish Switch */}
         <div className="flex items-center gap-2">

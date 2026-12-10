@@ -27,6 +27,7 @@ import { AdminReviewMobileCard } from "./AdminReviewMobileCard";
 import { ReviewDetailDrawer } from "./ReviewDetailDrawer";
 import { ReviewDeleteConfirmModal } from "./ReviewDeleteConfirmModal";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
+import { StatusChip } from "@/components/shared";
 import type { AdminReviewResponse } from "@/types/review";
 import { formatDate } from "@/lib/utils";
 
@@ -103,12 +104,12 @@ export function AdminReviewsView() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Card 1: Tổng đánh giá */}
         <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3.5">
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-xl shrink-0">
+          <div className="p-3 bg-[#eff4ff] text-[#0045cc] rounded-xl shrink-0">
             <MessageSquareText className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs font-semibold text-slate-500">Tổng đánh giá</p>
-            <p className="text-xl font-black text-slate-900">
+            <p className="text-xl font-black text-slate-900 tabular-nums">
               {stats?.totalReviews ?? reviewsPage?.totalElements ?? 0}
             </p>
           </div>
@@ -122,16 +123,16 @@ export function AdminReviewsView() {
           }}
           className={`p-4 rounded-2xl border transition-all cursor-pointer shadow-xs flex items-center gap-3.5 ${
             isReportedFilter === true
-              ? "bg-rose-50 border-rose-300 ring-2 ring-rose-500/20"
-              : "bg-white border-slate-200/80 hover:border-rose-200 hover:bg-rose-50/30"
+              ? "bg-white border-[#0045cc] ring-2 ring-[#0045cc]/15"
+              : "bg-white border-slate-200/80 hover:border-slate-300"
           }`}
         >
-          <div className="p-3 bg-rose-50 text-rose-600 rounded-xl shrink-0">
+          <div className="p-3 bg-slate-100 text-slate-600 rounded-xl shrink-0">
             <ShieldAlert className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs font-semibold text-slate-500">Bị báo cáo vi phạm</p>
-            <p className="text-xl font-black text-rose-600">
+            <p className="text-xl font-black text-rose-600 tabular-nums">
               {stats?.reportedReviews ?? 0}
             </p>
           </div>
@@ -145,16 +146,16 @@ export function AdminReviewsView() {
           }}
           className={`p-4 rounded-2xl border transition-all cursor-pointer shadow-xs flex items-center gap-3.5 ${
             selectedRating === 1
-              ? "bg-amber-50 border-amber-300 ring-2 ring-amber-500/20"
-              : "bg-white border-slate-200/80 hover:border-amber-200 hover:bg-amber-50/30"
+              ? "bg-white border-[#0045cc] ring-2 ring-[#0045cc]/15"
+              : "bg-white border-slate-200/80 hover:border-slate-300"
           }`}
         >
-          <div className="p-3 bg-amber-50 text-amber-600 rounded-xl shrink-0">
+          <div className="p-3 bg-slate-100 text-slate-600 rounded-xl shrink-0">
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs font-semibold text-slate-500">Đánh giá tiêu cực (1★)</p>
-            <p className="text-xl font-black text-amber-600">
+            <p className="text-xl font-black text-amber-600 tabular-nums">
               {stats?.negativeReviews ?? 0}
             </p>
           </div>
@@ -162,13 +163,13 @@ export function AdminReviewsView() {
 
         {/* Card 4: Điểm trung bình */}
         <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3.5">
-          <div className="p-3 bg-amber-50 text-amber-500 rounded-xl shrink-0">
-            <Star className="w-5 h-5 fill-amber-400" />
+          <div className="p-3 bg-slate-100 text-slate-600 rounded-xl shrink-0">
+            <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
           </div>
           <div>
             <p className="text-xs font-semibold text-slate-500">Điểm TB toàn sàn</p>
             <div className="flex items-baseline gap-1">
-              <span className="text-xl font-black text-slate-900">
+              <span className="text-xl font-black text-slate-900 tabular-nums">
                 {stats?.averageRating ?? 5.0}
               </span>
               <span className="text-xs text-slate-400 font-medium">/ 5.0</span>
@@ -411,13 +412,17 @@ export function AdminReviewsView() {
                       {/* 4. Trạng thái */}
                       <td className="py-3.5 px-4 align-top whitespace-nowrap">
                         {review.isReported ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700">
-                            Bị báo cáo ({review.reportCount || 1})
-                          </span>
+                          <StatusChip
+                            label={`Bị báo cáo (${review.reportCount || 1})`}
+                            dotClassName="bg-rose-500"
+                            size="sm"
+                          />
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">
-                            Bình thường
-                          </span>
+                          <StatusChip
+                            label="Bình thường"
+                            dotClassName="bg-emerald-500"
+                            size="sm"
+                          />
                         )}
                       </td>
 

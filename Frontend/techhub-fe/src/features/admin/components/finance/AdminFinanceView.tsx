@@ -21,6 +21,12 @@ import {
 } from "lucide-react";
 import { useAdminDialogA11y } from "../../hooks/useAdminDialogA11y";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
+import { StatusChip } from "@/components/shared";
+import {
+  getAdminPayoutStatusMeta,
+  getAdminVoucherStatusMeta,
+  getAdminVoucherTypeLabel,
+} from "../../utils/adminStatusUtils";
 import {
   useAdminVouchersQuery,
   useUpdatePlatformVoucherStatusMutation,
@@ -426,8 +432,8 @@ export function AdminFinanceView() {
                         </p>
                       </td>
                       <td className="py-2 px-3">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
-                          {v.type}
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 text-[10px] font-bold">
+                          {getAdminVoucherTypeLabel(v.type)}
                         </span>
                         <p className="text-[10px] text-slate-500 mt-0.5">
                           {v.appliesTo === "SHIPPING_FEE"
@@ -449,18 +455,26 @@ export function AdminFinanceView() {
                         {v.usedCount} / {v.usageLimit ?? "∞"}
                       </td>
                       <td className="py-2 px-2 text-center">
-                        <button
-                          type="button"
-                          disabled={v.type !== "PLATFORM"}
-                          onClick={() => handleToggleVoucher(v)}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        {(() => {
+                          const voucherMeta = getAdminVoucherStatusMeta(
+                            v.status,
                             v.isActive
-                              ? "bg-emerald-100 text-emerald-700"
-                              : "bg-slate-200 text-slate-600"
-                          } ${v.type === "PLATFORM" ? "cursor-pointer" : ""}`}
-                        >
-                          {v.status}
-                        </button>
+                          );
+                          return (
+                            <StatusChip
+                              label={voucherMeta.label}
+                              dotClassName={voucherMeta.dotClass}
+                              size="xs"
+                              disabled={v.type !== "PLATFORM"}
+                              onClick={() => handleToggleVoucher(v)}
+                              title={
+                                v.type === "PLATFORM"
+                                  ? "Bấm để bật/tắt trạng thái voucher"
+                                  : undefined
+                              }
+                            />
+                          );
+                        })()}
                       </td>
                       <td className="py-2 px-4 text-right">
                         {v.type === "PLATFORM" ? (
@@ -580,17 +594,16 @@ export function AdminFinanceView() {
                         {formatPrice(p.amount)}
                       </td>
                       <td className="py-2 px-3 text-center">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                            p.status === "COMPLETED"
-                              ? "bg-emerald-100 text-emerald-700"
-                              : p.status === "PENDING"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-rose-100 text-rose-700"
-                          }`}
-                        >
-                          {p.status}
-                        </span>
+                        {(() => {
+                          const payoutMeta = getAdminPayoutStatusMeta(p.status);
+                          return (
+                            <StatusChip
+                              label={payoutMeta.label}
+                              dotClassName={payoutMeta.dotClass}
+                              size="xs"
+                            />
+                          );
+                        })()}
                       </td>
                       <td className="py-2 px-4 text-right">
                         {p.status === "PENDING" ? (

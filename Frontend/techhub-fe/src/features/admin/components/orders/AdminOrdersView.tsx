@@ -15,6 +15,8 @@ import { AdminOrderDetailDrawer } from "./AdminOrderDetailDrawer";
 import { AdminTablePagination } from "../shared/AdminTablePagination";
 import { AdminOrderMobileCard } from "./AdminOrderMobileCard";
 import { ScrollableTabsWrapper } from "@/components/shared/ScrollableTabsWrapper";
+import { StatusChip } from "@/components/shared";
+import { getAdminOrderStatusMeta } from "../../utils/adminStatusUtils";
 import { formatPrice } from "@/lib/utils";
 import type { OrderStatus } from "@/types/enums";
 
@@ -29,20 +31,6 @@ const ORDER_STATUS_TABS: { id: "" | OrderStatus; label: string }[] = [
   { id: "RETURN_REQUESTED", label: "Khiếu nại/Trả hàng" },
   { id: "CANCELLED", label: "Đã hủy" },
 ];
-
-const ORDER_STATUS_LABELS: Record<string, string> = {
-  PENDING_PAYMENT: "Chờ thanh toán",
-  PENDING_CONFIRMATION: "Chờ xác nhận",
-  CONFIRMED: "Đã xác nhận",
-  PREPARING: "Đang chuẩn bị",
-  WAITING_FOR_PICKUP: "Chờ lấy hàng",
-  SHIPPING: "Đang giao",
-  DELIVERED: "Đã giao",
-  COMPLETED: "Hoàn thành",
-  RETURN_REQUESTED: "Khiếu nại/Trả hàng",
-  REFUNDED: "Đã hoàn tiền",
-  CANCELLED: "Đã hủy",
-};
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
   PAID: "Đã thanh toán",
@@ -294,23 +282,22 @@ export function AdminOrdersView() {
                       {formatPrice(o.totalCommission)}
                     </td>
                     <td className="py-2 px-2 text-center">
-                      <span
-                        className={`inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                          o.status === "COMPLETED"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : o.status === "CANCELLED" || o.status === "REFUNDED"
-                            ? "bg-rose-100 text-rose-700"
-                            : "bg-blue-100 text-[#0045cc]"
-                        }`}
-                      >
-                        {ORDER_STATUS_LABELS[o.status] || o.status}
-                      </span>
+                      {(() => {
+                        const statusMeta = getAdminOrderStatusMeta(o.status);
+                        return (
+                          <StatusChip
+                            label={statusMeta.label}
+                            dotClassName={statusMeta.dotClass}
+                            size="xs"
+                          />
+                        );
+                      })()}
                     </td>
                     <td className="py-2 px-4 text-right">
                       <button
                         type="button"
                         onClick={() => setSelectedOrderId(o.orderId)}
-                        className="px-2.5 py-1.5 rounded-xl bg-[#eff4ff] hover:bg-[#0045cc] text-[#0045cc] hover:text-white text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-150 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-[#0045cc] text-slate-700 hover:text-[#0045cc] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap transition-colors duration-150 cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>Xem</span>

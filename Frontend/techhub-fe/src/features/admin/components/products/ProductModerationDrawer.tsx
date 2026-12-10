@@ -29,6 +29,9 @@ import {
   type SuspensionReasonFormValues,
 } from "../../schemas/moderationSchema";
 import { formatPrice, getThumbnailUrl } from "@/lib/utils";
+import { isSafeMediaUrl } from "@/lib/security";
+import { StatusChip, ImageLightboxModal } from "@/components/shared";
+import { getAdminProductApprovalMeta } from "../../utils/adminStatusUtils";
 
 interface ProductModerationDrawerProps {
   productId: string | null;
@@ -59,6 +62,7 @@ export function ProductModerationDrawer({
 
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [showSuspendBox, setShowSuspendBox] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const rejectBoxRef = useRef<HTMLFormElement>(null);
@@ -80,6 +84,7 @@ export function ProductModerationDrawer({
     setShowRejectBox(false);
     setShowSuspendBox(false);
     setSelectedImageIdx(0);
+    setPreviewImageUrl(null);
     setActionError(null);
     onClose();
   }, [onClose]);
@@ -281,9 +286,11 @@ export function ProductModerationDrawer({
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {product.isSuspended ? (
                   <>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md font-semibold bg-rose-50 text-[#ba1a1a] border border-rose-200">
-                      Đang bị đình chỉ
-                    </span>
+                    <StatusChip
+                      label="Đang bị đình chỉ"
+                      dotClassName="bg-rose-500"
+                      size="sm"
+                    />
                     <span className="text-slate-500">
                       ·{" "}
                       {product.approvalStatus === "APPROVED"
@@ -295,23 +302,18 @@ export function ProductModerationDrawer({
                   </>
                 ) : (
                   <>
-                    <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-md font-semibold border ${
-                        product.approvalStatus === "APPROVED"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : product.approvalStatus === "PENDING_APPROVAL"
-                          ? "bg-amber-50 text-amber-800 border-amber-200"
-                          : "bg-rose-50 text-[#ba1a1a] border-rose-200"
-                      }`}
-                    >
-                      {product.approvalStatus === "APPROVED"
-                        ? "Đã duyệt"
-                        : product.approvalStatus === "PENDING_APPROVAL"
-                        ? "Chờ duyệt"
-                        : product.approvalStatus === "REJECTED"
-                        ? "Bị từ chối"
-                        : product.approvalStatus}
-                    </span>
+                    {(() => {
+                      const approvalMeta = getAdminProductApprovalMeta(
+                        product.approvalStatus
+                      );
+                      return (
+                        <StatusChip
+                          label={approvalMeta.label}
+                          dotClassName={approvalMeta.dotClass}
+                          size="sm"
+                        />
+                      );
+                    })()}
                     <span className="text-slate-500">
                       ·{" "}
                       {product.visibilityStatus === "PUBLISHED"
@@ -365,18 +367,17 @@ export function ProductModerationDrawer({
                     <ImageIcon className="w-4 h-4 text-[#0045cc]" />
                     Thư viện hình ảnh ({images.length})
                   </span>
-                  {activeImage && (
-                    <a
-                      href={activeImage}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] font-semibold text-[#0045cc] hover:underline"
+                  {activeImage && isSafeMediaUrl(activeImage) && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImageUrl(activeImage)}
+                      className="text-[11px] font-semibold text-[#0045cc] hover:underline cursor-pointer"
                     >
-                      Mở ảnh gốc ↗
-                    </a>
+                      Xem ảnh gốc
+                    </button>
                   )}
                 </div>
-                {activeImage ? (
+                {activeImage && isSafeMediaUrl(activeImage) ? (
                   <div className="w-full h-56 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -653,6 +654,12 @@ export function ProductModerationDrawer({
           </div>
         )}
       </div>
+
+      <ImageLightboxModal
+        src={previewImageUrl}
+        alt={product?.name || "Ảnh sản phẩm"}
+        onClose={() => setPreviewImageUrl(null)}
+      />
     </div>
   );
 }

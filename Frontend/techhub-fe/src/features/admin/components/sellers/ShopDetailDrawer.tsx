@@ -25,6 +25,8 @@ import {
   type StatusReasonFormValues,
 } from "../../schemas/moderationSchema";
 import { formatPrice, getThumbnailUrl } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
+import { getAdminShopStatusMeta } from "../../utils/adminStatusUtils";
 import type { ShopStatus } from "@/types/enums";
 
 interface ShopDetailDrawerProps {
@@ -195,19 +197,19 @@ export function ShopDetailDrawer({
                     </p>
                   </div>
                 </div>
-                <span
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
-                    shopDetail.shop.status === "ACTIVE"
-                      ? "bg-emerald-100 text-emerald-700"
-                      : shopDetail.shop.status === "PAUSED"
-                      ? "bg-amber-100 text-amber-800"
-                      : shopDetail.shop.status === "SUSPENDED"
-                      ? "bg-orange-100 text-orange-800"
-                      : "bg-rose-600 text-white"
-                  }`}
-                >
-                  {shopDetail.shop.status}
-                </span>
+                {(() => {
+                  const statusMeta = getAdminShopStatusMeta(
+                    shopDetail.shop.status
+                  );
+                  return (
+                    <StatusChip
+                      label={statusMeta.label}
+                      dotClassName={statusMeta.dotClass}
+                      size="xs"
+                      className="uppercase font-extrabold"
+                    />
+                  );
+                })()}
               </div>
 
               {/* Metrics Grid */}

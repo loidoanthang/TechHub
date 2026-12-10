@@ -3,6 +3,8 @@
 import React from "react";
 import { Eye, Store } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
+import { getAdminShopStatusMeta } from "../../utils/adminStatusUtils";
 import type { AdminShopResponse } from "@/types/admin";
 
 interface AdminShopMobileCardProps {
@@ -14,18 +16,7 @@ export function AdminShopMobileCard({
   shop,
   onManage,
 }: AdminShopMobileCardProps) {
-  const getShopBadge = (status: string) => {
-    switch (status) {
-      case "ACTIVE":
-        return "bg-emerald-100 text-emerald-800 border-emerald-200";
-      case "PAUSED":
-        return "bg-amber-100 text-amber-800 border-amber-200";
-      case "SUSPENDED":
-        return "bg-orange-100 text-orange-800 border-orange-200";
-      default:
-        return "bg-rose-100 text-rose-800 border-rose-200";
-    }
-  };
+  const statusMeta = getAdminShopStatusMeta(shop.status);
 
   return (
     <div className="p-3.5 space-y-2.5 bg-white">
@@ -43,19 +34,11 @@ export function AdminShopMobileCard({
           </p>
         </div>
 
-        <span
-          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getShopBadge(
-            shop.status
-          )}`}
-        >
-          {shop.status === "ACTIVE"
-            ? "Hoạt động"
-            : shop.status === "PAUSED"
-            ? "Tạm nghỉ"
-            : shop.status === "SUSPENDED"
-            ? "Đình chỉ"
-            : "Đã cấm"}
-        </span>
+        <StatusChip
+          label={statusMeta.label}
+          dotClassName={statusMeta.dotClass}
+          size="xs"
+        />
       </div>
 
       {/* 2. Owner & Shop Performance */}

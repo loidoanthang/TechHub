@@ -77,7 +77,7 @@ export function SellerSettingsView() {
     <div className="flex-1 w-full flex flex-col gap-6 max-w-[1400px] mx-auto animate-in fade-in duration-300">
       {/* 1. BREADCRUMBS & HEADER */}
       <div className="flex flex-col gap-2">
-        <nav className="flex items-center gap-1.5 text-xs text-slate-500">
+        {/* <nav className="flex items-center gap-1.5 text-xs text-slate-500">
           <Link
             href={ROUTES.SELLER.DASHBOARD}
             className="hover:text-[#0045cc] transition-colors"
@@ -88,20 +88,14 @@ export function SellerSettingsView() {
           <span className="font-semibold text-slate-800">
             Kho hàng & Cài đặt
           </span>
-        </nav>
+        </nav> */}
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#eff4ff] text-[#0045cc] flex items-center justify-center shadow-2xs">
-              <Settings className="w-5 h-5" />
-            </div>
             <div>
               <h1 className="font-heading text-xl sm:text-2xl font-bold text-[#0b1c30] tracking-tight">
                 Kho hàng & Cài đặt Gian hàng
               </h1>
-              <p className="text-xs text-slate-500">
-                Quản lý hồ sơ nhận diện, kho vận chuyển, biểu phí giao hàng và tài khoản đối soát thanh toán.
-              </p>
             </div>
           </div>
         </div>

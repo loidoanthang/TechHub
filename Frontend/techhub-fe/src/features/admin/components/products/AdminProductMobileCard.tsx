@@ -3,6 +3,8 @@
 import React from "react";
 import { Eye, Package, Store } from "lucide-react";
 import { formatPrice, getThumbnailUrl } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
+import { getAdminProductApprovalMeta } from "../../utils/adminStatusUtils";
 import type { AdminProductSummaryResponse } from "@/types/adminCatalog";
 
 interface AdminProductMobileCardProps {
@@ -14,23 +16,10 @@ export function AdminProductMobileCard({
   product,
   onModerate,
 }: AdminProductMobileCardProps) {
-  const getApprovalBadge = (status: string, isSuspended?: boolean) => {
-    if (isSuspended) {
-      return "bg-rose-100 text-rose-800 border-rose-200";
-    }
-    switch (status) {
-      case "APPROVED":
-        return "bg-emerald-100 text-emerald-800 border-emerald-200";
-      case "PENDING_APPROVAL":
-        return "bg-amber-100 text-amber-800 border-amber-200";
-      case "REJECTED":
-        return "bg-rose-100 text-rose-800 border-rose-200";
-      case "DRAFT":
-        return "bg-slate-100 text-slate-700 border-slate-200";
-      default:
-        return "bg-blue-100 text-blue-800 border-blue-200";
-    }
-  };
+  const statusMeta = getAdminProductApprovalMeta(
+    product.approvalStatus,
+    product.isSuspended
+  );
 
   return (
     <div className="p-3.5 space-y-2.5 bg-white">
@@ -58,22 +47,11 @@ export function AdminProductMobileCard({
             <h4 className="text-xs font-bold text-slate-900 line-clamp-2">
               {product.name}
             </h4>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getApprovalBadge(
-                product.approvalStatus,
-                product.isSuspended
-              )}`}
-            >
-              {product.isSuspended
-                ? "Đình chỉ"
-                : product.approvalStatus === "PENDING_APPROVAL"
-                ? "Chờ duyệt"
-                : product.approvalStatus === "APPROVED"
-                ? "Đã duyệt"
-                : product.approvalStatus === "REJECTED"
-                ? "Từ chối"
-                : "Nháp"}
-            </span>
+            <StatusChip
+              label={statusMeta.label}
+              dotClassName={statusMeta.dotClass}
+              size="xs"
+            />
           </div>
 
           <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-1 flex-wrap">

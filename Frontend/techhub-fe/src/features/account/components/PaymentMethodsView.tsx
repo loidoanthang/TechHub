@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import { AccountPageHeader } from "./AccountPageHeader";
 import { toast } from "@/lib/toast";
+import { isSafeExternalRedirectUrl } from "@/lib/security";
 import { useSearchParams } from "next/navigation";
 import {
   CreditCard,
@@ -53,10 +55,10 @@ export function PaymentMethodsView() {
 
     try {
       const res = await initiateMutation.mutateAsync();
-      if (res.data?.redirectUrl) {
+      if (res.data?.redirectUrl && isSafeExternalRedirectUrl(res.data.redirectUrl)) {
         window.location.href = res.data.redirectUrl;
       } else {
-        showToast("Không nhận được đường dẫn liên kết thẻ từ VNPAY.");
+        toast.error("Không nhận được đường dẫn liên kết thẻ hợp lệ từ VNPAY.");
       }
     } catch (err: unknown) {
       const errObj = err as { response?: { data?: { message?: string } }; message?: string };
@@ -87,33 +89,27 @@ export function PaymentMethodsView() {
 
   return (
     <div className="flex flex-col gap-6 w-full">
-      {/* Header Panel */}
-      <div className="bg-white rounded-2xl p-6 border border-[#c3c5d9]/25 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-[#0b1c30] flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-[#0045cc]" />
-            Phương Thức Thanh Toán
-          </h1>
-          <p className="text-xs text-[#737688] mt-1">
-            Quản lý thẻ ngân hàng liên kết VNPAY để thanh toán 1-Click nhanh chóng và bảo mật.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleLinkNewCard}
-          disabled={isLimitReached || initiateMutation.isPending}
-          className="px-4 py-2.5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-xs font-semibold flex items-center gap-2 transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-          title={isLimitReached ? "Đã đạt giới hạn tối đa 5 thẻ" : "Thêm thẻ mới"}
-        >
-          {initiateMutation.isPending ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Plus className="w-4 h-4" />
-          )}
-          <span>{initiateMutation.isPending ? "Đang kết nối..." : "Liên kết thẻ mới"}</span>
-        </button>
-      </div>
+      {/* Header */}
+      <AccountPageHeader
+        title="Phương thức thanh toán"
+        subtitle="Quản lý thẻ ngân hàng và ví điện tử liên kết"
+        action={
+          <button
+            type="button"
+            onClick={handleLinkNewCard}
+            disabled={isLimitReached || initiateMutation.isPending}
+            className="px-4 py-2.5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-xs font-semibold flex items-center gap-2 transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+            title={isLimitReached ? "Đã đạt giới hạn tối đa 5 thẻ" : "Thêm thẻ mới"}
+          >
+            {initiateMutation.isPending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Plus className="w-4 h-4" />
+            )}
+            <span>{initiateMutation.isPending ? "Đang kết nối..." : "Liên kết thẻ mới"}</span>
+          </button>
+        }
+      />
 
       {/* Capacity Note */}
       {isLimitReached && (
@@ -135,7 +131,7 @@ export function PaymentMethodsView() {
           </div>
           <h3 className="text-sm font-bold text-[#0b1c30]">Chưa có thẻ thanh toán nào</h3>
           <p className="text-xs text-[#737688] max-w-sm">
-            Liên kết thẻ ghi nợ / thẻ tín dụng qua VNPAY Token để mua hàng tức thì chỉ với 1 click tại bước thanh toán.
+            Liên kết thẻ ghi nợ / thẻ tín dụng qua VNPAY để mua hàng tức thì chỉ với 1 click tại bước thanh toán.
           </p>
           <button
             type="button"

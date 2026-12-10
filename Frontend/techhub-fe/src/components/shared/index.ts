@@ -17,3 +17,12 @@ export {
   type GalleryImageUploaderProps,
 } from "./upload/GalleryImageUploader";
 export { ScrollableTabsWrapper } from "./ScrollableTabsWrapper";
+export {
+  StatusChip,
+  type StatusChipProps,
+  type StatusChipSize,
+} from "./StatusChip";
+export {
+  ImageLightboxModal,
+  type ImageLightboxModalProps,
+} from "./ImageLightboxModal";

@@ -2,9 +2,9 @@
 
 import React from "react";
 import Link from "next/link";
-import { Package, ArrowRight, AlertTriangle } from "lucide-react";
+import { Package, ArrowRight } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
-import { ProductThumbnail } from "@/components/shared";
+import { ProductThumbnail, StatusChip } from "@/components/shared";
 import type { TopSellingProductDto, LowStockVariantDto } from "@/types/sellerDashboard";
 
 interface DashboardTopProductsProps {
@@ -100,18 +100,17 @@ export function DashboardTopProducts({
                 {/* Right: Availability Status Badge */}
                 <div className="text-right shrink-0">
                   {isLowStock ? (
-                    <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60">
-                      <AlertTriangle className="w-3 h-3" />
-                      <span>Sắp hết kho</span>
-                    </div>
+                    <StatusChip
+                      label="Sắp hết kho"
+                      dotClassName="bg-amber-500"
+                      size="sm"
+                    />
                   ) : (
-                    <div className="flex flex-col items-end">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        Khả dụng
-                      </span>
-                      <span className="text-[10px] text-slate-400">Còn hàng</span>
-                    </div>
+                    <StatusChip
+                      label="Còn hàng"
+                      dotClassName="bg-emerald-500"
+                      size="sm"
+                    />
                   )}
                 </div>
               </div>

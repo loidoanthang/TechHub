@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AccountPageHeader } from "./AccountPageHeader";
 import { ProductCard } from "@/components/shared";
 import { useRecentlyViewedProductsQuery } from "@/features/products/hooks/useProductQueries";
 import { mapRecentlyViewedToProduct } from "@/features/products/utils/productMapper";
@@ -21,25 +22,16 @@ export function RecentlyViewedView() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* 1. Header Bento Card */}
-      <div className="bg-white rounded-2xl p-6 border border-[#c3c5d9]/30 shadow-sm relative overflow-hidden flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex flex-col gap-1 z-10">
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-heading text-xl sm:text-2xl font-bold text-[#0b1c30] tracking-tight">
-              Sản phẩm đã xem gần đây
-            </h1>
-            <span className="px-3 py-1 rounded-full text-xs font-bold border bg-blue-50 text-[#0045cc] border-blue-200">
-              {products.length} sản phẩm
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-[#737688]">
-            Danh sách các thiết bị công nghệ bạn đã tham khảo (lưu tối đa 10 sản phẩm mới nhất).
-          </p>
-        </div>
-
-        {/* Ambient subtle glow */}
-        <div className="absolute -right-8 -bottom-8 w-44 h-44 bg-[#0045cc]/5 rounded-full pointer-events-none blur-3xl"></div>
-      </div>
+      {/* 1. Header */}
+      <AccountPageHeader
+        title="Sản phẩm đã xem gần đây"
+        subtitle="Xem lại nhanh các sản phẩm bạn vừa khám phá"
+        badge={
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-[#eff4ff] text-[#0045cc] border-[#0045cc]/20">
+            {products.length} sản phẩm
+          </span>
+        }
+      />
 
       {/* 2. Content Area */}
       {isLoading ? (

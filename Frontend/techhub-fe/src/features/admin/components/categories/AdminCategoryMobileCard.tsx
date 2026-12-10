@@ -2,6 +2,8 @@
 
 import React from "react";
 import { Edit, Trash2, ListChecks, FolderTree } from "lucide-react";
+import { StatusChip } from "@/components/shared";
+import { getAdminCategoryStatusMeta } from "../../utils/adminStatusUtils";
 import type { CategorySummaryResponse } from "@/types/adminCatalog";
 
 interface AdminCategoryMobileCardProps {
@@ -24,6 +26,7 @@ export function AdminCategoryMobileCard({
   isDeletePending = false,
 }: AdminCategoryMobileCardProps) {
   const isActive = category.status === "ACTIVE";
+  const statusMeta = getAdminCategoryStatusMeta(category.status);
 
   return (
     <div className="p-3.5 space-y-2.5 bg-white">
@@ -40,19 +43,14 @@ export function AdminCategoryMobileCard({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onToggleStatus(category)}
+        <StatusChip
+          label={statusMeta.label}
+          dotClassName={statusMeta.dotClass}
+          size="xs"
           disabled={isStatusPending}
-          className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold cursor-pointer border transition-colors shrink-0 ${
-            isActive
-              ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-              : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"
-          }`}
+          onClick={() => onToggleStatus(category)}
           title="Bấm để chuyển đổi trạng thái"
-        >
-          {category.status}
-        </button>
+        />
       </div>
 
       {/* 2. Description (if exists) */}
