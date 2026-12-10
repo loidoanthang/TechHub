@@ -37,7 +37,6 @@ public record AdminVoucherDetailResponse(
         String subsidyNote,
         LocalDateTime startDate,
         LocalDateTime endDate,
-        boolean isActive,
         VoucherStatus status,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
@@ -92,7 +91,6 @@ public record AdminVoucherDetailResponse(
                 subsidyNote,
                 voucher.getStartDate(),
                 voucher.getEndDate(),
-                voucher.isActive(),
                 AdminVoucherResponse.computeStatus(voucher, effectiveNow),
                 voucher.getCreatedAt(),
                 voucher.getUpdatedAt()

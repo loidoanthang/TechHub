@@ -36,7 +36,6 @@ public final class VoucherSpecification {
             // 1. Multi-tenant isolation: shopId must match and type must be SHOP
             predicates.add(cb.equal(root.get("shop").get("id"), shopId));
             predicates.add(cb.equal(root.get("type"), VoucherType.SHOP));
-            predicates.add(cb.isFalse(root.get("isDeleted")));
 
             // 2. Keyword search: match code (case-insensitive) or name (case-insensitive), bounded length
             if (keyword != null && !keyword.trim().isEmpty()) {
@@ -63,21 +62,15 @@ public final class VoucherSpecification {
             if (status != null) {
                 switch (status) {
                     case UPCOMING -> {
-                        predicates.add(cb.isTrue(root.get("isActive")));
                         predicates.add(cb.greaterThan(root.get("startDate"), effectiveNow));
                         predicates.add(cb.greaterThanOrEqualTo(root.get("endDate"), effectiveNow));
                     }
                     case ONGOING -> {
-                        predicates.add(cb.isTrue(root.get("isActive")));
                         predicates.add(cb.lessThanOrEqualTo(root.get("startDate"), effectiveNow));
                         predicates.add(cb.greaterThanOrEqualTo(root.get("endDate"), effectiveNow));
                     }
                     case EXPIRED -> {
-                        predicates.add(cb.isTrue(root.get("isActive")));
                         predicates.add(cb.lessThan(root.get("endDate"), effectiveNow));
-                    }
-                    case DISABLED -> {
-                        predicates.add(cb.isFalse(root.get("isActive")));
                     }
                 }
             }
@@ -100,10 +93,7 @@ public final class VoucherSpecification {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // 1. Soft-delete filter: only non-deleted vouchers
-            predicates.add(cb.isFalse(root.get("isDeleted")));
-
-            // 2. Type filter (PLATFORM / SHOP)
+            // 1. Type filter (PLATFORM / SHOP)
             if (type != null) {
                 predicates.add(cb.equal(root.get("type"), type));
             }
@@ -137,25 +127,19 @@ public final class VoucherSpecification {
                 predicates.add(cb.equal(root.get("discountType"), discountType));
             }
 
-            // 7. Dynamic status filter based on effectiveNow
+            // 6. Dynamic status filter based on effectiveNow
             if (status != null) {
                 switch (status) {
                     case UPCOMING -> {
-                        predicates.add(cb.isTrue(root.get("isActive")));
                         predicates.add(cb.greaterThan(root.get("startDate"), effectiveNow));
                         predicates.add(cb.greaterThanOrEqualTo(root.get("endDate"), effectiveNow));
                     }
                     case ONGOING -> {
-                        predicates.add(cb.isTrue(root.get("isActive")));
                         predicates.add(cb.lessThanOrEqualTo(root.get("startDate"), effectiveNow));
                         predicates.add(cb.greaterThanOrEqualTo(root.get("endDate"), effectiveNow));
                     }
                     case EXPIRED -> {
-                        predicates.add(cb.isTrue(root.get("isActive")));
                         predicates.add(cb.lessThan(root.get("endDate"), effectiveNow));
-                    }
-                    case DISABLED -> {
-                        predicates.add(cb.isFalse(root.get("isActive")));
                     }
                 }
             }

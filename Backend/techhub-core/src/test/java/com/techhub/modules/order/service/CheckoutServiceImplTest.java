@@ -179,7 +179,6 @@ class CheckoutServiceImplTest {
         productA.setId(UUID.randomUUID());
         productA.setName("Củ sạc Apple 20W");
         productA.setShop(shopA);
-        productA.setDeleted(false);
         productA.setSuspended(false);
         productA.setVisibilityStatus(ProductVisibilityStatus.PUBLISHED);
         productA.setApprovalStatus(ProductApprovalStatus.APPROVED);
@@ -189,7 +188,6 @@ class CheckoutServiceImplTest {
         variantA.setVariantName("Màu Trắng");
         variantA.setPrice(BigDecimal.valueOf(500000));
         variantA.setStockQuantity(50);
-        variantA.setDeleted(false);
         variantA.setStatus(ProductVariantStatus.ACTIVE);
         variantA.setImageUrl("https://cdn.techhub.com/charger.png");
 
@@ -216,7 +214,6 @@ class CheckoutServiceImplTest {
         so.setId(UUID.randomUUID());
         so.setShop(shop);
         so.setShippingFee(fee);
-        so.setActive(true);
         return so;
     }
 
@@ -250,7 +247,6 @@ class CheckoutServiceImplTest {
         productB.setId(UUID.randomUUID());
         productB.setName("Chuột Logitech MX Master 3S");
         productB.setShop(shopB);
-        productB.setDeleted(false);
         productB.setSuspended(false);
         productB.setVisibilityStatus(ProductVisibilityStatus.PUBLISHED);
         productB.setApprovalStatus(ProductApprovalStatus.APPROVED);
@@ -260,7 +256,6 @@ class CheckoutServiceImplTest {
         variantB.setVariantName("Màu Đen");
         variantB.setPrice(BigDecimal.valueOf(2000000));
         variantB.setStockQuantity(20);
-        variantB.setDeleted(false);
         variantB.setStatus(ProductVariantStatus.ACTIVE);
 
         CartItem cartItemB = new CartItem();
@@ -287,8 +282,6 @@ class CheckoutServiceImplTest {
         shopVoucherA.setDiscountType(DiscountType.FIXED_AMOUNT);
         shopVoucherA.setDiscountValue(BigDecimal.valueOf(20000));
         shopVoucherA.setMinOrderAmount(BigDecimal.valueOf(300000));
-        shopVoucherA.setActive(true);
-        shopVoucherA.setDeleted(false);
 
         // Shop B Shipping Voucher: giảm 15k
         Voucher shopVoucherB = new Voucher();
@@ -301,8 +294,6 @@ class CheckoutServiceImplTest {
         shopVoucherB.setDiscountType(DiscountType.FIXED_AMOUNT);
         shopVoucherB.setDiscountValue(BigDecimal.valueOf(15000));
         shopVoucherB.setMinOrderAmount(BigDecimal.valueOf(1000000));
-        shopVoucherB.setActive(true);
-        shopVoucherB.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(shopVoucherA, shopVoucherB));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -339,8 +330,6 @@ class CheckoutServiceImplTest {
         platVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
         platVoucher.setDiscountValue(BigDecimal.valueOf(30000));
         platVoucher.setMinOrderAmount(BigDecimal.valueOf(200000));
-        platVoucher.setActive(true);
-        platVoucher.setDeleted(false);
 
         when(voucherRepository.findWithShopById(platVoucher.getId())).thenReturn(Optional.of(platVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -370,8 +359,6 @@ class CheckoutServiceImplTest {
         freeShip.setDiscountType(DiscountType.FIXED_AMOUNT);
         freeShip.setDiscountValue(BigDecimal.valueOf(20000));
         freeShip.setMinOrderAmount(BigDecimal.ZERO);
-        freeShip.setActive(true);
-        freeShip.setDeleted(false);
 
         when(voucherRepository.findWithShopById(freeShip.getId())).thenReturn(Optional.of(freeShip));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -445,8 +432,6 @@ class CheckoutServiceImplTest {
         shopVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
         shopVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
         shopVoucher.setDiscountValue(BigDecimal.valueOf(100000)); // Lớn hơn tiền hàng 50k
-        shopVoucher.setActive(true);
-        shopVoucher.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(shopVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -507,8 +492,6 @@ class CheckoutServiceImplTest {
         shopVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
         shopVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
         shopVoucher.setDiscountValue(BigDecimal.valueOf(100000)); // 100k chia cho 3 items -> 33.333,33 mỗi item -> tổng 99.999,99 -> bù 0,01
-        shopVoucher.setActive(true);
-        shopVoucher.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(shopVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -599,8 +582,6 @@ class CheckoutServiceImplTest {
         shopVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
         shopVoucher.setDiscountValue(BigDecimal.valueOf(100000));
         shopVoucher.setMinOrderAmount(BigDecimal.valueOf(1000000)); // Đơn tối thiểu 1 triệu
-        shopVoucher.setActive(true);
-        shopVoucher.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(shopVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -627,8 +608,6 @@ class CheckoutServiceImplTest {
         expiredVoucher.setShop(shopA);
         expiredVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
         expiredVoucher.setEndDate(LocalDateTime.now().minusDays(1)); // Đã hết hạn hôm qua
-        expiredVoucher.setActive(true);
-        expiredVoucher.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(expiredVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -654,8 +633,6 @@ class CheckoutServiceImplTest {
         futureVoucher.setShop(shopA);
         futureVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
         futureVoucher.setStartDate(LocalDateTime.now().plusDays(2)); // 2 ngày nữa mới bắt đầu
-        futureVoucher.setActive(true);
-        futureVoucher.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(futureVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -683,8 +660,6 @@ class CheckoutServiceImplTest {
         outOfStockVoucher.setUsageLimit(100);
         outOfStockVoucher.setUsedCount(90);
         outOfStockVoucher.setReservedCount(10); // 90 + 10 = 100 -> Hết slot
-        outOfStockVoucher.setActive(true);
-        outOfStockVoucher.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(outOfStockVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -710,8 +685,6 @@ class CheckoutServiceImplTest {
         userLimitVoucher.setShop(shopA);
         userLimitVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
         userLimitVoucher.setUsageLimitPerUser(1); // Chỉ cho phép 1 lượt/user
-        userLimitVoucher.setActive(true);
-        userLimitVoucher.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(userLimitVoucher));
         List<Object[]> userRedemptionCounts = new ArrayList<>();
@@ -739,8 +712,6 @@ class CheckoutServiceImplTest {
         shopBVoucher.setType(VoucherType.SHOP);
         shopBVoucher.setShop(shopB); // Voucher thuộc Shop B
         shopBVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
-        shopBVoucher.setActive(true);
-        shopBVoucher.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(shopBVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -759,23 +730,15 @@ class CheckoutServiceImplTest {
         when(cartItemRepository.findByUserIdAndIdInWithDetails(eq(userId), any())).thenReturn(List.of(cartItemA));
         when(shippingOptionRepository.findByShopIdIn(any())).thenReturn(List.of(createShippingOption(shopA, BigDecimal.valueOf(30000))));
 
-        Voucher deletedVoucher = new Voucher();
-        deletedVoucher.setId(UUID.randomUUID());
-        deletedVoucher.setCode("DELETED_VOUCHER");
-        deletedVoucher.setType(VoucherType.SHOP);
-        deletedVoucher.setShop(shopA);
-        deletedVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
-        deletedVoucher.setActive(false); // Bị tắt
-        deletedVoucher.setDeleted(true);  // Bị xóa
-
-        when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(deletedVoucher));
+        UUID missingVoucherId = UUID.randomUUID();
+        when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of());
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
 
-        CheckoutPreviewRequest request = new CheckoutPreviewRequest(List.of(cartItemA.getId()), null, List.of(deletedVoucher.getId()), null, null);
+        CheckoutPreviewRequest request = new CheckoutPreviewRequest(List.of(cartItemA.getId()), null, List.of(missingVoucherId), null, null);
         CheckoutPreviewResponse response = checkoutService.previewCheckout(userId, request);
 
         assertEquals(0, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP).compareTo(response.totalShopDiscountAmount()));
-        assertTrue(response.warnings().stream().anyMatch(w -> w.contains("không khả dụng hoặc đã bị vô hiệu hóa")));
+        assertTrue(response.warnings().stream().anyMatch(w -> w.contains("không tồn tại")));
     }
 
     @Test
@@ -886,7 +849,6 @@ class CheckoutServiceImplTest {
         productB.setId(UUID.randomUUID());
         productB.setName("Chuột Logitech MX Master 3S");
         productB.setShop(shopB);
-        productB.setDeleted(false);
         productB.setSuspended(false);
         productB.setVisibilityStatus(ProductVisibilityStatus.PUBLISHED);
         productB.setApprovalStatus(ProductApprovalStatus.APPROVED);
@@ -896,7 +858,6 @@ class CheckoutServiceImplTest {
         variantB.setVariantName("Màu Đen");
         variantB.setPrice(BigDecimal.valueOf(1000000));
         variantB.setStockQuantity(20);
-        variantB.setDeleted(false);
         variantB.setStatus(ProductVariantStatus.ACTIVE);
 
         CartItem cartItemB = new CartItem();
@@ -915,8 +876,6 @@ class CheckoutServiceImplTest {
         shopVoucherA.setAppliesTo(VoucherAppliesTo.PRODUCT);
         shopVoucherA.setDiscountType(DiscountType.FIXED_AMOUNT);
         shopVoucherA.setDiscountValue(BigDecimal.valueOf(20000));
-        shopVoucherA.setActive(true);
-        shopVoucherA.setDeleted(false);
 
         when(cartItemRepository.findByUserIdAndIdInWithDetails(eq(userId), any())).thenReturn(List.of(cartItemA, cartItemB));
         when(productVariantRepository.findAllByIdInForUpdate(any())).thenReturn(List.of(variantA, variantB));
@@ -967,8 +926,6 @@ class CheckoutServiceImplTest {
         shopVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
         shopVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
         shopVoucher.setDiscountValue(BigDecimal.valueOf(100000)); // Giảm 100k > 50k
-        shopVoucher.setActive(true);
-        shopVoucher.setDeleted(false);
 
         Voucher freeShipVoucher = new Voucher();
         freeShipVoucher.setId(UUID.randomUUID());
@@ -978,8 +935,6 @@ class CheckoutServiceImplTest {
         freeShipVoucher.setAppliesTo(VoucherAppliesTo.SHIPPING_FEE);
         freeShipVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
         freeShipVoucher.setDiscountValue(BigDecimal.valueOf(50000)); // Giảm ship 50k > 30k
-        freeShipVoucher.setActive(true);
-        freeShipVoucher.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdInForUpdate(any())).thenReturn(List.of(shopVoucher, freeShipVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -1018,8 +973,6 @@ class CheckoutServiceImplTest {
         shopVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
         shopVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
         shopVoucher.setDiscountValue(BigDecimal.valueOf(20000));
-        shopVoucher.setActive(true);
-        shopVoucher.setDeleted(false);
 
         when(voucherRepository.findAllWithShopByIdInForUpdate(any())).thenReturn(List.of(shopVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
@@ -1126,8 +1079,6 @@ class CheckoutServiceImplTest {
         expiredVoucher.setCode("EXPIRED10K");
         expiredVoucher.setType(VoucherType.SHOP);
         expiredVoucher.setShop(shopA);
-        expiredVoucher.setActive(true);
-        expiredVoucher.setDeleted(false);
         expiredVoucher.setEndDate(LocalDateTime.now().minusDays(1)); // Đã hết hạn
 
         when(voucherRepository.findAllWithShopByIdInForUpdate(any())).thenReturn(List.of(expiredVoucher));
@@ -1158,8 +1109,6 @@ class CheckoutServiceImplTest {
         outOfSlotVoucher.setCode("OUTOFSLOT");
         outOfSlotVoucher.setType(VoucherType.SHOP);
         outOfSlotVoucher.setShop(shopA);
-        outOfSlotVoucher.setActive(true);
-        outOfSlotVoucher.setDeleted(false);
         outOfSlotVoucher.setUsageLimit(10);
         outOfSlotVoucher.setUsedCount(10); // Hết slot (usedCount = usageLimit)
 
@@ -1191,8 +1140,6 @@ class CheckoutServiceImplTest {
         voucher.setCode("1USEPERUSER");
         voucher.setType(VoucherType.SHOP);
         voucher.setShop(shopA);
-        voucher.setActive(true);
-        voucher.setDeleted(false);
         voucher.setUsageLimitPerUser(1);
 
         when(voucherRepository.findAllWithShopByIdInForUpdate(any())).thenReturn(List.of(voucher));
@@ -1485,8 +1432,6 @@ class CheckoutServiceImplTest {
         voucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
         voucher.setDiscountType(DiscountType.FIXED_AMOUNT);
         voucher.setDiscountValue(BigDecimal.valueOf(100000));
-        voucher.setActive(true);
-        voucher.setDeleted(false);
 
         when(cartItemRepository.findByUserIdAndIdInWithDetails(eq(userId), any())).thenReturn(List.of(item1, item2, item3));
         when(productVariantRepository.findAllByIdInForUpdate(any())).thenReturn(List.of(v1, v2, v3));

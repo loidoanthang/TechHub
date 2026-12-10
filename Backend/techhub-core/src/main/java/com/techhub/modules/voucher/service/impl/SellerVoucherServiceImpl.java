@@ -5,7 +5,6 @@ import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.shop.dto.request.CreateShopVoucherRequest;
 import com.techhub.modules.shop.dto.request.UpdateShopVoucherRequest;
-import com.techhub.modules.shop.dto.request.UpdateShopVoucherStatusRequest;
 import com.techhub.modules.shop.dto.response.ShopVoucherDetailResponse;
 import com.techhub.modules.shop.dto.response.ShopVoucherResponse;
 import com.techhub.modules.seller.entity.Seller;
@@ -90,17 +89,18 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
         String trimmedName = request.name().trim();
 
         // 3. Validate Date Range
+        LocalDateTime now = LocalDateTime.now();
         if (!request.endDate().isAfter(request.startDate())) {
             log.warn("Voucher endDate must be after startDate. startDate={}, endDate={}", request.startDate(), request.endDate());
             throw new BusinessException(ErrorCode.INVALID_VOUCHER_DATES);
         }
 
-        if (request.endDate().isBefore(LocalDateTime.now())) {
+        if (request.endDate().isBefore(now)) {
             log.warn("Voucher endDate {} is in the past", request.endDate());
             throw new BusinessException(ErrorCode.INVALID_VOUCHER_DATES);
         }
 
-        LocalDateTime gracePeriodThreshold = LocalDateTime.now().minusMinutes(5);
+        LocalDateTime gracePeriodThreshold = now.minusMinutes(5);
         if (request.startDate().isBefore(gracePeriodThreshold)) {
             log.warn("Voucher startDate {} is in the past (before threshold {})", request.startDate(), gracePeriodThreshold);
             throw new BusinessException(ErrorCode.VOUCHER_START_DATE_IN_PAST);
@@ -123,9 +123,10 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
             throw new BusinessException(ErrorCode.INVALID_USAGE_LIMIT);
         }
 
-        // 6. Check Duplicate Voucher Code
-        if (voucherRepository.existsByCode(normalizedCode)) {
-            log.warn("Voucher code '{}' already exists", normalizedCode);
+        // 6. Acquire Advisory Lock & Check Active/Upcoming Voucher Code Uniqueness
+        voucherRepository.acquireCodeLock(normalizedCode);
+        if (voucherRepository.existsActiveOrUpcomingByCode(normalizedCode, now)) {
+            log.warn("Active or upcoming voucher code '{}' already exists", normalizedCode);
             throw new BusinessException(ErrorCode.VOUCHER_CODE_ALREADY_EXISTS);
         }
 
@@ -148,7 +149,6 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
                 .usedCount(0)
                 .startDate(request.startDate())
                 .endDate(request.endDate())
-                .isActive(true)
                 .build();
 
         try {
@@ -247,8 +247,8 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.VOUCHER_NOT_FOUND));
 
         // 3. IDOR and Scope Check
-        if (voucher.getShop() == null || !voucher.getShop().getId().equals(shop.getId()) || voucher.getType() != VoucherType.SHOP || voucher.isDeleted()) {
-            log.warn("IDOR attempt, soft-deleted, or cross-shop voucher access: userId={}, shopId={}, voucherId={}", userId, shop.getId(), id);
+        if (voucher.getShop() == null || !voucher.getShop().getId().equals(shop.getId()) || voucher.getType() != VoucherType.SHOP) {
+            log.warn("IDOR attempt or cross-shop voucher access: userId={}, shopId={}, voucherId={}", userId, shop.getId(), id);
             throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
         }
 
@@ -283,8 +283,8 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
         Voucher voucher = voucherRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VOUCHER_NOT_FOUND));
 
-        if (voucher.getShop() == null || !voucher.getShop().getId().equals(shop.getId()) || voucher.getType() != VoucherType.SHOP || voucher.isDeleted()) {
-            log.warn("IDOR attempt, soft-deleted, or cross-shop voucher update: userId={}, shopId={}, voucherId={}", userId, shop.getId(), id);
+        if (voucher.getShop() == null || !voucher.getShop().getId().equals(shop.getId()) || voucher.getType() != VoucherType.SHOP) {
+            log.warn("IDOR attempt or cross-shop voucher update: userId={}, shopId={}, voucherId={}", userId, shop.getId(), id);
             throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
         }
 
@@ -302,8 +302,9 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
         }
 
         // 5. Determine and Validate Start Date according to state (UPCOMING vs ONGOING)
+        boolean isUpcoming = voucher.getStartDate().isAfter(now);
         LocalDateTime effectiveStartDate;
-        if (voucher.getStartDate().isAfter(now)) {
+        if (isUpcoming) {
             // Voucher is UPCOMING: Seller can change startDate
             effectiveStartDate = request.startDate() != null ? request.startDate() : voucher.getStartDate();
             LocalDateTime gracePeriodThreshold = now.minusMinutes(5);
@@ -321,7 +322,7 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
             throw new BusinessException(ErrorCode.INVALID_VOUCHER_DATES);
         }
 
-        // 6. Validate Discount Value & Cap
+        // 6. Validate Discount Value & Cap + Lock Core Discount Fields when ONGOING
         BigDecimal maxDiscountAmount = request.maxDiscountAmount();
         if (request.discountType() == DiscountType.PERCENTAGE) {
             if (request.discountValue().compareTo(BigDecimal.valueOf(100)) > 0) {
@@ -332,6 +333,20 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
             maxDiscountAmount = null; // Cap is only applicable to percentage discounts
         }
 
+        BigDecimal minOrderAmount = request.minOrderAmount() != null ? request.minOrderAmount() : BigDecimal.ZERO;
+        if (!isUpcoming) {
+            boolean isDiscountTypeChanged = voucher.getDiscountType() != request.discountType();
+            boolean isDiscountValueChanged = voucher.getDiscountValue().compareTo(request.discountValue()) != 0;
+            BigDecimal currentMinOrder = voucher.getMinOrderAmount() != null ? voucher.getMinOrderAmount() : BigDecimal.ZERO;
+            boolean isMinOrderChanged = currentMinOrder.compareTo(minOrderAmount) != 0;
+            boolean isMaxDiscountChanged = isBigDecimalDifferent(voucher.getMaxDiscountAmount(), maxDiscountAmount);
+
+            if (isDiscountTypeChanged || isDiscountValueChanged || isMinOrderChanged || isMaxDiscountChanged) {
+                log.warn("Shop voucher id={} is ONGOING. Core discount modifications are rejected.", id);
+                throw new BusinessException(ErrorCode.CANNOT_MODIFY_CORE_DISCOUNT);
+            }
+        }
+
         // 7. Validate Usage Limits
         if (request.usageLimit() != null) {
             if (request.usageLimit() < request.usageLimitPerUser()) {
@@ -339,19 +354,23 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
                 throw new BusinessException(ErrorCode.INVALID_USAGE_LIMIT);
             }
             int currentUsedCount = voucher.getUsedCount() != null ? voucher.getUsedCount() : 0;
-            if (request.usageLimit() < currentUsedCount) {
-                log.warn("Usage limit {} cannot be less than currently used count {}", request.usageLimit(), currentUsedCount);
+            int currentReservedCount = voucher.getReservedCount() != null ? voucher.getReservedCount() : 0;
+            int currentCommittedCount = currentUsedCount + currentReservedCount;
+            if (request.usageLimit() < currentCommittedCount) {
+                log.warn("Usage limit {} cannot be less than current committed count {} (used={}, reserved={})",
+                        request.usageLimit(), currentCommittedCount, currentUsedCount, currentReservedCount);
                 throw new BusinessException(ErrorCode.USAGE_LIMIT_LESS_THAN_USED);
             }
         }
 
         // 8. Update Entity fields
-        BigDecimal minOrderAmount = request.minOrderAmount() != null ? request.minOrderAmount() : BigDecimal.ZERO;
         voucher.setName(request.name().trim());
-        voucher.setDiscountType(request.discountType());
-        voucher.setDiscountValue(request.discountValue());
-        voucher.setMinOrderAmount(minOrderAmount);
-        voucher.setMaxDiscountAmount(maxDiscountAmount);
+        if (isUpcoming) {
+            voucher.setDiscountType(request.discountType());
+            voucher.setDiscountValue(request.discountValue());
+            voucher.setMinOrderAmount(minOrderAmount);
+            voucher.setMaxDiscountAmount(maxDiscountAmount);
+        }
         voucher.setUsageLimit(request.usageLimit());
         voucher.setUsageLimitPerUser(request.usageLimitPerUser());
         voucher.setStartDate(effectiveStartDate);
@@ -365,8 +384,8 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public ShopVoucherDetailResponse updateShopVoucherStatus(UUID userId, UUID id, UpdateShopVoucherStatusRequest request) {
-        log.info("Processing updateShopVoucherStatus for userId={}, voucherId={}, isActive={}", userId, id, request.isActive());
+    public ShopVoucherDetailResponse endShopVoucherNow(UUID userId, UUID id) {
+        log.info("Processing endShopVoucherNow for userId={}, voucherId={}", userId, id);
 
         // 1. Validate Seller and Shop
         Seller seller = sellerRepository.findByUserId(userId)
@@ -377,11 +396,11 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
 
         // Gatekeeper check: Shop status (BR-07)
         if (shop.getStatus() == ShopStatus.PAUSED) {
-            log.warn("Shop {} is PAUSED. Rejecting voucher status update.", shop.getId());
+            log.warn("Shop {} is PAUSED. Rejecting endShopVoucherNow.", shop.getId());
             throw new BusinessException(ErrorCode.SHOP_IS_PAUSED);
         }
         if (shop.getStatus() != ShopStatus.ACTIVE) {
-            log.warn("Shop {} status {} is not active. Rejecting voucher status update.", shop.getId(), shop.getStatus());
+            log.warn("Shop {} status {} is not active. Rejecting endShopVoucherNow.", shop.getId(), shop.getStatus());
             throw new BusinessException(ErrorCode.SHOP_NOT_ACTIVE);
         }
 
@@ -389,25 +408,26 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
         Voucher voucher = voucherRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VOUCHER_NOT_FOUND));
 
-        if (voucher.getShop() == null || !voucher.getShop().getId().equals(shop.getId()) || voucher.getType() != VoucherType.SHOP || voucher.isDeleted()) {
-            log.warn("IDOR attempt, soft-deleted, or cross-shop voucher status update: userId={}, shopId={}, voucherId={}", userId, shop.getId(), id);
+        if (voucher.getShop() == null || !voucher.getShop().getId().equals(shop.getId()) || voucher.getType() != VoucherType.SHOP) {
+            log.warn("IDOR attempt or cross-shop voucher end: userId={}, shopId={}, voucherId={}", userId, shop.getId(), id);
             throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
         }
 
-        // 3. Lifecycle State Check (BR-16): Expired vouchers are immutable
+        // 3. Lifecycle State Check: Only ONGOING vouchers can be ended early
         LocalDateTime now = LocalDateTime.now();
         if (voucher.getEndDate().isBefore(now)) {
-            log.warn("Voucher {} has already expired at {}. Rejecting status update.", id, voucher.getEndDate());
+            log.warn("Voucher {} has already expired at {}. Rejecting endShopVoucherNow.", id, voucher.getEndDate());
             throw new BusinessException(ErrorCode.VOUCHER_ALREADY_EXPIRED);
         }
-
-        // 4. Update status
-        if (request.isActive() != null) {
-            voucher.setActive(request.isActive());
+        if (voucher.getStartDate().isAfter(now)) {
+            log.warn("Voucher {} is UPCOMING (startDate={}). Rejecting endShopVoucherNow.", id, voucher.getStartDate());
+            throw new BusinessException(ErrorCode.VOUCHER_NOT_ONGOING);
         }
+
+        // 4. Expire immediately
+        voucher.setEndDate(now.minusSeconds(1));
         voucher = voucherRepository.save(voucher);
-        log.info("Successfully updated shop voucher status id={}, code='{}', isActive={} for shopId={}",
-                voucher.getId(), voucher.getCode(), voucher.isActive(), shop.getId());
+        log.info("Successfully ended shop voucher id={}, code='{}' early for shopId={}", voucher.getId(), voucher.getCode(), shop.getId());
 
         return ShopVoucherDetailResponse.from(voucher, now);
     }
@@ -438,33 +458,40 @@ public class SellerVoucherServiceImpl implements SellerVoucherService {
         Voucher voucher = voucherRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VOUCHER_NOT_FOUND));
 
-        if (voucher.getShop() == null || !voucher.getShop().getId().equals(shop.getId()) || voucher.getType() != VoucherType.SHOP || voucher.isDeleted()) {
-            log.warn("IDOR attempt, soft-deleted, or cross-shop voucher deletion: userId={}, shopId={}, voucherId={}", userId, shop.getId(), id);
+        if (voucher.getShop() == null || !voucher.getShop().getId().equals(shop.getId()) || voucher.getType() != VoucherType.SHOP) {
+            log.warn("IDOR attempt or cross-shop voucher deletion: userId={}, shopId={}, voucherId={}", userId, shop.getId(), id);
             throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
         }
 
-        // 3. Active Reservation Invariant Check (BR-16B)
+        // 3. Only UPCOMING vouchers can be deleted (hard delete only)
+        LocalDateTime now = LocalDateTime.now();
+        if (voucher.getStartDate() == null || !voucher.getStartDate().isAfter(now)) {
+            log.warn("Voucher {} is not UPCOMING (startDate={}). Rejecting deletion.", id, voucher.getStartDate());
+            throw new BusinessException(ErrorCode.VOUCHER_CANNOT_DELETE_NON_UPCOMING);
+        }
+
+        // 4. Active Reservation Invariant Check (Defense-in-depth)
         int safeReservedCount = voucher.getReservedCount() != null ? voucher.getReservedCount() : 0;
         if (safeReservedCount > 0) {
             log.warn("Voucher {} has active reservations (reservedCount={}). Rejecting deletion.", id, safeReservedCount);
             throw new BusinessException(ErrorCode.VOUCHER_HAS_ACTIVE_RESERVATIONS);
         }
 
-        // 4. Safe Deletion: Hard delete if unused (usedCount == 0), Soft delete if already used (usedCount > 0)
-        int safeUsedCount = voucher.getUsedCount() != null ? voucher.getUsedCount() : 0;
-        if (safeUsedCount == 0) {
-            voucherRepository.delete(voucher);
-            log.info("Successfully hard-deleted unused shop voucher id={}, code='{}' for shopId={}", id, voucher.getCode(), shop.getId());
-        } else {
-            voucher.setDeleted(true);
-            voucher.setActive(false);
-            voucher.setDeletedAt(LocalDateTime.now());
-            voucherRepository.save(voucher);
-            log.info("Successfully soft-deleted used shop voucher id={}, code='{}' (usedCount={}) for shopId={}", id, voucher.getCode(), safeUsedCount, shop.getId());
-        }
+        voucherRepository.delete(voucher);
+        log.info("Successfully hard-deleted upcoming shop voucher id={}, code='{}' for shopId={}", id, voucher.getCode(), shop.getId());
     }
 
     public static VoucherStatus computeStatus(Voucher voucher, LocalDateTime now) {
         return ShopVoucherResponse.computeStatus(voucher, now);
+    }
+
+    private boolean isBigDecimalDifferent(BigDecimal a, BigDecimal b) {
+        if (a == null && b == null) {
+            return false;
+        }
+        if (a == null || b == null) {
+            return true;
+        }
+        return a.compareTo(b) != 0;
     }
 }

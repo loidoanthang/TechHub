@@ -30,7 +30,6 @@ public record ShopVoucherDetailResponse(
     Double redemptionRate,
     LocalDateTime startDate,
     LocalDateTime endDate,
-    boolean isActive,
     VoucherStatus status,
     LocalDateTime createdAt,
     LocalDateTime updatedAt
@@ -73,7 +72,6 @@ public record ShopVoucherDetailResponse(
             redemptionRate,
             voucher.getStartDate(),
             voucher.getEndDate(),
-            voucher.isActive(),
             ShopVoucherResponse.computeStatus(voucher, effectiveNow),
             voucher.getCreatedAt(),
             voucher.getUpdatedAt()

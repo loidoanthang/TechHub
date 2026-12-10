@@ -5,7 +5,6 @@ import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.voucher.dto.request.CreatePlatformVoucherRequest;
 import com.techhub.modules.voucher.dto.request.UpdatePlatformVoucherRequest;
-import com.techhub.modules.voucher.dto.request.UpdatePlatformVoucherStatusRequest;
 import com.techhub.modules.voucher.dto.response.AdminVoucherDetailResponse;
 import com.techhub.modules.voucher.dto.response.AdminVoucherResponse;
 import com.techhub.modules.voucher.dto.response.PlatformVoucherResponse;
@@ -108,9 +107,10 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
             throw new BusinessException(ErrorCode.INVALID_USAGE_LIMIT);
         }
 
-        // 5. Check Duplicate Voucher Code
-        if (voucherRepository.existsByCode(normalizedCode)) {
-            log.warn("Voucher code '{}' already exists", normalizedCode);
+        // 5. Acquire Advisory Lock & Check Active/Upcoming Voucher Code Uniqueness
+        voucherRepository.acquireCodeLock(normalizedCode);
+        if (voucherRepository.existsActiveOrUpcomingByCode(normalizedCode, now)) {
+            log.warn("Active or upcoming voucher code '{}' already exists", normalizedCode);
             throw new BusinessException(ErrorCode.VOUCHER_CODE_ALREADY_EXISTS);
         }
 
@@ -138,8 +138,6 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
                 .usedCount(0)
                 .startDate(request.startDate())
                 .endDate(request.endDate())
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         try {
@@ -213,11 +211,6 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
         Voucher voucher = voucherRepository.findWithShopById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VOUCHER_NOT_FOUND));
 
-        if (voucher.isDeleted()) {
-            log.warn("Attempt to access soft-deleted voucher id={}", id);
-            throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
-        }
-
         LocalDateTime now = LocalDateTime.now();
         return AdminVoucherDetailResponse.from(voucher, now);
     }
@@ -239,11 +232,6 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
 
         Voucher voucher = voucherRepository.findWithShopById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VOUCHER_NOT_FOUND));
-
-        if (voucher.isDeleted()) {
-            log.warn("Attempt to update soft-deleted voucher id={}", id);
-            throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
-        }
 
         if (voucher.getType() != VoucherType.PLATFORM) {
             log.warn("Attempt to update non-platform voucher id={} of type={}", id, voucher.getType());
@@ -274,8 +262,11 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
         int safeReservedCount = voucher.getReservedCount() != null ? voucher.getReservedCount() : 0;
         int currentCommittedCount = safeUsedCount + safeReservedCount;
 
-        // If usedCount > 0, core discount fields CANNOT be modified
-        if (safeUsedCount > 0) {
+        // Determine lifecycle state (UPCOMING vs ONGOING)
+        boolean isUpcoming = voucher.getStartDate() != null && voucher.getStartDate().isAfter(now);
+
+        // If ONGOING, core discount fields CANNOT be modified (even if usedCount == 0)
+        if (!isUpcoming) {
             boolean isDiscountTypeChanged = voucher.getDiscountType() != request.discountType();
             boolean isDiscountValueChanged = voucher.getDiscountValue().compareTo(request.discountValue()) != 0;
             BigDecimal currentMinOrder = voucher.getMinOrderAmount() != null ? voucher.getMinOrderAmount() : BigDecimal.ZERO;
@@ -284,7 +275,7 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
             boolean isMaxDiscountChanged = isBigDecimalDifferent(voucher.getMaxDiscountAmount(), effectiveMaxDiscount);
 
             if (isDiscountTypeChanged || isDiscountValueChanged || isMinOrderChanged || isMaxDiscountChanged) {
-                log.warn("Voucher id={} has usedCount={}. Core discount modifications are rejected.", id, safeUsedCount);
+                log.warn("Platform voucher id={} is ONGOING. Core discount modifications are rejected.", id);
                 throw new BusinessException(ErrorCode.CANNOT_MODIFY_CORE_DISCOUNT);
             }
         }
@@ -303,7 +294,6 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
         }
 
         // Date validation according to lifecycle (UPCOMING vs ONGOING)
-        boolean isUpcoming = voucher.getStartDate() != null && voucher.getStartDate().isAfter(now);
         if (isUpcoming) {
             LocalDateTime newStartDate = request.startDate() != null ? request.startDate() : voucher.getStartDate();
             if (newStartDate.isBefore(now.minusMinutes(5))) {
@@ -325,7 +315,7 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
 
         // Apply mutations
         voucher.setName(request.name().trim());
-        if (safeUsedCount == 0) {
+        if (isUpcoming) {
             voucher.setDiscountType(request.discountType());
             voucher.setDiscountValue(request.discountValue());
             voucher.setMinOrderAmount(request.minOrderAmount() != null ? request.minOrderAmount() : BigDecimal.ZERO);
@@ -343,53 +333,38 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AdminVoucherDetailResponse updatePlatformVoucherStatus(UUID id, UpdatePlatformVoucherStatusRequest request) {
-        log.info("Processing updatePlatformVoucherStatus for voucherId={}", id);
+    public AdminVoucherDetailResponse endPlatformVoucherNow(UUID id) {
+        log.info("Processing endPlatformVoucherNow for voucherId={}", id);
 
         if (id == null) {
-            log.warn("Attempt to update voucher status with null id");
+            log.warn("Attempt to end platform voucher with null id");
             throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
-        }
-
-        if (request == null || request.isActive() == null) {
-            log.warn("Attempt to update voucher status with null request or null isActive");
-            throw new BusinessException(ErrorCode.INVALID_INPUT_DATA);
         }
 
         Voucher voucher = voucherRepository.findWithShopById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VOUCHER_NOT_FOUND));
 
-        if (voucher.isDeleted()) {
-            log.warn("Attempt to update soft-deleted voucher id={}", id);
-            throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
-        }
-
         if (voucher.getType() != VoucherType.PLATFORM) {
-            log.warn("Attempt to update non-platform voucher id={} of type={}", id, voucher.getType());
+            log.warn("Attempt to end non-platform voucher id={} of type={}", id, voucher.getType());
             throw new BusinessException(ErrorCode.INVALID_VOUCHER_TYPE);
         }
 
         LocalDateTime now = LocalDateTime.now();
-
-        // Check if voucher has already expired
         if (voucher.getEndDate() != null && voucher.getEndDate().isBefore(now)) {
-            log.warn("Voucher id={} has already expired at {}. Rejecting status update.", id, voucher.getEndDate());
+            log.warn("Platform voucher id={} has already expired at {}. Rejecting endPlatformVoucherNow.", id, voucher.getEndDate());
             throw new BusinessException(ErrorCode.VOUCHER_ALREADY_EXPIRED);
         }
-
-        // Idempotent check: if current state matches target state, no-op return
-        if (voucher.isActive() == request.isActive()) {
-            log.info("Platform voucher id={} is already isActive={}. Idempotent return.", id, request.isActive());
-            return AdminVoucherDetailResponse.from(voucher, now);
+        if (voucher.getStartDate() == null || voucher.getStartDate().isAfter(now)) {
+            log.warn("Platform voucher id={} is not ONGOING (startDate={}). Rejecting endPlatformVoucherNow.", id, voucher.getStartDate());
+            throw new BusinessException(ErrorCode.VOUCHER_NOT_ONGOING);
         }
 
-        voucher.setActive(request.isActive());
+        voucher.setEndDate(now.minusSeconds(1));
         voucher = voucherRepository.saveAndFlush(voucher);
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String operator = (auth != null && auth.getName() != null) ? auth.getName() : "ANONYMOUS/SYSTEM";
-        log.info("Successfully updated platform voucher status id={}, code={}, isActive={} by operator={}",
-                voucher.getId(), voucher.getCode(), voucher.isActive(), operator);
+        log.info("Successfully ended platform voucher id={}, code='{}' early by operator={}", voucher.getId(), voucher.getCode(), operator);
 
         return AdminVoucherDetailResponse.from(voucher, now);
     }
@@ -407,14 +382,15 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
         Voucher voucher = voucherRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.VOUCHER_NOT_FOUND));
 
-        if (voucher.isDeleted()) {
-            log.warn("Attempt to delete already soft-deleted voucher id={}", id);
-            throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
-        }
-
         if (voucher.getType() != VoucherType.PLATFORM) {
             log.warn("Attempt to delete non-platform voucher id={} of type={}", id, voucher.getType());
             throw new BusinessException(ErrorCode.INVALID_VOUCHER_TYPE);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (voucher.getStartDate() == null || !voucher.getStartDate().isAfter(now)) {
+            log.warn("Platform voucher {} is not UPCOMING (startDate={}). Rejecting deletion.", id, voucher.getStartDate());
+            throw new BusinessException(ErrorCode.VOUCHER_CANNOT_DELETE_NON_UPCOMING);
         }
 
         int safeReservedCount = voucher.getReservedCount() != null ? voucher.getReservedCount() : 0;
@@ -426,19 +402,9 @@ public class AdminVoucherServiceImpl implements AdminVoucherService {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String operator = (auth != null && auth.getName() != null) ? auth.getName() : "ANONYMOUS/SYSTEM";
 
-        int safeUsedCount = voucher.getUsedCount() != null ? voucher.getUsedCount() : 0;
-        if (safeUsedCount == 0) {
-            voucherRepository.delete(voucher);
-            log.info("Successfully hard-deleted unused platform voucher id={}, code='{}' by operator={}",
-                    id, voucher.getCode(), operator);
-        } else {
-            voucher.setDeleted(true);
-            voucher.setActive(false);
-            voucher.setDeletedAt(LocalDateTime.now());
-            voucherRepository.save(voucher);
-            log.info("Successfully soft-deleted used platform voucher id={}, code='{}' by operator={}",
-                    id, voucher.getCode(), operator);
-        }
+        voucherRepository.delete(voucher);
+        log.info("Successfully hard-deleted upcoming platform voucher id={}, code='{}' by operator={}",
+                id, voucher.getCode(), operator);
     }
 
     private boolean isBigDecimalDifferent(BigDecimal a, BigDecimal b) {

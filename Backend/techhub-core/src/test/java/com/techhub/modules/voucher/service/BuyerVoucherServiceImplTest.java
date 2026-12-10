@@ -58,8 +58,6 @@ class BuyerVoucherServiceImplTest {
                 .reservedCount(0)
                 .startDate(LocalDateTime.now().minusDays(2))
                 .endDate(LocalDateTime.now().plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         productVoucher = Voucher.builder()
@@ -78,8 +76,6 @@ class BuyerVoucherServiceImplTest {
                 .reservedCount(0)
                 .startDate(LocalDateTime.now().minusDays(2))
                 .endDate(LocalDateTime.now().plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         megaVoucher = Voucher.builder()
@@ -98,8 +94,6 @@ class BuyerVoucherServiceImplTest {
                 .reservedCount(0)
                 .startDate(LocalDateTime.now().minusDays(2))
                 .endDate(LocalDateTime.now().plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
     }
 
@@ -123,8 +117,6 @@ class BuyerVoucherServiceImplTest {
         assertEquals(VoucherAppliesTo.SHIPPING_FEE, res1.appliesTo());
         assertTrue(res1.isEligible());
         assertEquals(BigDecimal.valueOf(30000), res1.estimatedDiscount());
-        assertEquals(BigDecimal.ZERO, res1.upsellRemainingAmount());
-        assertNull(res1.ineligibilityReason());
 
         // Voucher 2: Product discount - Eligible
         CartPlatformVoucherResponse res2 = results.get(1);
@@ -132,17 +124,12 @@ class BuyerVoucherServiceImplTest {
         assertEquals(VoucherAppliesTo.PRODUCT, res2.appliesTo());
         assertTrue(res2.isEligible());
         assertEquals(BigDecimal.valueOf(40000), res2.estimatedDiscount());
-        assertEquals(BigDecimal.ZERO, res2.upsellRemainingAmount());
-        assertNull(res2.ineligibilityReason());
 
         // Voucher 3: Mega - Ineligible (50tr > 45.6tr)
         CartPlatformVoucherResponse res3 = results.get(2);
         assertEquals("TECHHUBMEGA1M", res3.code());
         assertFalse(res3.isEligible());
         assertEquals(BigDecimal.ZERO, res3.estimatedDiscount());
-        assertEquals(BigDecimal.valueOf(4400000), res3.upsellRemainingAmount());
-        assertNotNull(res3.ineligibilityReason());
-        assertTrue(res3.ineligibilityReason().contains("Mua thêm 4.400.000₫ để dùng mã này"));
     }
 
     @Test
@@ -187,8 +174,6 @@ class BuyerVoucherServiceImplTest {
         assertEquals(2, results.size());
         assertNull(results.get(0).isEligible());
         assertNull(results.get(0).estimatedDiscount());
-        assertNull(results.get(0).upsellRemainingAmount());
-        assertNull(results.get(0).ineligibilityReason());
     }
 
     @Test
@@ -229,8 +214,6 @@ class BuyerVoucherServiceImplTest {
                 .reservedCount(0)
                 .startDate(LocalDateTime.now().minusDays(1))
                 .endDate(LocalDateTime.now().plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         when(voucherRepository.findAvailablePlatformVouchers(eq(null), any(LocalDateTime.class)))
@@ -260,7 +243,6 @@ class BuyerVoucherServiceImplTest {
         CartPlatformVoucherResponse res = results.get(0);
         assertFalse(res.isEligible());
         assertEquals(BigDecimal.ZERO, res.estimatedDiscount());
-        assertEquals(BigDecimal.valueOf(500000), res.upsellRemainingAmount());
     }
 
     @Test
@@ -295,8 +277,6 @@ class BuyerVoucherServiceImplTest {
                 .reservedCount(0)
                 .startDate(LocalDateTime.now().minusDays(1))
                 .endDate(LocalDateTime.now().plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         when(voucherRepository.findAvailablePlatformVouchers(eq(null), any(LocalDateTime.class)))

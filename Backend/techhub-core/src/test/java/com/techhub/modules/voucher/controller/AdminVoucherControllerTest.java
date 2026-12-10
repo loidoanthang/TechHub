@@ -4,7 +4,6 @@ import com.techhub.common.ApiResponse;
 import com.techhub.common.PageResponse;
 import com.techhub.modules.voucher.dto.request.CreatePlatformVoucherRequest;
 import com.techhub.modules.voucher.dto.request.UpdatePlatformVoucherRequest;
-import com.techhub.modules.voucher.dto.request.UpdatePlatformVoucherStatusRequest;
 import com.techhub.modules.voucher.dto.response.AdminVoucherDetailResponse;
 import com.techhub.modules.voucher.dto.response.AdminVoucherResponse;
 import com.techhub.modules.voucher.dto.response.PlatformVoucherResponse;
@@ -123,7 +122,6 @@ class AdminVoucherControllerTest {
                 0,
                 request.startDate(),
                 request.endDate(),
-                true,
                 VoucherStatus.UPCOMING,
                 LocalDateTime.now()
         );
@@ -342,8 +340,6 @@ class AdminVoucherControllerTest {
                 12,
                 LocalDateTime.now().minusDays(1),
                 LocalDateTime.now().plusDays(5),
-                true,
-                false,
                 VoucherStatus.ONGOING,
                 LocalDateTime.now().minusDays(2)
         );
@@ -444,7 +440,6 @@ class AdminVoucherControllerTest {
                 "Người bán tự chi trả 100% ngân sách khuyến mãi",
                 LocalDateTime.now().minusDays(2),
                 LocalDateTime.now().plusDays(5),
-                true,
                 VoucherStatus.ONGOING,
                 LocalDateTime.now().minusDays(3),
                 LocalDateTime.now().minusDays(1)
@@ -519,7 +514,6 @@ class AdminVoucherControllerTest {
                 "Sàn TechHub tài trợ 100% ngân sách khuyến mãi",
                 request.startDate(),
                 request.endDate(),
-                true,
                 VoucherStatus.UPCOMING,
                 LocalDateTime.now().minusDays(1),
                 LocalDateTime.now()
@@ -707,86 +701,6 @@ class AdminVoucherControllerTest {
     }
 
     @Test
-    @DisplayName("Kiểm tra method annotations cho updatePlatformVoucherStatus: @PatchMapping(\"/{id}/status\")")
-    void testMethodAnnotations_UpdatePlatformVoucherStatus() throws NoSuchMethodException {
-        Method method = AdminVoucherController.class.getMethod("updatePlatformVoucherStatus", UUID.class, UpdatePlatformVoucherStatusRequest.class);
-        assertTrue(method.isAnnotationPresent(PatchMapping.class));
-        PatchMapping mapping = method.getAnnotation(PatchMapping.class);
-        assertArrayEquals(new String[]{"/{id}/status"}, mapping.value());
-    }
-
-    @Test
-    @DisplayName("updatePlatformVoucherStatus: Gọi service thành công và trả về ApiResponse 200 OK")
-    void testUpdatePlatformVoucherStatus_Success() {
-        UUID voucherId = UUID.randomUUID();
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false);
-
-        AdminVoucherDetailResponse mockDetail = new AdminVoucherDetailResponse(
-                voucherId,
-                "SUMMER50K",
-                "Mã giảm giá hè 2026",
-                VoucherType.PLATFORM,
-                VoucherAppliesTo.PRODUCT,
-                DiscountType.FIXED_AMOUNT,
-                BigDecimal.valueOf(50000),
-                BigDecimal.valueOf(300000),
-                null,
-                1000,
-                2,
-                15,
-                142,
-                843,
-                14.20,
-                null,
-                null,
-                null,
-                null,
-                "TECHHUB_PLATFORM",
-                "Sàn TechHub tài trợ 100% chiết khấu ngân sách (BR-16D)",
-                LocalDateTime.now().minusDays(5),
-                LocalDateTime.now().plusDays(10),
-                false,
-                VoucherStatus.DISABLED,
-                LocalDateTime.now().minusDays(10),
-                LocalDateTime.now()
-        );
-
-        when(adminVoucherService.updatePlatformVoucherStatus(voucherId, request)).thenReturn(mockDetail);
-
-        ApiResponse<AdminVoucherDetailResponse> response = adminVoucherController.updatePlatformVoucherStatus(voucherId, request);
-
-        assertNotNull(response);
-        assertTrue(response.isSuccess());
-        assertEquals("Platform voucher status updated successfully", response.getMessage());
-        assertNotNull(response.getData());
-        assertEquals(voucherId, response.getData().id());
-        assertFalse(response.getData().isActive());
-        assertEquals(VoucherStatus.DISABLED, response.getData().status());
-
-        verify(adminVoucherService, times(1)).updatePlatformVoucherStatus(voucherId, request);
-    }
-
-    @Test
-    @DisplayName("Bean Validation: UpdatePlatformVoucherStatusRequest hợp lệ không có violation nào")
-    void testUpdatePlatformVoucherStatusValidation_Valid() {
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(true);
-        Set<ConstraintViolation<UpdatePlatformVoucherStatusRequest>> violations = validator.validate(request);
-        assertTrue(violations.isEmpty());
-
-        UpdatePlatformVoucherStatusRequest requestFalse = new UpdatePlatformVoucherStatusRequest(false);
-        violations = validator.validate(requestFalse);
-        assertTrue(violations.isEmpty());
-    }
-
-    @Test
-    @DisplayName("Bean Validation: UpdatePlatformVoucherStatusRequest có isActive null sinh violation")
-    void testUpdatePlatformVoucherStatusValidation_NullIsActive() {
-        UpdatePlatformVoucherStatusRequest invalidRequest = new UpdatePlatformVoucherStatusRequest(null);
-        Set<ConstraintViolation<UpdatePlatformVoucherStatusRequest>> violations = validator.validate(invalidRequest);
-        assertFalse(violations.isEmpty());
-    }
-
-    @Test
     @DisplayName("Kiểm tra method annotations cho deletePlatformVoucher: @DeleteMapping(\"/{id}\")")
     void testMethodAnnotations_DeletePlatformVoucher() throws NoSuchMethodException {
         Method method = AdminVoucherController.class.getMethod("deletePlatformVoucher", UUID.class);
@@ -809,5 +723,34 @@ class AdminVoucherControllerTest {
         assertNull(response.getData());
 
         verify(adminVoucherService, times(1)).deletePlatformVoucher(voucherId);
+    }
+
+    @Test
+    @DisplayName("endPlatformVoucherNow: Gọi PATCH /{id}/end thành công và kiểm tra Annotations")
+    void testEndPlatformVoucherNow_Success() throws NoSuchMethodException {
+        UUID voucherId = UUID.randomUUID();
+        AdminVoucherDetailResponse mockDetail = new AdminVoucherDetailResponse(
+                voucherId, "PLAT50K", "Platform Voucher",
+                VoucherType.PLATFORM, VoucherAppliesTo.PRODUCT, DiscountType.FIXED_AMOUNT,
+                BigDecimal.valueOf(50000), BigDecimal.valueOf(200000), null,
+                100, 1, 0, 10, 90, 10.0,
+                null, null, null, null,
+                "TECHHUB_PLATFORM", "Sàn TechHub tài trợ 100% chiết khấu ngân sách (BR-16D)",
+                LocalDateTime.now().minusDays(1), LocalDateTime.now().minusSeconds(1),
+                VoucherStatus.EXPIRED, LocalDateTime.now().minusDays(2), LocalDateTime.now()
+        );
+        when(adminVoucherService.endPlatformVoucherNow(voucherId)).thenReturn(mockDetail);
+
+        ApiResponse<AdminVoucherDetailResponse> response = adminVoucherController.endPlatformVoucherNow(voucherId);
+
+        assertNotNull(response);
+        assertTrue(response.isSuccess());
+        assertEquals("Platform voucher ended successfully", response.getMessage());
+        assertEquals(VoucherStatus.EXPIRED, response.getData().status());
+        verify(adminVoucherService, times(1)).endPlatformVoucherNow(voucherId);
+
+        Method method = AdminVoucherController.class.getMethod("endPlatformVoucherNow", UUID.class);
+        assertTrue(method.isAnnotationPresent(PatchMapping.class));
+        assertArrayEquals(new String[]{"/{id}/end"}, method.getAnnotation(PatchMapping.class).value());
     }
 }

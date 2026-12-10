@@ -23,8 +23,17 @@ import com.techhub.modules.voucher.entity.Voucher;
 
 @Repository
 public interface VoucherRepository extends JpaRepository<Voucher, UUID>, JpaSpecificationExecutor<Voucher> {
-    boolean existsByCode(String code);
-    Optional<Voucher> findByCode(String code);
+    @Query(value = "SELECT pg_advisory_xact_lock(hashtext(:code))", nativeQuery = true)
+    void acquireCodeLock(@Param("code") String code);
+
+    @Query("""
+        SELECT COUNT(v) > 0 FROM Voucher v
+        WHERE v.code = :code
+          AND v.endDate >= :now
+    """)
+    boolean existsActiveOrUpcomingByCode(@Param("code") String code, @Param("now") LocalDateTime now);
+
+    Optional<Voucher> findFirstByCodeOrderByCreatedAtDesc(String code);
 
     @Override
     @EntityGraph(attributePaths = {"shop"})
@@ -46,8 +55,6 @@ public interface VoucherRepository extends JpaRepository<Voucher, UUID>, JpaSpec
         SELECT v FROM Voucher v
         WHERE v.shop.id = :shopId
           AND v.type = com.techhub.modules.voucher.enums.VoucherType.SHOP
-          AND v.isDeleted = false
-          AND v.isActive = true
           AND v.startDate <= :now
           AND v.endDate >= :now
           AND (v.usageLimit IS NULL OR (COALESCE(v.usedCount, 0) + COALESCE(v.reservedCount, 0)) < v.usageLimit)
@@ -59,8 +66,6 @@ public interface VoucherRepository extends JpaRepository<Voucher, UUID>, JpaSpec
         SELECT v FROM Voucher v
         WHERE v.type = com.techhub.modules.voucher.enums.VoucherType.PLATFORM
           AND v.shop IS NULL
-          AND v.isDeleted = false
-          AND v.isActive = true
           AND v.startDate <= :now
           AND v.endDate >= :now
           AND (v.usageLimit IS NULL OR (COALESCE(v.usedCount, 0) + COALESCE(v.reservedCount, 0)) < v.usageLimit)

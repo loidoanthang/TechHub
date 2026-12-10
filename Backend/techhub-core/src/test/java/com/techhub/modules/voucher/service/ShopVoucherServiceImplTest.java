@@ -92,8 +92,6 @@ class ShopVoucherServiceImplTest {
                 .reservedCount(0)
                 .startDate(LocalDateTime.now().minusDays(2))
                 .endDate(LocalDateTime.now().plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         ineligibleVoucher = Voucher.builder()
@@ -112,8 +110,6 @@ class ShopVoucherServiceImplTest {
                 .reservedCount(0)
                 .startDate(LocalDateTime.now().minusDays(2))
                 .endDate(LocalDateTime.now().plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
     }
 
@@ -135,17 +131,12 @@ class ShopVoucherServiceImplTest {
         assertEquals("LAPTOP50K", res1.code());
         assertTrue(res1.isEligible());
         assertEquals(BigDecimal.valueOf(50000), res1.estimatedDiscount());
-        assertEquals(BigDecimal.ZERO, res1.upsellRemainingAmount());
-        assertNull(res1.ineligibilityReason());
 
         // Voucher 2: Ineligible
         CartShopVoucherResponse res2 = results.get(1);
         assertEquals("VIP1000K", res2.code());
         assertFalse(res2.isEligible());
-        assertEquals(BigDecimal.ZERO, res2.estimatedDiscount());
-        assertEquals(BigDecimal.valueOf(4400000), res2.upsellRemainingAmount()); // 50tr - 45.6tr = 4.4tr
-        assertNotNull(res2.ineligibilityReason());
-        assertTrue(res2.ineligibilityReason().contains("Mua thêm 4.400.000₫ để dùng mã này"));
+        assertEquals(BigDecimal.ZERO, res2.estimatedDiscount()); // 50tr - 45.6tr = 4.4tr
     }
 
     @Test
@@ -180,8 +171,6 @@ class ShopVoucherServiceImplTest {
         CartShopVoucherResponse res = results.get(0);
         assertNull(res.isEligible());
         assertNull(res.estimatedDiscount());
-        assertNull(res.upsellRemainingAmount());
-        assertNull(res.ineligibilityReason());
     }
 
     @Test
@@ -302,7 +291,6 @@ class ShopVoucherServiceImplTest {
         CartShopVoucherResponse res = results.get(0);
         assertFalse(res.isEligible());
         assertEquals(BigDecimal.ZERO, res.estimatedDiscount());
-        assertEquals(BigDecimal.valueOf(200000), res.upsellRemainingAmount());
     }
 
     @Test
@@ -324,8 +312,6 @@ class ShopVoucherServiceImplTest {
                 .reservedCount(0)
                 .startDate(LocalDateTime.now().minusDays(1))
                 .endDate(LocalDateTime.now().plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         when(sellerRepository.findBySellerName("laptop-hadong")).thenReturn(Optional.of(sampleSeller));

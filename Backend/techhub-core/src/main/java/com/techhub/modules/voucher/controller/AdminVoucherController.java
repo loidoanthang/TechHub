@@ -4,7 +4,6 @@ import com.techhub.common.ApiResponse;
 import com.techhub.common.PageResponse;
 import com.techhub.modules.voucher.dto.request.CreatePlatformVoucherRequest;
 import com.techhub.modules.voucher.dto.request.UpdatePlatformVoucherRequest;
-import com.techhub.modules.voucher.dto.request.UpdatePlatformVoucherStatusRequest;
 import com.techhub.modules.voucher.dto.response.AdminVoucherDetailResponse;
 import com.techhub.modules.voucher.dto.response.AdminVoucherResponse;
 import com.techhub.modules.voucher.dto.response.PlatformVoucherResponse;
@@ -74,13 +73,10 @@ public class AdminVoucherController {
         return ApiResponse.success(response, "Platform voucher updated successfully", null);
     }
 
-    @PatchMapping("/{id}/status")
-    public ApiResponse<AdminVoucherDetailResponse> updatePlatformVoucherStatus(
-            @PathVariable UUID id,
-            @Valid @RequestBody UpdatePlatformVoucherStatusRequest request
-    ) {
-        AdminVoucherDetailResponse response = adminVoucherService.updatePlatformVoucherStatus(id, request);
-        return ApiResponse.success(response, "Platform voucher status updated successfully", null);
+    @PatchMapping("/{id}/end")
+    public ApiResponse<AdminVoucherDetailResponse> endPlatformVoucherNow(@PathVariable UUID id) {
+        AdminVoucherDetailResponse response = adminVoucherService.endPlatformVoucherNow(id);
+        return ApiResponse.success(response, "Platform voucher ended successfully", null);
     }
 
     @DeleteMapping("/{id}")

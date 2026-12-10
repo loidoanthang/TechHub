@@ -48,9 +48,7 @@ class VoucherControllerTest {
                 LocalDateTime.now().minusDays(1),
                 LocalDateTime.now().plusDays(10),
                 true,
-                BigDecimal.valueOf(30000),
-                BigDecimal.ZERO,
-                null
+                BigDecimal.valueOf(30000)
         );
 
         when(buyerVoucherService.getPlatformVouchersForCart(

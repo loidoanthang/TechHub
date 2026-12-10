@@ -96,14 +96,11 @@ class VoucherSpecificationTest {
         when(root.<VoucherType>get("type")).thenReturn(typePath);
         when(cb.equal(typePath, VoucherType.SHOP)).thenReturn(predicate);
 
-        when(root.<Boolean>get("isDeleted")).thenReturn(isDeletedPath);
-        when(cb.isFalse(isDeletedPath)).thenReturn(predicate);
-
         when(cb.and(any(Predicate[].class))).thenReturn(predicate);
     }
 
     @Test
-    @DisplayName("filterShopVouchers không có optional filter chỉ chứa điều kiện shopId, type SHOP và isDeleted false")
+    @DisplayName("filterShopVouchers không có optional filter chỉ chứa điều kiện shopId và type SHOP")
     void filterShopVouchers_BaseOnly() {
         setupBaseMocks();
         UUID shopId = UUID.randomUUID();
@@ -116,7 +113,6 @@ class VoucherSpecificationTest {
         assertNotNull(result);
         verify(cb).equal(shopIdPath, shopId);
         verify(cb).equal(typePath, VoucherType.SHOP);
-        verify(cb).isFalse(isDeletedPath);
     }
 
     @Test
@@ -171,9 +167,6 @@ class VoucherSpecificationTest {
         UUID shopId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
 
-        when(root.<Boolean>get("isActive")).thenReturn(isActivePath);
-        when(cb.isTrue(isActivePath)).thenReturn(predicate);
-
         when(root.<LocalDateTime>get("startDate")).thenReturn(startDatePath);
         when(cb.greaterThan(startDatePath, now)).thenReturn(predicate);
 
@@ -186,7 +179,6 @@ class VoucherSpecificationTest {
 
         Predicate result = spec.toPredicate(root, query, cb);
         assertNotNull(result);
-        verify(cb).isTrue(isActivePath);
         verify(cb).greaterThan(startDatePath, now);
         verify(cb).greaterThanOrEqualTo(endDatePath, now);
     }
@@ -197,9 +189,6 @@ class VoucherSpecificationTest {
         setupBaseMocks();
         UUID shopId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
-
-        when(root.<Boolean>get("isActive")).thenReturn(isActivePath);
-        when(cb.isTrue(isActivePath)).thenReturn(predicate);
 
         when(root.<LocalDateTime>get("startDate")).thenReturn(startDatePath);
         when(cb.lessThanOrEqualTo(startDatePath, now)).thenReturn(predicate);
@@ -213,7 +202,6 @@ class VoucherSpecificationTest {
 
         Predicate result = spec.toPredicate(root, query, cb);
         assertNotNull(result);
-        verify(cb).isTrue(isActivePath);
         verify(cb).lessThanOrEqualTo(startDatePath, now);
         verify(cb).greaterThanOrEqualTo(endDatePath, now);
     }
@@ -225,9 +213,6 @@ class VoucherSpecificationTest {
         UUID shopId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
 
-        when(root.<Boolean>get("isActive")).thenReturn(isActivePath);
-        when(cb.isTrue(isActivePath)).thenReturn(predicate);
-
         when(root.<LocalDateTime>get("endDate")).thenReturn(endDatePath);
         when(cb.lessThan(endDatePath, now)).thenReturn(predicate);
 
@@ -237,33 +222,12 @@ class VoucherSpecificationTest {
 
         Predicate result = spec.toPredicate(root, query, cb);
         assertNotNull(result);
-        verify(cb).isTrue(isActivePath);
         verify(cb).lessThan(endDatePath, now);
     }
 
     @Test
-    @DisplayName("filterShopVouchers với status DISABLED")
-    void filterShopVouchers_WithStatusDisabled() {
-        setupBaseMocks();
-        UUID shopId = UUID.randomUUID();
-
-        when(root.<Boolean>get("isActive")).thenReturn(isActivePath);
-        when(cb.isFalse(isActivePath)).thenReturn(predicate);
-
-        Specification<Voucher> spec = VoucherSpecification.filterShopVouchers(
-                shopId, null, null, null, VoucherStatus.DISABLED, LocalDateTime.now()
-        );
-
-        Predicate result = spec.toPredicate(root, query, cb);
-        assertNotNull(result);
-        verify(cb).isFalse(isActivePath);
-    }
-
-    @Test
-    @DisplayName("filterAdminVouchers: Base condition chỉ kiểm tra isDeleted false")
+    @DisplayName("filterAdminVouchers: Base condition không có filter tùy chọn")
     void filterAdminVouchers_BaseOnly() {
-        when(root.<Boolean>get("isDeleted")).thenReturn(isDeletedPath);
-        when(cb.isFalse(isDeletedPath)).thenReturn(predicate);
         when(cb.and(any(Predicate[].class))).thenReturn(predicate);
 
         Specification<Voucher> spec = VoucherSpecification.filterAdminVouchers(
@@ -272,14 +236,11 @@ class VoucherSpecificationTest {
 
         Predicate result = spec.toPredicate(root, query, cb);
         assertNotNull(result);
-        verify(cb).isFalse(isDeletedPath);
     }
 
     @Test
     @DisplayName("filterAdminVouchers: Keyword search với ký tự đại diện %, _ được escape chính xác")
     void filterAdminVouchers_KeywordEscaped() {
-        when(root.<Boolean>get("isDeleted")).thenReturn(isDeletedPath);
-        when(cb.isFalse(isDeletedPath)).thenReturn(predicate);
         when(cb.and(any(Predicate[].class))).thenReturn(predicate);
 
         when(root.<String>get("code")).thenReturn(codePath);

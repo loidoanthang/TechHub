@@ -89,6 +89,8 @@ public enum ErrorCode {
     VOUCHER_ALREADY_EXPIRED(HttpStatus.BAD_REQUEST, "Cannot update an expired voucher"),
     USAGE_LIMIT_LESS_THAN_USED(HttpStatus.BAD_REQUEST, "Usage limit cannot be less than the number of vouchers already used"),
     VOUCHER_HAS_ACTIVE_RESERVATIONS(HttpStatus.BAD_REQUEST, "Cannot delete voucher while there are active checkout reservations"),
+    VOUCHER_CANNOT_DELETE_NON_UPCOMING(HttpStatus.BAD_REQUEST, "Only upcoming vouchers can be deleted"),
+    VOUCHER_NOT_ONGOING(HttpStatus.BAD_REQUEST, "Only ongoing vouchers can be ended early"),
     CANNOT_MODIFY_CORE_DISCOUNT(HttpStatus.BAD_REQUEST, "Cannot modify core discount values for voucher that has already been used"),
     INVALID_VOUCHER_TYPE(HttpStatus.BAD_REQUEST, "Cannot update shop vouchers via platform voucher management"),
     VOUCHER_EXPIRED(HttpStatus.BAD_REQUEST, "Voucher has expired"),

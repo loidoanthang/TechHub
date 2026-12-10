@@ -467,8 +467,6 @@ public class TestDataInitializer implements CommandLineRunner {
                 .usageLimitPerUser(5)
                 .startDate(now.minusDays(2))
                 .endDate(now.plusDays(30))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
         voucherRepository.save(platOrderVoucher);
 
@@ -485,8 +483,6 @@ public class TestDataInitializer implements CommandLineRunner {
                 .usageLimitPerUser(5)
                 .startDate(now.minusDays(2))
                 .endDate(now.plusDays(30))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
         voucherRepository.save(platShipVoucher);
 
@@ -504,8 +500,6 @@ public class TestDataInitializer implements CommandLineRunner {
                 .usageLimitPerUser(2)
                 .startDate(now.minusDays(2))
                 .endDate(now.plusDays(30))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
         voucherRepository.save(shop1Voucher);
 
@@ -523,8 +517,6 @@ public class TestDataInitializer implements CommandLineRunner {
                 .usageLimitPerUser(2)
                 .startDate(now.minusDays(2))
                 .endDate(now.plusDays(30))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
         voucherRepository.save(shop2Voucher);
 
@@ -2212,10 +2204,10 @@ public class TestDataInitializer implements CommandLineRunner {
         Shop ankerShop = shopRepository.findBySeller_SellerName("anker-official-store").orElse(null);
         Shop shop123 = shopRepository.findBySeller_SellerName("seller123-tech-store").orElse(null);
 
-        Voucher platOrderVoucher = voucherRepository.findByCode("TECHHUB50K").orElse(null);
-        Voucher platShipVoucher = voucherRepository.findByCode("FREESHIP30K").orElse(null);
-        Voucher appleVoucher = voucherRepository.findByCode("APPLE20K").orElse(null);
-        Voucher ankerVoucher = voucherRepository.findByCode("ANKER15K").orElse(null);
+        Voucher platOrderVoucher = voucherRepository.findFirstByCodeOrderByCreatedAtDesc("TECHHUB50K").orElse(null);
+        Voucher platShipVoucher = voucherRepository.findFirstByCodeOrderByCreatedAtDesc("FREESHIP30K").orElse(null);
+        Voucher appleVoucher = voucherRepository.findFirstByCodeOrderByCreatedAtDesc("APPLE20K").orElse(null);
+        Voucher ankerVoucher = voucherRepository.findFirstByCodeOrderByCreatedAtDesc("ANKER15K").orElse(null);
 
         StringBuilder sb = new StringBuilder();
         sb.append("\n========================================================================================\n");

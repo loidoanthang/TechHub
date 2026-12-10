@@ -5,7 +5,6 @@ import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.shop.dto.request.CreateShopVoucherRequest;
 import com.techhub.modules.shop.dto.request.UpdateShopVoucherRequest;
-import com.techhub.modules.shop.dto.request.UpdateShopVoucherStatusRequest;
 import com.techhub.modules.shop.dto.response.ShopVoucherDetailResponse;
 import com.techhub.modules.shop.dto.response.ShopVoucherResponse;
 import com.techhub.modules.seller.entity.Seller;
@@ -110,7 +109,7 @@ class SellerVoucherServiceImplTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.existsByCode("TECH10")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("TECH10"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> {
             Voucher v = invocation.getArgument(0);
             v.setId(UUID.randomUUID());
@@ -136,7 +135,6 @@ class SellerVoucherServiceImplTest {
         assertEquals(1, response.usageLimitPerUser());
         assertEquals(0, response.reservedCount());
         assertEquals(0, response.usedCount());
-        assertTrue(response.isActive());
         assertEquals(VoucherStatus.UPCOMING, response.status());
 
         verify(voucherRepository).saveAndFlush(any(Voucher.class));
@@ -162,7 +160,7 @@ class SellerVoucherServiceImplTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.existsByCode("SHIP20K")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("SHIP20K"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> {
             Voucher v = invocation.getArgument(0);
             v.setId(UUID.randomUUID());
@@ -203,7 +201,7 @@ class SellerVoucherServiceImplTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.existsByCode("NO_LIMIT")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("NO_LIMIT"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Act
@@ -235,7 +233,7 @@ class SellerVoucherServiceImplTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.existsByCode("SAVE50K")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("SAVE50K"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Act
@@ -244,7 +242,7 @@ class SellerVoucherServiceImplTest {
         // Assert
         assertEquals("SAVE50K", response.code());
         assertEquals("Giảm 50k", response.name());
-        verify(voucherRepository).existsByCode("SAVE50K");
+        verify(voucherRepository).existsActiveOrUpcomingByCode(eq("SAVE50K"), any(LocalDateTime.class));
     }
 
     @Test
@@ -385,7 +383,7 @@ class SellerVoucherServiceImplTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.existsByCode("EXISTING_CODE")).thenReturn(true);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("EXISTING_CODE"), any(LocalDateTime.class))).thenReturn(true);
 
         // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class,
@@ -414,7 +412,7 @@ class SellerVoucherServiceImplTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.existsByCode("RACE_CODE")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("RACE_CODE"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class)))
                 .thenThrow(new DataIntegrityViolationException("Unique constraint violation uk_vouchers_code"));
 
@@ -537,7 +535,7 @@ class SellerVoucherServiceImplTest {
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.existsByCode("OTHER_ERR")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("OTHER_ERR"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class)))
                 .thenThrow(new DataIntegrityViolationException("foreign key violation fk_vouchers_shop_id"));
 
@@ -572,7 +570,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(5)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .createdAt(now.minusDays(2))
                 .build();
 
@@ -689,29 +686,19 @@ class SellerVoucherServiceImplTest {
     }
 
     @Test
-    @DisplayName("TC_SV_GET_06: Kiểm tra tính toán động VoucherStatus qua computeStatus đầy đủ 4 trạng thái")
-    void computeStatus_AllFourStates() {
+    @DisplayName("TC_SV_GET_06: Kiểm tra tính toán động VoucherStatus qua computeStatus đầy đủ 3 trạng thái")
+    void computeStatus_AllThreeStates() {
         LocalDateTime now = LocalDateTime.now();
 
-        // 1. Inactive -> DISABLED
-        Voucher disabledVoucher = Voucher.builder()
-                .isActive(false)
-                .startDate(now.minusDays(1))
-                .endDate(now.plusDays(1))
-                .build();
-        assertEquals(VoucherStatus.DISABLED, SellerVoucherServiceImpl.computeStatus(disabledVoucher, now));
-
-        // 2. Active + endDate < now -> EXPIRED
+        // 1. endDate < now -> EXPIRED
         Voucher expiredVoucher = Voucher.builder()
-                .isActive(true)
                 .startDate(now.minusDays(5))
                 .endDate(now.minusDays(1))
                 .build();
         assertEquals(VoucherStatus.EXPIRED, SellerVoucherServiceImpl.computeStatus(expiredVoucher, now));
 
-        // 3. Active + startDate > now -> UPCOMING
+        // 2. startDate > now -> UPCOMING
         Voucher upcomingVoucher = Voucher.builder()
-                .isActive(true)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(5))
                 .build();
@@ -719,7 +706,6 @@ class SellerVoucherServiceImplTest {
 
         // 4. Active + startDate <= now && endDate >= now -> ONGOING
         Voucher ongoingVoucher = Voucher.builder()
-                .isActive(true)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(1))
                 .build();
@@ -876,7 +862,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(20)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -905,7 +890,6 @@ class SellerVoucherServiceImplTest {
         assertEquals(80, response.remainingCount());
         assertEquals(20.00, response.redemptionRate());
         assertEquals(VoucherStatus.ONGOING, response.status());
-        assertTrue(response.isActive());
     }
 
     @Test
@@ -929,7 +913,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(7))
-                .isActive(true)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -967,7 +950,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(30)
                 .startDate(now.minusDays(10))
                 .endDate(now.minusDays(2))
-                .isActive(true)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -982,43 +964,6 @@ class SellerVoucherServiceImplTest {
         assertEquals(VoucherStatus.EXPIRED, response.status());
         assertEquals(20, response.remainingCount());
         assertEquals(60.00, response.redemptionRate());
-    }
-
-    @Test
-    @DisplayName("TC_SVD_04: Lấy chi tiết voucher thành công cho voucher bị tắt (DISABLED) do isActive = false")
-    void getShopVoucherDetail_DisabledVoucher_Success() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .shop(shop)
-                .code("DISABLED10")
-                .name("Disabled Voucher")
-                .type(VoucherType.SHOP)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.PERCENTAGE)
-                .discountValue(new BigDecimal("10.00"))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .reservedCount(0)
-                .usedCount(10)
-                .startDate(now.minusDays(1))
-                .endDate(now.plusDays(5))
-                .isActive(false)
-                .build();
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-
-        // Act
-        ShopVoucherDetailResponse response = sellerVoucherService.getShopVoucherDetail(userId, voucherId);
-
-        // Assert
-        assertNotNull(response);
-        assertEquals(VoucherStatus.DISABLED, response.status());
-        assertFalse(response.isActive());
     }
 
     @Test
@@ -1042,7 +987,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(50)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -1081,7 +1025,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(55)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -1118,7 +1061,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -1155,7 +1097,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(1)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -1276,7 +1217,6 @@ class SellerVoucherServiceImplTest {
                 .discountValue(new BigDecimal("10.00"))
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(2))
-                .isActive(true)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -1309,7 +1249,6 @@ class SellerVoucherServiceImplTest {
                 .discountValue(new BigDecimal("10.00"))
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(2))
-                .isActive(true)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -1364,7 +1303,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(null)     // dirty/null data
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -1409,7 +1347,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(2))
                 .endDate(now.plusDays(10))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -1447,9 +1384,8 @@ class SellerVoucherServiceImplTest {
     }
 
     @Test
-    @DisplayName("TC_SVU_02: Can thiệp cắt lỗ thành công voucher đang diễn ra (ONGOING): hạ mức giảm, rút ngắn ngày kết thúc")
-    void updateShopVoucher_OngoingVoucher_LossCuttingSuccess() {
-        // Arrange
+    @DisplayName("TC_SVU_02: Voucher đang diễn ra (ONGOING) chỉ được cập nhật endDate, usageLimit, usageLimitPerUser, name khi giữ nguyên chiết khấu")
+    void updateShopVoucher_OngoingVoucher_UpdateEndDateAndUsageLimits_Success() {
         UUID voucherId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime originalStart = now.minusDays(2);
@@ -1457,32 +1393,31 @@ class SellerVoucherServiceImplTest {
                 .id(voucherId)
                 .shop(shop)
                 .code("ONGOING50")
-                .name("Catastrophic 50% discount")
+                .name("Old Ongoing Name")
                 .type(VoucherType.SHOP)
                 .appliesTo(VoucherAppliesTo.PRODUCT)
                 .discountType(DiscountType.PERCENTAGE)
-                .discountValue(new BigDecimal("50.00"))
-                .minOrderAmount(BigDecimal.ZERO)
-                .maxDiscountAmount(null)
+                .discountValue(new BigDecimal("20.00"))
+                .minOrderAmount(new BigDecimal("100000.00"))
+                .maxDiscountAmount(new BigDecimal("30000.00"))
                 .usageLimit(1000)
                 .usageLimitPerUser(5)
                 .reservedCount(3)
                 .usedCount(20)
                 .startDate(originalStart)
                 .endDate(now.plusDays(10))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
-                "Safe 10% discount capped",
+                "Updated Ongoing Name",
                 DiscountType.PERCENTAGE,
-                new BigDecimal("10.00"), // Hạ từ 50% xuống 10%
-                new BigDecimal("200000.00"), // Nâng min order lên 200k
-                new BigDecimal("30000.00"), // Khóa trần 30k
-                100, // Hạ usage limit xuống 100
-                1,
-                now.plusDays(1), // Client gửi startDate mới (sẽ bị khóa)
-                now.plusDays(2)  // Rút ngắn ngày kết thúc để cắt lỗ
+                new BigDecimal("20.00"),
+                new BigDecimal("100000.00"),
+                new BigDecimal("30000.00"),
+                100,
+                2,
+                now.plusDays(1), // Bị khóa, giữ originalStart
+                now.plusDays(2)  // Rút ngắn endDate
         );
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -1490,19 +1425,62 @@ class SellerVoucherServiceImplTest {
         when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
         when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Act
         ShopVoucherDetailResponse response = sellerVoucherService.updateShopVoucher(userId, voucherId, request);
 
-        // Assert
         assertNotNull(response);
-        assertEquals("Safe 10% discount capped", response.name());
-        assertEquals(new BigDecimal("10.00"), response.discountValue());
-        assertEquals(new BigDecimal("200000.00"), response.minOrderAmount());
-        assertEquals(new BigDecimal("30000.00"), response.maxDiscountAmount());
+        assertEquals("Updated Ongoing Name", response.name());
+        assertEquals(new BigDecimal("20.00"), response.discountValue());
         assertEquals(100, response.usageLimit());
-        assertEquals(originalStart, response.startDate()); // Bất biến ngày bắt đầu
+        assertEquals(2, response.usageLimitPerUser());
+        assertEquals(originalStart, response.startDate());
         assertEquals(request.endDate(), response.endDate());
         assertEquals(VoucherStatus.ONGOING, response.status());
+    }
+
+    @Test
+    @DisplayName("TC_SVU_02B: Voucher đang diễn ra (ONGOING) cố tình sửa discountValue / minOrderAmount / maxDiscountAmount / discountType ném CANNOT_MODIFY_CORE_DISCOUNT")
+    void updateShopVoucher_OngoingVoucher_ModifyCoreDiscount_ThrowsCannotModifyCoreDiscount() {
+        UUID voucherId = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
+        Voucher voucher = Voucher.builder()
+                .id(voucherId)
+                .shop(shop)
+                .code("ONGOING_LOCK")
+                .name("Ongoing Voucher")
+                .type(VoucherType.SHOP)
+                .appliesTo(VoucherAppliesTo.PRODUCT)
+                .discountType(DiscountType.PERCENTAGE)
+                .discountValue(new BigDecimal("20.00"))
+                .minOrderAmount(new BigDecimal("100000.00"))
+                .maxDiscountAmount(new BigDecimal("30000.00"))
+                .usageLimit(100)
+                .usageLimitPerUser(1)
+                .reservedCount(0)
+                .usedCount(0) // Kể cả chưa có lượt dùng vẫn bị khóa khi ONGOING
+                .startDate(now.minusDays(1))
+                .endDate(now.plusDays(5))
+                .build();
+
+        UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
+                "Updated Name",
+                DiscountType.PERCENTAGE,
+                new BigDecimal("15.00"), // Thay đổi discountValue
+                new BigDecimal("100000.00"),
+                new BigDecimal("30000.00"),
+                100,
+                1,
+                null,
+                now.plusDays(5)
+        );
+
+        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
+        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
+        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> sellerVoucherService.updateShopVoucher(userId, voucherId, request));
+        assertEquals(ErrorCode.CANNOT_MODIFY_CORE_DISCOUNT, ex.getErrorCode());
+        verify(voucherRepository, never()).save(any());
     }
 
     @Test
@@ -1527,7 +1505,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(5)
                 .startDate(originalStart)
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -1576,7 +1553,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -1626,7 +1602,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -1673,7 +1648,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(20) // Đã dùng 20 lượt
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -1722,7 +1696,6 @@ class SellerVoucherServiceImplTest {
                 .usedCount(20) // Đã dùng 20 lượt
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -1767,7 +1740,6 @@ class SellerVoucherServiceImplTest {
                 .usageLimitPerUser(1)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -1811,7 +1783,6 @@ class SellerVoucherServiceImplTest {
                 .usageLimitPerUser(1)
                 .startDate(now.minusDays(10))
                 .endDate(now.minusDays(2)) // Đã hết hạn
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -1856,7 +1827,6 @@ class SellerVoucherServiceImplTest {
                 .usageLimitPerUser(1)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -1900,7 +1870,6 @@ class SellerVoucherServiceImplTest {
                 .usageLimitPerUser(1)
                 .startDate(now.minusHours(1))
                 .endDate(now.plusDays(2))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -1944,7 +1913,6 @@ class SellerVoucherServiceImplTest {
                 .usageLimitPerUser(1)
                 .startDate(now.plusDays(2))
                 .endDate(now.plusDays(5))
-                .isActive(true)
                 .build();
 
         UpdateShopVoucherRequest request = new UpdateShopVoucherRequest(
@@ -2076,135 +2044,13 @@ class SellerVoucherServiceImplTest {
     }
 
     // ==========================================
-    // Tests cho PATCH /api/seller/vouchers/{id}/status (Toggle Shop Voucher Status)
+    // Tests cho DELETE /api/seller/vouchers/{id} (Delete Shop Voucher - UPCOMING only, Hard Delete)
     // ==========================================
 
     @Test
-    @DisplayName("TC_SVS_01: Tạm dừng thành công voucher đang diễn ra (ONGOING -> DISABLED)")
-    void toggleShopVoucherStatus_DeactivateOngoingVoucher_Success() {
-        // Arrange
+    @DisplayName("TC_SVD_01: X�a c?ng th�nh c�ng voucher UPCOMING (startDate > now, reservedCount=0)")
+    void deleteShopVoucher_Upcoming_HardDeleteSuccess() {
         UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .shop(shop)
-                .code("ONGOING10")
-                .name("Ongoing Voucher")
-                .type(VoucherType.SHOP)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.PERCENTAGE)
-                .discountValue(new BigDecimal("10.00"))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .reservedCount(2)
-                .usedCount(15)
-                .startDate(now.minusDays(1))
-                .endDate(now.plusDays(5))
-                .isActive(true)
-                .build();
-
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        ShopVoucherDetailResponse response = sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request);
-
-        // Assert
-        assertNotNull(response);
-        assertFalse(response.isActive());
-        assertEquals(VoucherStatus.DISABLED, response.status());
-        assertEquals(85, response.remainingCount());
-        verify(voucherRepository).save(voucher);
-    }
-
-    @Test
-    @DisplayName("TC_SVS_02: Kích hoạt lại thành công voucher đang trong khung thời gian (DISABLED -> ONGOING)")
-    void toggleShopVoucherStatus_ReactivateDisabledOngoingVoucher_Success() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .shop(shop)
-                .code("DISABLED_ONGOING")
-                .name("Paused Ongoing Voucher")
-                .type(VoucherType.SHOP)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.PERCENTAGE)
-                .discountValue(new BigDecimal("10.00"))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .startDate(now.minusDays(1))
-                .endDate(now.plusDays(5))
-                .isActive(false)
-                .build();
-
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(true);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        ShopVoucherDetailResponse response = sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request);
-
-        // Assert
-        assertNotNull(response);
-        assertTrue(response.isActive());
-        assertEquals(VoucherStatus.ONGOING, response.status());
-        verify(voucherRepository).save(voucher);
-    }
-
-    @Test
-    @DisplayName("TC_SVS_03: Kích hoạt lại thành công voucher sắp diễn ra (DISABLED -> UPCOMING)")
-    void toggleShopVoucherStatus_ReactivateDisabledUpcomingVoucher_Success() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .shop(shop)
-                .code("DISABLED_UPCOMING")
-                .name("Paused Upcoming Voucher")
-                .type(VoucherType.SHOP)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.PERCENTAGE)
-                .discountValue(new BigDecimal("10.00"))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .startDate(now.plusDays(2))
-                .endDate(now.plusDays(7))
-                .isActive(false)
-                .build();
-
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(true);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        ShopVoucherDetailResponse response = sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request);
-
-        // Assert
-        assertNotNull(response);
-        assertTrue(response.isActive());
-        assertEquals(VoucherStatus.UPCOMING, response.status());
-        verify(voucherRepository).save(voucher);
-    }
-
-    @Test
-    @DisplayName("TC_SVS_04: Tạm dừng thành công voucher sắp diễn ra (UPCOMING -> DISABLED)")
-    void toggleShopVoucherStatus_DeactivateUpcomingVoucher_Success() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
         Voucher voucher = Voucher.builder()
                 .id(voucherId)
                 .shop(shop)
@@ -2214,275 +2060,8 @@ class SellerVoucherServiceImplTest {
                 .appliesTo(VoucherAppliesTo.PRODUCT)
                 .discountType(DiscountType.PERCENTAGE)
                 .discountValue(new BigDecimal("10.00"))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .startDate(now.plusDays(2))
-                .endDate(now.plusDays(7))
-                .isActive(true)
-                .build();
-
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        ShopVoucherDetailResponse response = sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request);
-
-        // Assert
-        assertNotNull(response);
-        assertFalse(response.isActive());
-        assertEquals(VoucherStatus.DISABLED, response.status());
-        verify(voucherRepository).save(voucher);
-    }
-
-    @Test
-    @DisplayName("TC_SVS_05: Xử lý Idempotent an toàn khi gửi trạng thái trùng với trạng thái hiện tại (No-op)")
-    void toggleShopVoucherStatus_AlreadySameStatus_IdempotentSuccess() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .shop(shop)
-                .code("SAME_STATUS")
-                .name("Voucher")
-                .type(VoucherType.SHOP)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.PERCENTAGE)
-                .discountValue(new BigDecimal("10.00"))
-                .startDate(now.minusDays(1))
-                .endDate(now.plusDays(5))
-                .isActive(false) // Đang tắt sẵn
-                .build();
-
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false); // Tiếp tục gửi tắt
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        // Act
-        ShopVoucherDetailResponse response = sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request);
-
-        // Assert
-        assertNotNull(response);
-        assertFalse(response.isActive());
-        assertEquals(VoucherStatus.DISABLED, response.status());
-        verify(voucherRepository).save(voucher);
-    }
-
-    @Test
-    @DisplayName("TC_SVS_06: Cố tình thay đổi trạng thái voucher đã hết hạn (EXPIRED) ném VOUCHER_ALREADY_EXPIRED")
-    void toggleShopVoucherStatus_ExpiredVoucher_ThrowsVoucherAlreadyExpired() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher expiredVoucher = Voucher.builder()
-                .id(voucherId)
-                .shop(shop)
-                .code("EXPIRED10")
-                .name("Expired Voucher")
-                .type(VoucherType.SHOP)
-                .startDate(now.minusDays(10))
-                .endDate(now.minusDays(2)) // Đã hết hạn
-                .isActive(false)
-                .build();
-
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(true);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(expiredVoucher));
-
-        // Act & Assert
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request));
-        assertEquals(ErrorCode.VOUCHER_ALREADY_EXPIRED, ex.getErrorCode());
-        verify(voucherRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("TC_SVS_07: Chống rò rỉ IDOR: Đổi trạng thái voucher thuộc Shop khác ném VOUCHER_NOT_FOUND")
-    void toggleShopVoucherStatus_OtherShopVoucher_ThrowsVoucherNotFound() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        Shop otherShop = Shop.builder()
-                .id(UUID.randomUUID())
-                .name("Other Competitor")
-                .status(ShopStatus.ACTIVE)
-                .build();
-
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .shop(otherShop) // Thuộc shop khác
-                .code("OTHER10")
-                .name("Voucher")
-                .type(VoucherType.SHOP)
-                .startDate(LocalDateTime.now().minusDays(1))
-                .endDate(LocalDateTime.now().plusDays(5))
-                .isActive(true)
-                .build();
-
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-
-        // Act & Assert
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request));
-        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
-        verify(voucherRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("TC_SVS_08: Chống thao tác chéo loại: Voucher là PLATFORM voucher ném VOUCHER_NOT_FOUND")
-    void toggleShopVoucherStatus_PlatformVoucher_ThrowsVoucherNotFound() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        Voucher platformVoucher = Voucher.builder()
-                .id(voucherId)
-                .shop(null)
-                .code("PLATFORM10")
-                .name("Platform Voucher")
-                .type(VoucherType.PLATFORM)
-                .startDate(LocalDateTime.now().minusDays(1))
-                .endDate(LocalDateTime.now().plusDays(5))
-                .isActive(true)
-                .build();
-
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(platformVoucher));
-
-        // Act & Assert
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request));
-        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
-        verify(voucherRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("TC_SVS_09: Voucher ID không tồn tại trong DB ném VOUCHER_NOT_FOUND")
-    void toggleShopVoucherStatus_VoucherNotFoundInDB_ThrowsVoucherNotFound() {
-        // Arrange
-        UUID nonExistentId = UUID.randomUUID();
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(nonExistentId)).thenReturn(Optional.empty());
-
-        // Act & Assert
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> sellerVoucherService.updateShopVoucherStatus(userId, nonExistentId, request));
-        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
-        verify(voucherRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("TC_SVS_10: Shop ở trạng thái PAUSED bị từ chối đổi trạng thái ném SHOP_IS_PAUSED (BR-07)")
-    void toggleShopVoucherStatus_ShopPaused_ThrowsShopIsPaused() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        shop.setStatus(ShopStatus.PAUSED);
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-
-        // Act & Assert
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request));
-        assertEquals(ErrorCode.SHOP_IS_PAUSED, ex.getErrorCode());
-        verify(voucherRepository, never()).findById(any());
-    }
-
-    @Test
-    @DisplayName("TC_SVS_11: Shop ở trạng thái SUSPENDED bị từ chối đổi trạng thái ném SHOP_NOT_ACTIVE (BR-07)")
-    void toggleShopVoucherStatus_ShopSuspended_ThrowsShopNotActive() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        shop.setStatus(ShopStatus.SUSPENDED);
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-
-        // Act & Assert
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request));
-        assertEquals(ErrorCode.SHOP_NOT_ACTIVE, ex.getErrorCode());
-        verify(voucherRepository, never()).findById(any());
-    }
-
-    @Test
-    @DisplayName("TC_SVS_12: Shop ở trạng thái BANNED bị từ chối đổi trạng thái ném SHOP_NOT_ACTIVE (BR-07)")
-    void toggleShopVoucherStatus_ShopBanned_ThrowsShopNotActive() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        shop.setStatus(ShopStatus.BANNED);
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false);
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-
-        // Act & Assert
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request));
-        assertEquals(ErrorCode.SHOP_NOT_ACTIVE, ex.getErrorCode());
-        verify(voucherRepository, never()).findById(any());
-    }
-
-    @Test
-    @DisplayName("TC_SVS_13: Seller hoặc Shop không tồn tại ném SELLER_NOT_FOUND hoặc SHOP_NOT_FOUND")
-    void toggleShopVoucherStatus_SellerOrShopNotFound_ThrowsNotFound() {
-        UUID voucherId = UUID.randomUUID();
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false);
-
-        // Sub-case 1: Seller not found
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.empty());
-        BusinessException ex1 = assertThrows(BusinessException.class,
-                () -> sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request));
-        assertEquals(ErrorCode.SELLER_NOT_FOUND, ex1.getErrorCode());
-
-        // Sub-case 2: Shop not found
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.empty());
-        BusinessException ex2 = assertThrows(BusinessException.class,
-                () -> sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request));
-        assertEquals(ErrorCode.SHOP_NOT_FOUND, ex2.getErrorCode());
-    }
-
-    // ==========================================
-    // Tests cho DELETE /api/seller/vouchers/{id} (Delete Shop Voucher)
-    // ==========================================
-
-    @Test
-    @DisplayName("TC_SVD_01: Xóa thành công voucher chưa phát sinh lượt dùng (usedCount=0, reservedCount=0) bằng Hard Delete")
-    void deleteShopVoucher_UnusedVoucher_HardDeleteSuccess() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .shop(shop)
-                .code("UNUSED10")
-                .name("Unused Voucher")
-                .type(VoucherType.SHOP)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.PERCENTAGE)
-                .discountValue(new BigDecimal("10.00"))
                 .usedCount(0)
                 .reservedCount(0)
-                .isDeleted(false)
-                .isActive(true)
                 .startDate(LocalDateTime.now().plusDays(1))
                 .endDate(LocalDateTime.now().plusDays(5))
                 .build();
@@ -2491,32 +2070,27 @@ class SellerVoucherServiceImplTest {
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
         when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
 
-        // Act
         sellerVoucherService.deleteShopVoucher(userId, voucherId);
 
-        // Assert
         verify(voucherRepository).delete(voucher);
         verify(voucherRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("TC_SVD_02: Xóa thành công voucher đã phát sinh lượt dùng (usedCount>0, reservedCount=0) bằng Soft Delete (BR-16D)")
-    void deleteShopVoucher_UsedVoucher_SoftDeleteSuccess() {
-        // Arrange
+    @DisplayName("TC_SVD_02: T? ch?i x�a voucher ONGOING n�m VOUCHER_CANNOT_DELETE_NON_UPCOMING")
+    void deleteShopVoucher_Ongoing_ThrowsCannotDeleteNonUpcoming() {
         UUID voucherId = UUID.randomUUID();
         Voucher voucher = Voucher.builder()
                 .id(voucherId)
                 .shop(shop)
-                .code("USED10")
-                .name("Used Voucher")
+                .code("ONGOING10")
+                .name("Ongoing Voucher")
                 .type(VoucherType.SHOP)
                 .appliesTo(VoucherAppliesTo.PRODUCT)
                 .discountType(DiscountType.PERCENTAGE)
                 .discountValue(new BigDecimal("10.00"))
-                .usedCount(15)
+                .usedCount(0)
                 .reservedCount(0)
-                .isDeleted(false)
-                .isActive(true)
                 .startDate(LocalDateTime.now().minusDays(1))
                 .endDate(LocalDateTime.now().plusDays(5))
                 .build();
@@ -2524,23 +2098,45 @@ class SellerVoucherServiceImplTest {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
         when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        // Act
-        sellerVoucherService.deleteShopVoucher(userId, voucherId);
-
-        // Assert
-        assertTrue(voucher.isDeleted());
-        assertFalse(voucher.isActive());
-        assertNotNull(voucher.getDeletedAt());
-        verify(voucherRepository).save(voucher);
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> sellerVoucherService.deleteShopVoucher(userId, voucherId));
+        assertEquals(ErrorCode.VOUCHER_CANNOT_DELETE_NON_UPCOMING, ex.getErrorCode());
         verify(voucherRepository, never()).delete(any(Voucher.class));
     }
 
     @Test
-    @DisplayName("TC_SVD_03: Từ chối xóa voucher đang có lượt giữ chỗ thanh toán ném VOUCHER_HAS_ACTIVE_RESERVATIONS (BR-16B)")
+    @DisplayName("TC_SVD_03: T? ch?i x�a voucher EXPIRED n�m VOUCHER_CANNOT_DELETE_NON_UPCOMING")
+    void deleteShopVoucher_Expired_ThrowsCannotDeleteNonUpcoming() {
+        UUID voucherId = UUID.randomUUID();
+        Voucher voucher = Voucher.builder()
+                .id(voucherId)
+                .shop(shop)
+                .code("EXPIRED10")
+                .name("Expired Voucher")
+                .type(VoucherType.SHOP)
+                .appliesTo(VoucherAppliesTo.PRODUCT)
+                .discountType(DiscountType.PERCENTAGE)
+                .discountValue(new BigDecimal("10.00"))
+                .usedCount(5)
+                .reservedCount(0)
+                .startDate(LocalDateTime.now().minusDays(5))
+                .endDate(LocalDateTime.now().minusDays(1))
+                .build();
+
+        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
+        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
+        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> sellerVoucherService.deleteShopVoucher(userId, voucherId));
+        assertEquals(ErrorCode.VOUCHER_CANNOT_DELETE_NON_UPCOMING, ex.getErrorCode());
+        verify(voucherRepository, never()).delete(any(Voucher.class));
+    }
+
+    @Test
+    @DisplayName("TC_SVD_04: T? ch?i x�a voucher UPCOMING nhung c� reservedCount > 0 n�m VOUCHER_HAS_ACTIVE_RESERVATIONS")
     void deleteShopVoucher_ActiveReservations_ThrowsException() {
-        // Arrange
         UUID voucherId = UUID.randomUUID();
         Voucher voucher = Voucher.builder()
                 .id(voucherId)
@@ -2551,11 +2147,9 @@ class SellerVoucherServiceImplTest {
                 .appliesTo(VoucherAppliesTo.PRODUCT)
                 .discountType(DiscountType.PERCENTAGE)
                 .discountValue(new BigDecimal("10.00"))
-                .usedCount(5)
+                .usedCount(0)
                 .reservedCount(2)
-                .isDeleted(false)
-                .isActive(true)
-                .startDate(LocalDateTime.now().minusDays(1))
+                .startDate(LocalDateTime.now().plusDays(1))
                 .endDate(LocalDateTime.now().plusDays(5))
                 .build();
 
@@ -2563,47 +2157,10 @@ class SellerVoucherServiceImplTest {
         when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
         when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
 
-        // Act & Assert
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> sellerVoucherService.deleteShopVoucher(userId, voucherId));
         assertEquals(ErrorCode.VOUCHER_HAS_ACTIVE_RESERVATIONS, ex.getErrorCode());
         verify(voucherRepository, never()).delete(any(Voucher.class));
-        verify(voucherRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("TC_SVD_04: Từ chối xóa voucher đã bị soft delete trước đó ném VOUCHER_NOT_FOUND (404)")
-    void deleteShopVoucher_AlreadySoftDeleted_ThrowsVoucherNotFound() {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .shop(shop)
-                .code("DELETED10")
-                .name("Deleted Voucher")
-                .type(VoucherType.SHOP)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.PERCENTAGE)
-                .discountValue(new BigDecimal("10.00"))
-                .usedCount(10)
-                .reservedCount(0)
-                .isDeleted(true)
-                .deletedAt(LocalDateTime.now().minusDays(1))
-                .isActive(false)
-                .startDate(LocalDateTime.now().minusDays(2))
-                .endDate(LocalDateTime.now().plusDays(2))
-                .build();
-
-        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
-        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-
-        // Act & Assert
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> sellerVoucherService.deleteShopVoucher(userId, voucherId));
-        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
-        verify(voucherRepository, never()).delete(any(Voucher.class));
-        verify(voucherRepository, never()).save(any());
     }
 
     @Test
@@ -2618,7 +2175,6 @@ class SellerVoucherServiceImplTest {
                 .code("OTHER10")
                 .name("Other Shop Voucher")
                 .type(VoucherType.SHOP)
-                .isDeleted(false)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -2643,7 +2199,6 @@ class SellerVoucherServiceImplTest {
                 .code("PLATFORM50")
                 .name("Platform Voucher")
                 .type(VoucherType.PLATFORM)
-                .isDeleted(false)
                 .build();
 
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
@@ -2747,6 +2302,111 @@ class SellerVoucherServiceImplTest {
                 () -> sellerVoucherService.deleteShopVoucher(userId, voucherId));
         assertEquals(ErrorCode.SHOP_NOT_FOUND, ex.getErrorCode());
         verify(voucherRepository, never()).findById(any());
+    }
+
+    @Test
+    @DisplayName("TC_SV_REUSE: Cho phép tái sử dụng mã code của voucher đã EXPIRED (acquireCodeLock + existsActiveOrUpcomingByCode=false)")
+    void createShopVoucher_ExpiredCodeCanBeReused_Success() {
+        LocalDateTime start = LocalDateTime.now().plusHours(1);
+        LocalDateTime end = LocalDateTime.now().plusDays(3);
+        CreateShopVoucherRequest request = new CreateShopVoucherRequest(
+                "REUSED10",
+                "Reused Expired Voucher",
+                VoucherAppliesTo.PRODUCT,
+                DiscountType.FIXED_AMOUNT,
+                new BigDecimal("10000.00"),
+                new BigDecimal("100000.00"),
+                null,
+                50,
+                1,
+                start,
+                end
+        );
+
+        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
+        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("REUSED10"), any(LocalDateTime.class))).thenReturn(false);
+        when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(inv -> {
+            Voucher v = inv.getArgument(0);
+            v.setId(UUID.randomUUID());
+            return v;
+        });
+
+        ShopVoucherResponse response = sellerVoucherService.createShopVoucher(userId, request);
+
+        assertNotNull(response);
+        assertEquals("REUSED10", response.code());
+        verify(voucherRepository).acquireCodeLock("REUSED10");
+        verify(voucherRepository).existsActiveOrUpcomingByCode(eq("REUSED10"), any(LocalDateTime.class));
+    }
+
+    @Test
+    @DisplayName("TC_SVE_01: Kết thúc ngay voucher ONGOING thành công -> endDate = now - 1s, status EXPIRED")
+    void endShopVoucherNow_Ongoing_Success() {
+        UUID voucherId = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
+        Voucher voucher = Voucher.builder()
+                .id(voucherId).shop(shop).code("END_NOW").name("End Now")
+                .type(VoucherType.SHOP).appliesTo(VoucherAppliesTo.PRODUCT)
+                .discountType(DiscountType.PERCENTAGE).discountValue(new BigDecimal("10.00"))
+                .usageLimit(100).usageLimitPerUser(1).reservedCount(1).usedCount(5)
+                .startDate(now.minusDays(1)).endDate(now.plusDays(5))
+                .build();
+
+        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
+        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
+        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
+        when(voucherRepository.save(any(Voucher.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ShopVoucherDetailResponse response = sellerVoucherService.endShopVoucherNow(userId, voucherId);
+
+        assertNotNull(response);
+        assertEquals(VoucherStatus.EXPIRED, response.status());
+        assertTrue(response.endDate().isBefore(LocalDateTime.now()));
+        verify(voucherRepository).save(voucher);
+    }
+
+    @Test
+    @DisplayName("TC_SVE_02: Từ chối kết thúc ngay voucher UPCOMING -> VOUCHER_NOT_ONGOING")
+    void endShopVoucherNow_Upcoming_ThrowsNotOngoing() {
+        UUID voucherId = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
+        Voucher voucher = Voucher.builder()
+                .id(voucherId).shop(shop).code("UPCOMING").name("Upcoming")
+                .type(VoucherType.SHOP).appliesTo(VoucherAppliesTo.PRODUCT)
+                .discountType(DiscountType.FIXED_AMOUNT).discountValue(new BigDecimal("10000"))
+                .startDate(now.plusDays(1)).endDate(now.plusDays(5))
+                .build();
+
+        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
+        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
+        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> sellerVoucherService.endShopVoucherNow(userId, voucherId));
+        assertEquals(ErrorCode.VOUCHER_NOT_ONGOING, ex.getErrorCode());
+        verify(voucherRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("TC_SVE_03: Từ chối kết thúc ngay voucher đã EXPIRED -> VOUCHER_ALREADY_EXPIRED")
+    void endShopVoucherNow_Expired_ThrowsAlreadyExpired() {
+        UUID voucherId = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
+        Voucher voucher = Voucher.builder()
+                .id(voucherId).shop(shop).code("EXPIRED").name("Expired")
+                .type(VoucherType.SHOP).appliesTo(VoucherAppliesTo.PRODUCT)
+                .discountType(DiscountType.FIXED_AMOUNT).discountValue(new BigDecimal("10000"))
+                .startDate(now.minusDays(5)).endDate(now.minusDays(1))
+                .build();
+
+        when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
+        when(shopRepository.findBySellerId(sellerId)).thenReturn(Optional.of(shop));
+        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> sellerVoucherService.endShopVoucherNow(userId, voucherId));
+        assertEquals(ErrorCode.VOUCHER_ALREADY_EXPIRED, ex.getErrorCode());
     }
 }
 

@@ -4,7 +4,6 @@ import com.techhub.common.ApiResponse;
 import com.techhub.common.PageResponse;
 import com.techhub.modules.shop.dto.request.CreateShopVoucherRequest;
 import com.techhub.modules.shop.dto.request.UpdateShopVoucherRequest;
-import com.techhub.modules.shop.dto.request.UpdateShopVoucherStatusRequest;
 import com.techhub.modules.shop.dto.response.ShopVoucherDetailResponse;
 import com.techhub.modules.shop.dto.response.ShopVoucherResponse;
 import com.techhub.modules.voucher.enums.DiscountType;
@@ -81,15 +80,12 @@ public class SellerVoucherController {
         return ApiResponse.success(response, "Shop voucher updated successfully", null);
     }
 
-    @PatchMapping("/{id}/status")
+    @PatchMapping("/{id}/end")
     @RequireActiveShop
-    public ApiResponse<ShopVoucherDetailResponse> updateShopVoucherStatus(
-            @PathVariable UUID id,
-            @Valid @RequestBody UpdateShopVoucherStatusRequest request
-    ) {
+    public ApiResponse<ShopVoucherDetailResponse> endShopVoucherNow(@PathVariable UUID id) {
         UUID userId = SecurityUtils.getCurrentUserId();
-        ShopVoucherDetailResponse response = sellerVoucherService.updateShopVoucherStatus(userId, id, request);
-        return ApiResponse.success(response, "Shop voucher status updated successfully", null);
+        ShopVoucherDetailResponse response = sellerVoucherService.endShopVoucherNow(userId, id);
+        return ApiResponse.success(response, "Shop voucher ended successfully", null);
     }
 
     @DeleteMapping("/{id}")

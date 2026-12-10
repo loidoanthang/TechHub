@@ -26,7 +26,6 @@ public record PlatformVoucherResponse(
     Integer usedCount,
     LocalDateTime startDate,
     LocalDateTime endDate,
-    boolean isActive,
     VoucherStatus status,
     LocalDateTime createdAt
 ) {
@@ -34,9 +33,6 @@ public record PlatformVoucherResponse(
     public static VoucherStatus computeStatus(Voucher voucher, LocalDateTime now) {
         if (voucher == null) {
             return null;
-        }
-        if (!voucher.isActive()) {
-            return VoucherStatus.DISABLED;
         }
         LocalDateTime effectiveNow = now != null ? now : LocalDateTime.now();
         if (voucher.getEndDate().isBefore(effectiveNow)) {
@@ -68,7 +64,6 @@ public record PlatformVoucherResponse(
             voucher.getUsedCount(),
             voucher.getStartDate(),
             voucher.getEndDate(),
-            voucher.isActive(),
             computeStatus(voucher, now),
             voucher.getCreatedAt()
         );

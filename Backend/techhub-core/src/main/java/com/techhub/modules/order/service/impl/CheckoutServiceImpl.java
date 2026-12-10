@@ -293,12 +293,7 @@ public class CheckoutServiceImpl implements CheckoutService {
                         continue;
                     }
 
-                    // Chốt 1: Tồn tại & Active & Not Deleted
-                    if (!sv.isActive() || sv.isDeleted()) {
-                        warnings.add("Mã giảm giá " + sv.getCode() + " không khả dụng hoặc đã bị vô hiệu hóa");
-                        continue;
-                    }
-                    // Chốt 5: Thẩm quyền Shop & Phạm vi
+                    // Chốt 1: Thẩm quyền Shop & Phạm vi
                     if (sv.getType() != VoucherType.SHOP || sv.getShop() == null) {
                         warnings.add("Mã giảm giá " + sv.getCode() + " không phải voucher dành cho cửa hàng");
                         continue;
@@ -492,9 +487,7 @@ public class CheckoutServiceImpl implements CheckoutService {
                 warnings.add("Mã giảm giá toàn sàn không tồn tại");
             } else {
                 Voucher pv = platVoucherOpt.get();
-                if (!pv.isActive() || pv.isDeleted()) {
-                    warnings.add("Mã giảm giá toàn sàn " + pv.getCode() + " không khả dụng hoặc đã bị vô hiệu hóa");
-                } else if (pv.getType() != VoucherType.PLATFORM || pv.getShop() != null || pv.getAppliesTo() != VoucherAppliesTo.PRODUCT) {
+                if (pv.getType() != VoucherType.PLATFORM || pv.getShop() != null || pv.getAppliesTo() != VoucherAppliesTo.PRODUCT) {
                     warnings.add("Mã giảm giá toàn sàn " + pv.getCode() + " không phải voucher sản phẩm toàn sàn");
                 } else if (pv.getStartDate() != null && pv.getStartDate().isAfter(now)) {
                     warnings.add("Mã giảm giá " + pv.getCode() + " chưa đến thời gian áp dụng (Bắt đầu từ " + pv.getStartDate().format(DATE_FORMATTER) + ")");
@@ -537,9 +530,7 @@ public class CheckoutServiceImpl implements CheckoutService {
                 warnings.add("Mã vận chuyển toàn sàn không tồn tại");
             } else {
                 Voucher psv = platShipVoucherOpt.get();
-                if (!psv.isActive() || psv.isDeleted()) {
-                    warnings.add("Mã vận chuyển toàn sàn " + psv.getCode() + " không khả dụng hoặc đã bị vô hiệu hóa");
-                } else if (psv.getType() != VoucherType.PLATFORM || psv.getShop() != null || psv.getAppliesTo() != VoucherAppliesTo.SHIPPING_FEE) {
+                if (psv.getType() != VoucherType.PLATFORM || psv.getShop() != null || psv.getAppliesTo() != VoucherAppliesTo.SHIPPING_FEE) {
                     warnings.add("Mã vận chuyển toàn sàn " + psv.getCode() + " không phải voucher vận chuyển toàn sàn");
                 } else if (psv.getStartDate() != null && psv.getStartDate().isAfter(now)) {
                     warnings.add("Mã giảm giá " + psv.getCode() + " chưa đến thời gian áp dụng (Bắt đầu từ " + psv.getStartDate().format(DATE_FORMATTER) + ")");
@@ -1047,7 +1038,7 @@ public class CheckoutServiceImpl implements CheckoutService {
                 for (UUID vId : sor.shopVoucherIds()) {
                     if (vId == null) continue;
                     Voucher v = voucherMap.get(vId);
-                    if (v == null || !v.isActive() || v.isDeleted()) {
+                    if (v == null) {
                         throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
                     }
                     if (v.getType() != VoucherType.SHOP || v.getShop() == null || !v.getShop().getId().equals(sId)) {
@@ -1105,7 +1096,7 @@ public class CheckoutServiceImpl implements CheckoutService {
 
         if (request.platformVoucherId() != null) {
             Voucher pv = voucherMap.get(request.platformVoucherId());
-            if (pv == null || !pv.isActive() || pv.isDeleted()) {
+            if (pv == null) {
                 throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
             }
             if (pv.getType() != VoucherType.PLATFORM || pv.getShop() != null || pv.getAppliesTo() != VoucherAppliesTo.PRODUCT) {
@@ -1139,7 +1130,7 @@ public class CheckoutServiceImpl implements CheckoutService {
 
         if (request.platformShippingVoucherId() != null) {
             Voucher psv = voucherMap.get(request.platformShippingVoucherId());
-            if (psv == null || !psv.isActive() || psv.isDeleted()) {
+            if (psv == null) {
                 throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
             }
             if (psv.getType() != VoucherType.PLATFORM || psv.getShop() != null || psv.getAppliesTo() != VoucherAppliesTo.SHIPPING_FEE) {

@@ -4,7 +4,6 @@ import com.techhub.common.ApiResponse;
 import com.techhub.common.PageResponse;
 import com.techhub.modules.shop.dto.request.CreateShopVoucherRequest;
 import com.techhub.modules.shop.dto.request.UpdateShopVoucherRequest;
-import com.techhub.modules.shop.dto.request.UpdateShopVoucherStatusRequest;
 import com.techhub.modules.shop.dto.response.ShopVoucherDetailResponse;
 import com.techhub.modules.shop.dto.response.ShopVoucherResponse;
 import com.techhub.modules.user.entity.User;
@@ -15,6 +14,7 @@ import com.techhub.modules.voucher.enums.VoucherAppliesTo;
 import com.techhub.modules.voucher.enums.VoucherStatus;
 import com.techhub.modules.voucher.enums.VoucherType;
 import com.techhub.security.CustomUserDetails;
+import com.techhub.security.annotation.RequireActiveShop;
 import com.techhub.modules.voucher.service.SellerVoucherService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -124,7 +124,6 @@ class SellerVoucherControllerTest {
                 0,
                 request.startDate(),
                 request.endDate(),
-                true,
                 VoucherStatus.UPCOMING,
                 LocalDateTime.now()
         );
@@ -155,9 +154,8 @@ class SellerVoucherControllerTest {
         Method method = SellerVoucherController.class.getMethod("createShopVoucher", CreateShopVoucherRequest.class);
         assertTrue(method.isAnnotationPresent(PostMapping.class));
 
-        PreAuthorize preAuth = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuth);
-        assertEquals("hasRole('SELLER')", preAuth.value());
+        RequireActiveShop requireActiveShop = method.getAnnotation(RequireActiveShop.class);
+        assertNotNull(requireActiveShop);
 
         ResponseStatus resStatus = method.getAnnotation(ResponseStatus.class);
         assertNotNull(resStatus);
@@ -295,7 +293,6 @@ class SellerVoucherControllerTest {
                 0,
                 LocalDateTime.now().plusDays(1),
                 LocalDateTime.now().plusDays(3),
-                true,
                 VoucherStatus.UPCOMING,
                 LocalDateTime.now()
         );
@@ -414,7 +411,6 @@ class SellerVoucherControllerTest {
                 20.00,
                 LocalDateTime.now().minusDays(1),
                 LocalDateTime.now().plusDays(5),
-                true,
                 VoucherStatus.ONGOING,
                 LocalDateTime.now().minusDays(2),
                 LocalDateTime.now().minusDays(1)
@@ -489,7 +485,6 @@ class SellerVoucherControllerTest {
                 0.00,
                 request.startDate(),
                 request.endDate(),
-                true,
                 VoucherStatus.UPCOMING,
                 LocalDateTime.now(),
                 LocalDateTime.now()
@@ -513,9 +508,8 @@ class SellerVoucherControllerTest {
         PutMapping putMapping = method.getAnnotation(PutMapping.class);
         assertArrayEquals(new String[]{"/{id}"}, putMapping.value());
 
-        PreAuthorize preAuth = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuth);
-        assertEquals("hasRole('SELLER')", preAuth.value());
+        RequireActiveShop requireActiveShop = method.getAnnotation(RequireActiveShop.class);
+        assertNotNull(requireActiveShop);
     }
 
     @Test
@@ -540,78 +534,6 @@ class SellerVoucherControllerTest {
         assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("discountType")));
         assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("discountValue")));
         assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("endDate")));
-    }
-
-    // ==========================================
-    // Tests cho PATCH /api/seller/vouchers/{id}/status (Toggle Shop Voucher Status)
-    // ==========================================
-
-    @Test
-    @DisplayName("TC_SVSC_01: Controller cập nhật trạng thái voucher thành công và kiểm tra đầy đủ Annotations")
-    void controller_updateShopVoucherStatus_Success() throws NoSuchMethodException {
-        // Arrange
-        UUID voucherId = UUID.randomUUID();
-        UpdateShopVoucherStatusRequest request = new UpdateShopVoucherStatusRequest(false);
-
-        ShopVoucherDetailResponse mockResponse = new ShopVoucherDetailResponse(
-                voucherId,
-                UUID.randomUUID(),
-                "SUMMER2026",
-                "Summer Sale",
-                VoucherType.SHOP,
-                VoucherAppliesTo.PRODUCT,
-                DiscountType.PERCENTAGE,
-                new BigDecimal("10.00"),
-                BigDecimal.ZERO,
-                null,
-                100,
-                1,
-                2,
-                15,
-                85,
-                15.00,
-                LocalDateTime.now().minusDays(1),
-                LocalDateTime.now().plusDays(5),
-                false,
-                VoucherStatus.DISABLED,
-                LocalDateTime.now().minusDays(2),
-                LocalDateTime.now()
-        );
-
-        when(sellerVoucherService.updateShopVoucherStatus(userId, voucherId, request)).thenReturn(mockResponse);
-
-        // Act
-        ApiResponse<ShopVoucherDetailResponse> response = sellerVoucherController.updateShopVoucherStatus(voucherId, request);
-
-        // Assert
-        assertNotNull(response);
-        assertTrue(response.isSuccess());
-        assertEquals("Shop voucher status updated successfully", response.getMessage());
-        assertEquals(mockResponse, response.getData());
-        assertFalse(response.getData().isActive());
-        assertEquals(VoucherStatus.DISABLED, response.getData().status());
-        verify(sellerVoucherService).updateShopVoucherStatus(userId, voucherId, request);
-
-        // Check annotations
-        Method method = SellerVoucherController.class.getMethod("updateShopVoucherStatus", UUID.class, UpdateShopVoucherStatusRequest.class);
-        assertTrue(method.isAnnotationPresent(PatchMapping.class));
-        PatchMapping patchMapping = method.getAnnotation(PatchMapping.class);
-        assertArrayEquals(new String[]{"/{id}/status"}, patchMapping.value());
-
-        PreAuthorize preAuth = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuth);
-        assertEquals("hasRole('SELLER')", preAuth.value());
-    }
-
-    @Test
-    @DisplayName("TC_SVSC_02: DTO validation vi phạm khi thiếu trường isActive (null)")
-    void validation_updateShopVoucherStatus_NullIsActive() {
-        UpdateShopVoucherStatusRequest invalidReq = new UpdateShopVoucherStatusRequest(null);
-        Set<ConstraintViolation<UpdateShopVoucherStatusRequest>> violations = validator.validate(invalidReq);
-
-        assertFalse(violations.isEmpty());
-        assertEquals(1, violations.size());
-        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("isActive")));
     }
 
     @Test
@@ -639,8 +561,34 @@ class SellerVoucherControllerTest {
         DeleteMapping deleteMapping = method.getAnnotation(DeleteMapping.class);
         assertArrayEquals(new String[]{"/{id}"}, deleteMapping.value());
 
-        PreAuthorize preAuth = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuth);
-        assertEquals("hasRole('SELLER')", preAuth.value());
+        RequireActiveShop requireActiveShop = method.getAnnotation(RequireActiveShop.class);
+        assertNotNull(requireActiveShop);
+    }
+
+    @Test
+    @DisplayName("TC_SVEC_01: Seller gọi PATCH /api/seller/vouchers/{id}/end thành công -> HTTP 200, status EXPIRED")
+    void endShopVoucherNow_Success() throws NoSuchMethodException {
+        UUID voucherId = UUID.randomUUID();
+        ShopVoucherDetailResponse mockResponse = new ShopVoucherDetailResponse(
+                voucherId, UUID.randomUUID(), "ONGOING10", "Ongoing Sale",
+                VoucherType.SHOP, VoucherAppliesTo.PRODUCT, DiscountType.PERCENTAGE,
+                new BigDecimal("10.00"), BigDecimal.ZERO, null, 100, 1, 0, 5, 95, 5.0,
+                LocalDateTime.now().minusDays(1), LocalDateTime.now().minusSeconds(1),
+                VoucherStatus.EXPIRED, LocalDateTime.now().minusDays(2), LocalDateTime.now()
+        );
+        when(sellerVoucherService.endShopVoucherNow(userId, voucherId)).thenReturn(mockResponse);
+
+        ApiResponse<ShopVoucherDetailResponse> response = sellerVoucherController.endShopVoucherNow(voucherId);
+
+        assertNotNull(response);
+        assertTrue(response.isSuccess());
+        assertEquals("Shop voucher ended successfully", response.getMessage());
+        assertEquals(VoucherStatus.EXPIRED, response.getData().status());
+        verify(sellerVoucherService).endShopVoucherNow(userId, voucherId);
+
+        Method method = SellerVoucherController.class.getMethod("endShopVoucherNow", UUID.class);
+        assertTrue(method.isAnnotationPresent(PatchMapping.class));
+        assertArrayEquals(new String[]{"/{id}/end"}, method.getAnnotation(PatchMapping.class).value());
+        assertNotNull(method.getAnnotation(RequireActiveShop.class));
     }
 }

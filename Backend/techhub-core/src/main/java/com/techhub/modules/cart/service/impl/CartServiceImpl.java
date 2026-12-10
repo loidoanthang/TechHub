@@ -699,11 +699,9 @@ public class CartServiceImpl implements CartService {
                 boolean isUsageValid = shopProductVoucher.getUsageLimit() == null
                         || ((shopProductVoucher.getUsedCount() != null ? shopProductVoucher.getUsedCount() : 0)
                         + (shopProductVoucher.getReservedCount() != null ? shopProductVoucher.getReservedCount() : 0)) < shopProductVoucher.getUsageLimit();
-                boolean isActive = shopProductVoucher.isActive() && !shopProductVoucher.isDeleted();
-
                 BigDecimal minOrder = shopProductVoucher.getMinOrderAmount() != null ? shopProductVoucher.getMinOrderAmount() : BigDecimal.ZERO;
 
-                if (!isActive || !isTimeValid || !isUsageValid) {
+                if (!isTimeValid || !isUsageValid) {
                     warnings.add("Voucher của shop " + shop.getName() + " không còn hiệu lực");
                 } else if (shopSubtotal.compareTo(minOrder) < 0) {
                     long roundedUpsell = minOrder.subtract(shopSubtotal).setScale(0, RoundingMode.HALF_UP).longValue();
@@ -739,11 +737,9 @@ public class CartServiceImpl implements CartService {
                 boolean isUsageValid = shopShippingVoucher.getUsageLimit() == null
                         || ((shopShippingVoucher.getUsedCount() != null ? shopShippingVoucher.getUsedCount() : 0)
                         + (shopShippingVoucher.getReservedCount() != null ? shopShippingVoucher.getReservedCount() : 0)) < shopShippingVoucher.getUsageLimit();
-                boolean isActive = shopShippingVoucher.isActive() && !shopShippingVoucher.isDeleted();
-
                 BigDecimal minOrder = shopShippingVoucher.getMinOrderAmount() != null ? shopShippingVoucher.getMinOrderAmount() : BigDecimal.ZERO;
 
-                if (!isActive || !isTimeValid || !isUsageValid) {
+                if (!isTimeValid || !isUsageValid) {
                     warnings.add("Voucher vận chuyển của shop " + shop.getName() + " không còn hiệu lực");
                 } else if (shopSubtotal.compareTo(minOrder) < 0) {
                     long roundedUpsell = minOrder.subtract(shopSubtotal).setScale(0, RoundingMode.HALF_UP).longValue();
@@ -800,12 +796,11 @@ public class CartServiceImpl implements CartService {
                 boolean isUsageValid = pv.getUsageLimit() == null
                         || ((pv.getUsedCount() != null ? pv.getUsedCount() : 0)
                         + (pv.getReservedCount() != null ? pv.getReservedCount() : 0)) < pv.getUsageLimit();
-                boolean isActive = pv.isActive() && !pv.isDeleted();
                 boolean isProductVoucher = pv.getAppliesTo() == VoucherAppliesTo.PRODUCT;
 
                 BigDecimal minOrder = pv.getMinOrderAmount() != null ? pv.getMinOrderAmount() : BigDecimal.ZERO;
 
-                if (!isTypeValid || !isActive || !isTimeValid || !isUsageValid || !isProductVoucher) {
+                if (!isTypeValid || !isTimeValid || !isUsageValid || !isProductVoucher) {
                     warnings.add("Voucher toàn sàn " + pv.getCode() + " không còn hiệu lực");
                 } else if (totalBaseProductAmount.compareTo(minOrder) < 0) {
                     long roundedUpsell = minOrder.subtract(totalBaseProductAmount).setScale(0, RoundingMode.HALF_UP).longValue();
@@ -843,12 +838,11 @@ public class CartServiceImpl implements CartService {
                 boolean isUsageValid = psv.getUsageLimit() == null
                         || ((psv.getUsedCount() != null ? psv.getUsedCount() : 0)
                         + (psv.getReservedCount() != null ? psv.getReservedCount() : 0)) < psv.getUsageLimit();
-                boolean isActive = psv.isActive() && !psv.isDeleted();
                 boolean isShippingVoucher = psv.getAppliesTo() == VoucherAppliesTo.SHIPPING_FEE;
 
                 BigDecimal minOrder = psv.getMinOrderAmount() != null ? psv.getMinOrderAmount() : BigDecimal.ZERO;
 
-                if (!isTypeValid || !isActive || !isTimeValid || !isUsageValid || !isShippingVoucher) {
+                if (!isTypeValid || !isTimeValid || !isUsageValid || !isShippingVoucher) {
                     warnings.add("Voucher vận chuyển toàn sàn " + psv.getCode() + " không còn hiệu lực");
                 } else if (totalProductAmount.compareTo(minOrder) < 0) {
                     long roundedUpsell = minOrder.subtract(totalProductAmount).setScale(0, RoundingMode.HALF_UP).longValue();

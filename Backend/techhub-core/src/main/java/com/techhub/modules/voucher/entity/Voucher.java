@@ -23,9 +23,6 @@ import com.techhub.modules.shop.entity.Shop;
 @DynamicUpdate
 @Table(
         name = "vouchers",
-        uniqueConstraints = {
-                @UniqueConstraint(name = "uk_vouchers_code", columnNames = {"code"})
-        },
         indexes = {
                 @Index(name = "idx_vouchers_shop_id", columnList = "shop_id"),
                 @Index(name = "idx_vouchers_code", columnList = "code")
@@ -49,7 +46,7 @@ public class Voucher {
     @Column(name = "applies_to", nullable = false, length = 20)
     private VoucherAppliesTo appliesTo;
 
-    @Column(name = "code", nullable = false, unique = true, length = 50)
+    @Column(name = "code", nullable = false, length = 50)
     private String code;
 
     @Column(name = "name", nullable = false, length = 200)
@@ -88,17 +85,6 @@ public class Voucher {
 
     @Column(name = "end_date", nullable = false)
     private LocalDateTime endDate;
-
-    @Column(name = "is_active", nullable = false)
-    @Builder.Default
-    private boolean isActive = true;
-
-    @Column(name = "is_deleted", nullable = false)
-    @Builder.Default
-    private boolean isDeleted = false;
-
-    @Column(name = "deleted_at")
-    private LocalDateTime deletedAt;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

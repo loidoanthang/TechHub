@@ -128,9 +128,7 @@ class ShopControllerTest {
                 LocalDateTime.now().minusDays(1),
                 LocalDateTime.now().plusDays(10),
                 true,
-                BigDecimal.valueOf(50000),
-                BigDecimal.ZERO,
-                null
+                BigDecimal.valueOf(50000)
         );
 
         when(shopVoucherService.getShopVouchersForCart("apple-store-vn", BigDecimal.valueOf(500000)))

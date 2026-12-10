@@ -5,7 +5,6 @@ import com.techhub.exception.ErrorCode;
 import com.techhub.common.PageResponse;
 import com.techhub.modules.voucher.dto.request.CreatePlatformVoucherRequest;
 import com.techhub.modules.voucher.dto.request.UpdatePlatformVoucherRequest;
-import com.techhub.modules.voucher.dto.request.UpdatePlatformVoucherStatusRequest;
 import com.techhub.modules.voucher.dto.response.AdminVoucherDetailResponse;
 import com.techhub.modules.voucher.dto.response.AdminVoucherResponse;
 import com.techhub.modules.voucher.dto.response.PlatformVoucherResponse;
@@ -73,7 +72,7 @@ class AdminVoucherServiceImplTest {
                 end
         );
 
-        when(voucherRepository.existsByCode("TECHHUB10")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("TECHHUB10"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> {
             Voucher v = invocation.getArgument(0);
             v.setId(UUID.randomUUID());
@@ -94,7 +93,6 @@ class AdminVoucherServiceImplTest {
         assertEquals(1, response.usageLimitPerUser());
         assertEquals(0, response.reservedCount());
         assertEquals(0, response.usedCount());
-        assertTrue(response.isActive());
         assertEquals(VoucherStatus.UPCOMING, response.status());
 
         ArgumentCaptor<Voucher> captor = ArgumentCaptor.forClass(Voucher.class);
@@ -102,7 +100,6 @@ class AdminVoucherServiceImplTest {
         Voucher saved = captor.getValue();
         assertNull(saved.getShop());
         assertEquals(VoucherType.PLATFORM, saved.getType());
-        assertFalse(saved.isDeleted());
     }
 
     @Test
@@ -124,7 +121,7 @@ class AdminVoucherServiceImplTest {
                 end
         );
 
-        when(voucherRepository.existsByCode("FREESHIP15K")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("FREESHIP15K"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> {
             Voucher v = invocation.getArgument(0);
             v.setId(UUID.randomUUID());
@@ -160,14 +157,14 @@ class AdminVoucherServiceImplTest {
                 end
         );
 
-        when(voucherRepository.existsByCode("SUMMER_2026")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("SUMMER_2026"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         PlatformVoucherResponse response = adminVoucherService.createPlatformVoucher(request);
 
         assertEquals("SUMMER_2026", response.code());
         assertEquals("Summer Sale", response.name());
-        verify(voucherRepository).existsByCode("SUMMER_2026");
+        verify(voucherRepository).existsActiveOrUpcomingByCode(eq("SUMMER_2026"), any(LocalDateTime.class));
     }
 
     @Test
@@ -189,7 +186,7 @@ class AdminVoucherServiceImplTest {
                 end
         );
 
-        when(voucherRepository.existsByCode("TECHHUBZERO")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("TECHHUBZERO"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         PlatformVoucherResponse response = adminVoucherService.createPlatformVoucher(request);
@@ -214,7 +211,7 @@ class AdminVoucherServiceImplTest {
                 LocalDateTime.now().plusDays(2)
         );
 
-        when(voucherRepository.existsByCode("DUPLICATE100")).thenReturn(true);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("DUPLICATE100"), any(LocalDateTime.class))).thenReturn(true);
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 adminVoucherService.createPlatformVoucher(request)
@@ -321,7 +318,7 @@ class AdminVoucherServiceImplTest {
                 end
         );
 
-        when(voucherRepository.existsByCode("GRACEPERIODOK")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("GRACEPERIODOK"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         PlatformVoucherResponse response = adminVoucherService.createPlatformVoucher(request);
@@ -395,7 +392,7 @@ class AdminVoucherServiceImplTest {
                 LocalDateTime.now().plusDays(2)
         );
 
-        when(voucherRepository.existsByCode("RACECOND")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("RACECOND"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class)))
                 .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint uk_vouchers_code"));
 
@@ -423,7 +420,7 @@ class AdminVoucherServiceImplTest {
                 LocalDateTime.now().plusDays(2)
         );
 
-        when(voucherRepository.existsByCode("OTHERERR")).thenReturn(false);
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("OTHERERR"), any(LocalDateTime.class))).thenReturn(false);
         when(voucherRepository.saveAndFlush(any(Voucher.class)))
                 .thenThrow(new DataIntegrityViolationException("foreign key violation foreign_table_fkey"));
 
@@ -457,8 +454,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(5)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .createdAt(now.minusDays(2))
                 .build();
 
@@ -524,8 +519,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(50)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(3))
-                .isActive(true)
-                .isDeleted(false)
                 .createdAt(now.minusDays(1))
                 .build();
 
@@ -568,8 +561,6 @@ class AdminVoucherServiceImplTest {
                 .discountValue(BigDecimal.valueOf(99))
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(3))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         Page<Voucher> mockPage = new PageImpl<>(List.of(shopVoucher));
@@ -695,8 +686,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(42)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(7))
-                .isActive(true)
-                .isDeleted(false)
                 .createdAt(now.minusDays(2))
                 .updatedAt(now.minusDays(2))
                 .build();
@@ -753,8 +742,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(85)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .createdAt(now.minusDays(3))
                 .updatedAt(now.minusDays(1))
                 .build();
@@ -803,8 +790,6 @@ class AdminVoucherServiceImplTest {
                 .discountValue(BigDecimal.valueOf(50))
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(shopVoucher));
@@ -837,8 +822,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(120)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(unlimitedVoucher));
@@ -871,8 +854,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(zeroLimitVoucher));
@@ -904,8 +885,6 @@ class AdminVoucherServiceImplTest {
                 .reservedCount(0)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(exhaustedVoucher));
@@ -925,27 +904,6 @@ class AdminVoucherServiceImplTest {
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 adminVoucherService.getVoucherDetail(randomId)
-        );
-
-        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
-    }
-
-    @Test
-    @DisplayName("TC30 (GET {id}): Voucher đã bị xóa mềm (isDeleted = true) -> Ném VOUCHER_NOT_FOUND (404)")
-    void testGetVoucherDetail_SoftDeleted_ThrowsException() {
-        UUID voucherId = UUID.randomUUID();
-        Voucher deletedVoucher = Voucher.builder()
-                .id(voucherId)
-                .code("DELETED_CODE")
-                .name("Voucher đã xóa")
-                .isDeleted(true)
-                .deletedAt(LocalDateTime.now())
-                .build();
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(deletedVoucher));
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.getVoucherDetail(voucherId)
         );
 
         assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
@@ -983,8 +941,6 @@ class AdminVoucherServiceImplTest {
                 .reservedCount(0)
                 .startDate(now.plusDays(2))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1039,8 +995,6 @@ class AdminVoucherServiceImplTest {
                 .reservedCount(10)
                 .startDate(originalStart)
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1087,8 +1041,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(10)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         LocalDateTime shortenedEnd = now.plusHours(2);
@@ -1132,8 +1084,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(20)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1177,8 +1127,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(20)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1221,8 +1169,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(80)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1264,8 +1210,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.minusDays(10))
                 .endDate(now.minusDays(1))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1307,8 +1251,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1350,8 +1292,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(5))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1393,8 +1333,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(2))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1436,8 +1374,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(2))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         LocalDateTime graceStart = now.minusMinutes(2); // Vùng đệm 2 phút
@@ -1480,8 +1416,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1524,8 +1458,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1567,8 +1499,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1610,8 +1540,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1654,8 +1582,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(0)
                 .startDate(now.plusDays(1))
                 .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1699,38 +1625,6 @@ class AdminVoucherServiceImplTest {
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 adminVoucherService.updatePlatformVoucher(randomId, request)
-        );
-
-        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
-    }
-
-    @Test
-    @DisplayName("TC49 (PUT {id}): Từ chối cập nhật voucher đã bị xóa mềm (isDeleted = true)")
-    void testUpdatePlatformVoucher_SoftDeleted_ThrowsError() {
-        UUID voucherId = UUID.randomUUID();
-        Voucher deletedVoucher = Voucher.builder()
-                .id(voucherId)
-                .code("DELETED")
-                .name("Đã xóa")
-                .isDeleted(true)
-                .build();
-
-        UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
-                "Voucher",
-                DiscountType.FIXED_AMOUNT,
-                BigDecimal.valueOf(50000),
-                null,
-                null,
-                100,
-                1,
-                null,
-                LocalDateTime.now().plusDays(5)
-        );
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(deletedVoucher));
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.updatePlatformVoucher(voucherId, request)
         );
 
         assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
@@ -1791,8 +1685,6 @@ class AdminVoucherServiceImplTest {
                 .reservedCount(25) // Tổng đã cam kết = 55
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1836,8 +1728,6 @@ class AdminVoucherServiceImplTest {
                 .usedCount(15) // usedCount > 0
                 .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
@@ -1863,452 +1753,24 @@ class AdminVoucherServiceImplTest {
     }
 
     // ==========================================
-    // Tests for PATCH /api/admin/vouchers/{id}/status (updatePlatformVoucherStatus)
+    // Tests for DELETE /api/admin/vouchers/{id} (deletePlatformVoucher - UPCOMING only, Hard Delete)
     // ==========================================
 
     @Test
-    @DisplayName("TC54 (PATCH status): Ngắt kích hoạt voucher toàn sàn đang chạy thành công (Circuit Breaker ONGOING -> DISABLED)")
-    void testToggleStatus_Deactivate_PlatformVoucher_Success() {
+    @DisplayName("TC69 (DELETE): X�a c?ng th�nh c�ng voucher UPCOMING to�n s�n (startDate > now, reservedCount=0)")
+    void testDeletePlatformVoucher_Upcoming_HardDelete_Success() {
         UUID voucherId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("SUMMER50K")
-                .name("Siêu Sale Hè 2026")
-                .type(VoucherType.PLATFORM)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.FIXED_AMOUNT)
-                .discountValue(BigDecimal.valueOf(50000))
-                .usageLimit(1000)
-                .usageLimitPerUser(2)
-                .usedCount(142)
-                .reservedCount(15)
-                .startDate(now.minusDays(5))
-                .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false);
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        AdminVoucherDetailResponse response = adminVoucherService.updatePlatformVoucherStatus(voucherId, request);
-
-        assertNotNull(response);
-        assertFalse(response.isActive());
-        assertEquals(VoucherStatus.DISABLED, response.status());
-        assertEquals(142, response.usedCount());
-        assertEquals(15, response.reservedCount());
-        verify(voucherRepository, times(1)).saveAndFlush(voucher);
-    }
-
-    @Test
-    @DisplayName("TC55 (PATCH status): Tái kích hoạt voucher toàn sàn đang tạm dừng thành công (DISABLED -> ONGOING)")
-    void testToggleStatus_Activate_PlatformVoucher_Success() {
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("SUMMER50K")
-                .name("Siêu Sale Hè 2026")
-                .type(VoucherType.PLATFORM)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.FIXED_AMOUNT)
-                .discountValue(BigDecimal.valueOf(50000))
-                .usageLimit(1000)
-                .usageLimitPerUser(2)
-                .usedCount(142)
-                .reservedCount(15)
-                .startDate(now.minusDays(5))
-                .endDate(now.plusDays(10))
-                .isActive(false) // Đang tắt
-                .isDeleted(false)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(true);
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        AdminVoucherDetailResponse response = adminVoucherService.updatePlatformVoucherStatus(voucherId, request);
-
-        assertNotNull(response);
-        assertTrue(response.isActive());
-        assertEquals(VoucherStatus.ONGOING, response.status());
-        verify(voucherRepository, times(1)).saveAndFlush(voucher);
-    }
-
-    @Test
-    @DisplayName("TC56 (PATCH status): Tạm dừng voucher UPCOMING thành công (UPCOMING -> DISABLED)")
-    void testToggleStatus_Upcoming_Deactivate_Success() {
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("AUTUMN2026")
-                .name("Mùa Thu 2026")
-                .type(VoucherType.PLATFORM)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.FIXED_AMOUNT)
-                .discountValue(BigDecimal.valueOf(30000))
-                .usageLimit(500)
-                .usageLimitPerUser(1)
-                .usedCount(0)
-                .reservedCount(0)
-                .startDate(now.plusDays(10)) // UPCOMING
-                .endDate(now.plusDays(20))
-                .isActive(true)
-                .isDeleted(false)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false);
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        AdminVoucherDetailResponse response = adminVoucherService.updatePlatformVoucherStatus(voucherId, request);
-
-        assertNotNull(response);
-        assertFalse(response.isActive());
-        assertEquals(VoucherStatus.DISABLED, response.status());
-    }
-
-    @Test
-    @DisplayName("TC57 (PATCH status): Mở lại voucher UPCOMING thành công (DISABLED -> UPCOMING)")
-    void testToggleStatus_Upcoming_Reactivate_Success() {
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("AUTUMN2026")
-                .name("Mùa Thu 2026")
-                .type(VoucherType.PLATFORM)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.FIXED_AMOUNT)
-                .discountValue(BigDecimal.valueOf(30000))
-                .usageLimit(500)
-                .usageLimitPerUser(1)
-                .usedCount(0)
-                .reservedCount(0)
-                .startDate(now.plusDays(10)) // UPCOMING
-                .endDate(now.plusDays(20))
-                .isActive(false) // Đang tắt
-                .isDeleted(false)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(true);
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        AdminVoucherDetailResponse response = adminVoucherService.updatePlatformVoucherStatus(voucherId, request);
-
-        assertNotNull(response);
-        assertTrue(response.isActive());
-        assertEquals(VoucherStatus.UPCOMING, response.status());
-    }
-
-    @Test
-    @DisplayName("TC58 (PATCH status): Từ chối cập nhật khi truyền ID của Shop Voucher (INVALID_VOUCHER_TYPE)")
-    void testToggleStatus_ShopVoucher_ThrowsInvalidVoucherType() {
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher shopVoucher = Voucher.builder()
-                .id(voucherId)
-                .code("SHOPVOUCHER")
-                .name("Voucher của Shop")
-                .type(VoucherType.SHOP) // Loại SHOP
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.FIXED_AMOUNT)
-                .discountValue(BigDecimal.valueOf(50000))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .usedCount(0)
-                .startDate(now.plusDays(1))
-                .endDate(now.plusDays(10))
-                .isActive(true)
-                .isDeleted(false)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false);
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(shopVoucher));
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.updatePlatformVoucherStatus(voucherId, request)
-        );
-
-        assertEquals(ErrorCode.INVALID_VOUCHER_TYPE, ex.getErrorCode());
-        verify(voucherRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("TC59 (PATCH status): Thao tác Idempotent khi trạng thái không đổi (không gọi saveAndFlush)")
-    void testToggleStatus_Idempotent_SameState_Success() {
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("IDEMPOTENT")
-                .name("Voucher Idempotent")
-                .type(VoucherType.PLATFORM)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.FIXED_AMOUNT)
-                .discountValue(BigDecimal.valueOf(50000))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .usedCount(10)
-                .startDate(now.minusDays(1))
-                .endDate(now.plusDays(5))
-                .isActive(false) // Đang tắt
-                .isDeleted(false)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false); // Gửi tắt tiếp
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
-
-        AdminVoucherDetailResponse response = adminVoucherService.updatePlatformVoucherStatus(voucherId, request);
-
-        assertNotNull(response);
-        assertFalse(response.isActive());
-        verify(voucherRepository, never()).saveAndFlush(any()); // Không ghi DB thừa
-    }
-
-    @Test
-    @DisplayName("TC60 (PATCH status): Từ chối kích hoạt lại voucher đã hết hạn (VOUCHER_ALREADY_EXPIRED)")
-    void testToggleStatus_ExpiredVoucher_ThrowsVoucherAlreadyExpired() {
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher expiredVoucher = Voucher.builder()
-                .id(voucherId)
-                .code("EXPIRED")
-                .name("Đã hết hạn")
-                .type(VoucherType.PLATFORM)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.FIXED_AMOUNT)
-                .discountValue(BigDecimal.valueOf(50000))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .usedCount(5)
-                .startDate(now.minusDays(10))
-                .endDate(now.minusDays(1)) // Hết hạn hôm qua
-                .isActive(false)
-                .isDeleted(false)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(true);
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(expiredVoucher));
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.updatePlatformVoucherStatus(voucherId, request)
-        );
-
-        assertEquals(ErrorCode.VOUCHER_ALREADY_EXPIRED, ex.getErrorCode());
-        verify(voucherRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    @DisplayName("TC61 (PATCH status): Từ chối ngắt kích hoạt voucher đã hết hạn (VOUCHER_ALREADY_EXPIRED)")
-    void testToggleStatus_ExpiredVoucher_Deactivate_ThrowsVoucherAlreadyExpired() {
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher expiredVoucher = Voucher.builder()
-                .id(voucherId)
-                .code("EXPIRED")
-                .name("Đã hết hạn")
-                .type(VoucherType.PLATFORM)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.FIXED_AMOUNT)
-                .discountValue(BigDecimal.valueOf(50000))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .usedCount(5)
-                .startDate(now.minusDays(10))
-                .endDate(now.minusDays(1))
-                .isActive(true)
-                .isDeleted(false)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false);
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(expiredVoucher));
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.updatePlatformVoucherStatus(voucherId, request)
-        );
-
-        assertEquals(ErrorCode.VOUCHER_ALREADY_EXPIRED, ex.getErrorCode());
-    }
-
-    @Test
-    @DisplayName("TC62 (PATCH status): Từ chối cập nhật voucher đã bị xóa mềm (VOUCHER_NOT_FOUND)")
-    void testToggleStatus_SoftDeletedVoucher_ThrowsVoucherNotFound() {
-        UUID voucherId = UUID.randomUUID();
-        Voucher deletedVoucher = Voucher.builder()
-                .id(voucherId)
-                .code("DELETED")
-                .name("Đã xóa")
-                .type(VoucherType.PLATFORM)
-                .isDeleted(true)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false);
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(deletedVoucher));
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.updatePlatformVoucherStatus(voucherId, request)
-        );
-
-        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
-    }
-
-    @Test
-    @DisplayName("TC63 (PATCH status): Từ chối cập nhật voucher không tồn tại (VOUCHER_NOT_FOUND)")
-    void testToggleStatus_VoucherNotFound_ThrowsVoucherNotFound() {
-        UUID randomId = UUID.randomUUID();
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false);
-
-        when(voucherRepository.findWithShopById(randomId)).thenReturn(Optional.empty());
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.updatePlatformVoucherStatus(randomId, request)
-        );
-
-        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
-    }
-
-    @Test
-    @DisplayName("TC64 (PATCH status): Fail-fast khi tham số id bị null (VOUCHER_NOT_FOUND)")
-    void testToggleStatus_NullId_ThrowsVoucherNotFound() {
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false);
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.updatePlatformVoucherStatus(null, request)
-        );
-
-        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
-        verify(voucherRepository, never()).findWithShopById(any());
-    }
-
-    @Test
-    @DisplayName("TC65 (PATCH status): Fail-fast khi tham số request bị null (INVALID_INPUT_DATA)")
-    void testToggleStatus_NullRequest_ThrowsInvalidInputData() {
-        UUID voucherId = UUID.randomUUID();
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.updatePlatformVoucherStatus(voucherId, null)
-        );
-
-        assertEquals(ErrorCode.INVALID_INPUT_DATA, ex.getErrorCode());
-        verify(voucherRepository, never()).findWithShopById(any());
-    }
-
-    @Test
-    @DisplayName("TC66 (PATCH status): Fail-fast khi trường isActive trong request bị null (INVALID_INPUT_DATA)")
-    void testToggleStatus_NullIsActive_ThrowsInvalidInputData() {
-        UUID voucherId = UUID.randomUUID();
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(null);
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.updatePlatformVoucherStatus(voucherId, request)
-        );
-
-        assertEquals(ErrorCode.INVALID_INPUT_DATA, ex.getErrorCode());
-        verify(voucherRepository, never()).findWithShopById(any());
-    }
-
-    @Test
-    @DisplayName("TC67 (PATCH status): Bảo toàn nguyên vẹn số lượng usedCount và reservedCount khi ngắt kích hoạt")
-    void testToggleStatus_PreservesReservedAndUsedCounts() {
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("TECHPROTECT")
-                .name("Bảo Vệ Đơn Hàng")
-                .type(VoucherType.PLATFORM)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.FIXED_AMOUNT)
-                .discountValue(BigDecimal.valueOf(50000))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .usedCount(50)
-                .reservedCount(10)
-                .startDate(now.minusDays(1))
-                .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false);
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        AdminVoucherDetailResponse response = adminVoucherService.updatePlatformVoucherStatus(voucherId, request);
-
-        assertNotNull(response);
-        assertFalse(response.isActive());
-        assertEquals(50, response.usedCount());
-        assertEquals(10, response.reservedCount());
-        assertEquals(50, response.remainingCount());
-    }
-
-    @Test
-    @DisplayName("TC68 (PATCH status): Truy vấn tối ưu Zero N+1 query với findWithShopById")
-    void testToggleStatus_ZeroNPlusOneQuery_WithEntityGraph() {
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("TECHGRAPH")
-                .name("Entity Graph Test")
-                .type(VoucherType.PLATFORM)
-                .appliesTo(VoucherAppliesTo.PRODUCT)
-                .discountType(DiscountType.FIXED_AMOUNT)
-                .discountValue(BigDecimal.valueOf(50000))
-                .usageLimit(100)
-                .usageLimitPerUser(1)
-                .usedCount(0)
-                .startDate(now.minusDays(1))
-                .endDate(now.plusDays(5))
-                .isActive(true)
-                .isDeleted(false)
-                .build();
-
-        UpdatePlatformVoucherStatusRequest request = new UpdatePlatformVoucherStatusRequest(false);
-
-        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        adminVoucherService.updatePlatformVoucherStatus(voucherId, request);
-
-        verify(voucherRepository, times(1)).findWithShopById(voucherId);
-    }
-
-    // ==========================================
-    // Tests for DELETE /api/admin/vouchers/{id} (deletePlatformVoucher)
-    // ==========================================
-
-    @Test
-    @DisplayName("TC69 (DELETE): Xóa cứng voucher toàn sàn chưa dùng (usedCount=0, reservedCount=0) thành công")
-    void testDeletePlatformVoucher_Unused_HardDelete_Success() {
-        UUID voucherId = UUID.randomUUID();
         Voucher voucher = Voucher.builder()
                 .id(voucherId)
                 .code("NEWYEAR2026")
-                .name("Năm Mới 2026")
+                .name("Nam M?i 2026")
                 .type(VoucherType.PLATFORM)
                 .appliesTo(VoucherAppliesTo.PRODUCT)
+                .startDate(now.plusDays(5))
+                .endDate(now.plusDays(10))
                 .usedCount(0)
                 .reservedCount(0)
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
@@ -2320,73 +1782,74 @@ class AdminVoucherServiceImplTest {
     }
 
     @Test
-    @DisplayName("TC70 (DELETE): Xóa mềm voucher toàn sàn đã dùng (usedCount>0, reservedCount=0) thành công")
-    void testDeletePlatformVoucher_Used_SoftDelete_Success() {
+    @DisplayName("TC70 (DELETE): T? ch?i x�a voucher ONGOING n�m VOUCHER_CANNOT_DELETE_NON_UPCOMING")
+    void testDeletePlatformVoucher_Ongoing_ThrowsCannotDeleteNonUpcoming() {
         UUID voucherId = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
         Voucher voucher = Voucher.builder()
                 .id(voucherId)
-                .code("SUMMER50K")
-                .name("Siêu Sale Hè 2026")
+                .code("ONGOING50K")
+                .name("�ang di?n ra")
                 .type(VoucherType.PLATFORM)
                 .appliesTo(VoucherAppliesTo.PRODUCT)
-                .usedCount(142)
+                .startDate(now.minusDays(1))
+                .endDate(now.plusDays(5))
+                .usedCount(0)
                 .reservedCount(0)
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        adminVoucherService.deletePlatformVoucher(voucherId);
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                adminVoucherService.deletePlatformVoucher(voucherId)
+        );
 
+        assertEquals(ErrorCode.VOUCHER_CANNOT_DELETE_NON_UPCOMING, ex.getErrorCode());
         verify(voucherRepository, never()).delete(any(Voucher.class));
-        assertTrue(voucher.isDeleted());
-        assertFalse(voucher.isActive());
-        assertNotNull(voucher.getDeletedAt());
-        verify(voucherRepository, times(1)).save(voucher);
     }
 
     @Test
-    @DisplayName("TC71 (DELETE): Từ chối xóa voucher đang có giữ chỗ checkout (reservedCount>0) - VOUCHER_HAS_ACTIVE_RESERVATIONS")
+    @DisplayName("TC71 (DELETE): T? ch?i x�a voucher EXPIRED n�m VOUCHER_CANNOT_DELETE_NON_UPCOMING")
+    void testDeletePlatformVoucher_Expired_ThrowsCannotDeleteNonUpcoming() {
+        UUID voucherId = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
+        Voucher voucher = Voucher.builder()
+                .id(voucherId)
+                .code("EXPIRED50K")
+                .name("�� h?t h?n")
+                .type(VoucherType.PLATFORM)
+                .appliesTo(VoucherAppliesTo.PRODUCT)
+                .startDate(now.minusDays(10))
+                .endDate(now.minusDays(1))
+                .usedCount(10)
+                .reservedCount(0)
+                .build();
+
+        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                adminVoucherService.deletePlatformVoucher(voucherId)
+        );
+
+        assertEquals(ErrorCode.VOUCHER_CANNOT_DELETE_NON_UPCOMING, ex.getErrorCode());
+        verify(voucherRepository, never()).delete(any(Voucher.class));
+    }
+
+    @Test
+    @DisplayName("TC72 (DELETE): T? ch?i x�a voucher UPCOMING nhung dang c� gi? ch? checkout (reservedCount>0)")
     void testDeletePlatformVoucher_ActiveReservations_ThrowsError() {
         UUID voucherId = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
         Voucher voucher = Voucher.builder()
                 .id(voucherId)
                 .code("FLASH100K")
                 .name("Flash Sale")
                 .type(VoucherType.PLATFORM)
                 .appliesTo(VoucherAppliesTo.PRODUCT)
-                .usedCount(5)
-                .reservedCount(2)
-                .isActive(true)
-                .isDeleted(false)
-                .build();
-
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.deletePlatformVoucher(voucherId)
-        );
-
-        assertEquals(ErrorCode.VOUCHER_HAS_ACTIVE_RESERVATIONS, ex.getErrorCode());
-        verify(voucherRepository, never()).delete(any(Voucher.class));
-        verify(voucherRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("TC72 (DELETE): Từ chối xóa voucher chưa dùng nhưng có giữ chỗ (usedCount=0, reservedCount=1) - BR-16B")
-    void testDeletePlatformVoucher_ActiveReservationsZeroUsed_ThrowsError() {
-        UUID voucherId = UUID.randomUUID();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("ZERO_USED_ONE_RESERVED")
-                .name("Voucher giữ chỗ")
-                .type(VoucherType.PLATFORM)
+                .startDate(now.plusDays(1))
+                .endDate(now.plusDays(5))
                 .usedCount(0)
-                .reservedCount(1)
-                .isActive(true)
-                .isDeleted(false)
+                .reservedCount(2)
                 .build();
 
         when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
@@ -2397,22 +1860,21 @@ class AdminVoucherServiceImplTest {
 
         assertEquals(ErrorCode.VOUCHER_HAS_ACTIVE_RESERVATIONS, ex.getErrorCode());
         verify(voucherRepository, never()).delete(any(Voucher.class));
-        verify(voucherRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("TC73 (DELETE): Từ chối xóa voucher của Shop trên endpoint Platform (INVALID_VOUCHER_TYPE)")
+    @DisplayName("TC73 (DELETE): T? ch?i x�a voucher c?a Shop tr�n endpoint Platform (INVALID_VOUCHER_TYPE)")
     void testDeletePlatformVoucher_ShopVoucherType_ThrowsInvalidVoucherType() {
         UUID voucherId = UUID.randomUUID();
         Voucher shopVoucher = Voucher.builder()
                 .id(voucherId)
                 .code("SHOPVOUCHER")
-                .name("Voucher của Shop")
+                .name("Voucher c?a Shop")
                 .type(VoucherType.SHOP)
+                .startDate(LocalDateTime.now().plusDays(1))
+                .endDate(LocalDateTime.now().plusDays(5))
                 .usedCount(0)
                 .reservedCount(0)
-                .isActive(true)
-                .isDeleted(false)
                 .build();
 
         when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(shopVoucher));
@@ -2423,34 +1885,10 @@ class AdminVoucherServiceImplTest {
 
         assertEquals(ErrorCode.INVALID_VOUCHER_TYPE, ex.getErrorCode());
         verify(voucherRepository, never()).delete(any(Voucher.class));
-        verify(voucherRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("TC74 (DELETE): Từ chối xóa voucher đã bị xóa mềm trước đó (VOUCHER_NOT_FOUND)")
-    void testDeletePlatformVoucher_AlreadySoftDeleted_ThrowsVoucherNotFound() {
-        UUID voucherId = UUID.randomUUID();
-        Voucher deletedVoucher = Voucher.builder()
-                .id(voucherId)
-                .code("ALREADY_DELETED")
-                .name("Đã xóa trước")
-                .type(VoucherType.PLATFORM)
-                .isDeleted(true)
-                .build();
-
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(deletedVoucher));
-
-        BusinessException ex = assertThrows(BusinessException.class, () ->
-                adminVoucherService.deletePlatformVoucher(voucherId)
-        );
-
-        assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
-        verify(voucherRepository, never()).delete(any(Voucher.class));
-        verify(voucherRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("TC75 (DELETE): Từ chối xóa voucher không tồn tại trong DB (VOUCHER_NOT_FOUND)")
+    @DisplayName("TC74 (DELETE): T? ch?i x�a voucher kh�ng t?n t?i trong DB (VOUCHER_NOT_FOUND)")
     void testDeletePlatformVoucher_NotFound_ThrowsVoucherNotFound() {
         UUID randomId = UUID.randomUUID();
         when(voucherRepository.findById(randomId)).thenReturn(Optional.empty());
@@ -2461,11 +1899,10 @@ class AdminVoucherServiceImplTest {
 
         assertEquals(ErrorCode.VOUCHER_NOT_FOUND, ex.getErrorCode());
         verify(voucherRepository, never()).delete(any(Voucher.class));
-        verify(voucherRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("TC76 (DELETE): Fail-fast khi tham số id bị null (VOUCHER_NOT_FOUND)")
+    @DisplayName("TC75 (DELETE): Fail-fast khi tham s? id b? null (VOUCHER_NOT_FOUND)")
     void testDeletePlatformVoucher_NullId_ThrowsVoucherNotFound() {
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 adminVoucherService.deletePlatformVoucher(null)
@@ -2476,173 +1913,162 @@ class AdminVoucherServiceImplTest {
     }
 
     @Test
-    @DisplayName("TC77 (DELETE): Xóa thành công voucher UPCOMING chưa dùng bằng Hard delete")
-    void testDeletePlatformVoucher_Upcoming_Unused_HardDelete_Success() {
-        UUID voucherId = UUID.randomUUID();
-        LocalDateTime now = LocalDateTime.now();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("UPCOMING_UNTOUCHED")
-                .name("Sắp diễn ra")
-                .type(VoucherType.PLATFORM)
-                .startDate(now.plusDays(5))
-                .endDate(now.plusDays(10))
-                .usedCount(0)
-                .reservedCount(0)
-                .isDeleted(false)
-                .build();
+    @DisplayName("TC76 (POST): Cho phép tái sử dụng mã code đã EXPIRED cho Platform Voucher mới (acquireCodeLock)")
+    void testCreatePlatformVoucher_ExpiredCodeCanBeReused_Success() {
+        LocalDateTime start = LocalDateTime.now().plusHours(1);
+        LocalDateTime end = LocalDateTime.now().plusDays(5);
+        CreatePlatformVoucherRequest request = new CreatePlatformVoucherRequest(
+                "REUSED_PLAT",
+                "Reused Platform Voucher",
+                VoucherAppliesTo.PRODUCT,
+                DiscountType.FIXED_AMOUNT,
+                new BigDecimal("20000.00"),
+                new BigDecimal("200000.00"),
+                null,
+                100,
+                1,
+                start,
+                end
+        );
 
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
+        when(voucherRepository.existsActiveOrUpcomingByCode(eq("REUSED_PLAT"), any(LocalDateTime.class))).thenReturn(false);
+        when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(inv -> {
+            Voucher v = inv.getArgument(0);
+            v.setId(UUID.randomUUID());
+            return v;
+        });
 
-        adminVoucherService.deletePlatformVoucher(voucherId);
+        PlatformVoucherResponse response = adminVoucherService.createPlatformVoucher(request);
 
-        verify(voucherRepository, times(1)).delete(voucher);
+        assertNotNull(response);
+        assertEquals("REUSED_PLAT", response.code());
+        verify(voucherRepository).acquireCodeLock("REUSED_PLAT");
+        verify(voucherRepository).existsActiveOrUpcomingByCode(eq("REUSED_PLAT"), any(LocalDateTime.class));
     }
 
     @Test
-    @DisplayName("TC78 (DELETE): Xóa thành công voucher ONGOING đã dùng bằng Soft delete")
-    void testDeletePlatformVoucher_Ongoing_Used_SoftDelete_Success() {
+    @DisplayName("TC77 (PUT): Platform Voucher đang ONGOING dù usedCount=0 vẫn cấm sửa core discount (CANNOT_MODIFY_CORE_DISCOUNT)")
+    void testUpdatePlatformVoucher_Ongoing_ZeroUsedCount_ModifyingCoreDiscount_ThrowsError() {
         UUID voucherId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
         Voucher voucher = Voucher.builder()
                 .id(voucherId)
-                .code("ONGOING_USED")
-                .name("Đang chạy")
+                .code("ONGOING_ZERO")
+                .name("Ongoing Zero Used")
                 .type(VoucherType.PLATFORM)
-                .startDate(now.minusDays(2))
+                .appliesTo(VoucherAppliesTo.PRODUCT)
+                .discountType(DiscountType.PERCENTAGE)
+                .discountValue(BigDecimal.valueOf(20))
+                .minOrderAmount(BigDecimal.valueOf(100000))
+                .maxDiscountAmount(BigDecimal.valueOf(30000))
+                .usageLimit(100)
+                .usageLimitPerUser(1)
+                .usedCount(0)
+                .reservedCount(0)
+                .startDate(now.minusDays(1))
                 .endDate(now.plusDays(5))
-                .usedCount(50)
-                .reservedCount(0)
-                .isDeleted(false)
                 .build();
 
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        UpdatePlatformVoucherRequest request = new UpdatePlatformVoucherRequest(
+                "Updated Name",
+                DiscountType.PERCENTAGE,
+                BigDecimal.valueOf(15), // Cố sửa discountValue khi ONGOING
+                BigDecimal.valueOf(100000),
+                BigDecimal.valueOf(30000),
+                100,
+                1,
+                null,
+                now.plusDays(5)
+        );
 
-        adminVoucherService.deletePlatformVoucher(voucherId);
+        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
 
-        verify(voucherRepository, never()).delete(any(Voucher.class));
-        assertTrue(voucher.isDeleted());
-        verify(voucherRepository, times(1)).save(voucher);
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                adminVoucherService.updatePlatformVoucher(voucherId, request)
+        );
+
+        assertEquals(ErrorCode.CANNOT_MODIFY_CORE_DISCOUNT, ex.getErrorCode());
+        verify(voucherRepository, never()).saveAndFlush(any());
     }
 
     @Test
-    @DisplayName("TC79 (DELETE): Xóa thành công voucher EXPIRED đã dùng bằng Soft delete (Bảo toàn BR-16D)")
-    void testDeletePlatformVoucher_Expired_Used_SoftDelete_Success() {
+    @DisplayName("TC78 (PATCH end): Kết thúc ngay Platform Voucher ONGOING thành công -> status EXPIRED")
+    void testEndPlatformVoucherNow_Ongoing_Success() {
         UUID voucherId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
         Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("EXPIRED_USED")
-                .name("Đã hết hạn")
-                .type(VoucherType.PLATFORM)
-                .startDate(now.minusDays(15))
-                .endDate(now.minusDays(1))
-                .usedCount(100)
-                .reservedCount(0)
-                .isDeleted(false)
+                .id(voucherId).code("PLAT_END").name("Platform End")
+                .type(VoucherType.PLATFORM).appliesTo(VoucherAppliesTo.PRODUCT)
+                .discountType(DiscountType.FIXED_AMOUNT).discountValue(BigDecimal.valueOf(20000))
+                .usageLimit(100).usageLimitPerUser(1).usedCount(5).reservedCount(1)
+                .startDate(now.minusDays(1)).endDate(now.plusDays(5))
                 .build();
 
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
+        when(voucherRepository.saveAndFlush(any(Voucher.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        adminVoucherService.deletePlatformVoucher(voucherId);
+        AdminVoucherDetailResponse response = adminVoucherService.endPlatformVoucherNow(voucherId);
 
-        verify(voucherRepository, never()).delete(any(Voucher.class));
-        assertTrue(voucher.isDeleted());
-        assertFalse(voucher.isActive());
-        verify(voucherRepository, times(1)).save(voucher);
+        assertNotNull(response);
+        assertEquals(VoucherStatus.EXPIRED, response.status());
+        assertTrue(response.endDate().isBefore(LocalDateTime.now()));
+        verify(voucherRepository).saveAndFlush(voucher);
     }
 
     @Test
-    @DisplayName("TC80 (DELETE): Xóa thành công voucher EXPIRED chưa dùng bằng Hard delete")
-    void testDeletePlatformVoucher_Expired_Unused_HardDelete_Success() {
+    @DisplayName("TC79 (PATCH end): Từ chối kết thúc ngay Platform Voucher UPCOMING -> VOUCHER_NOT_ONGOING")
+    void testEndPlatformVoucherNow_Upcoming_ThrowsNotOngoing() {
         UUID voucherId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
         Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("EXPIRED_UNUSED")
-                .name("Hết hạn không ai dùng")
-                .type(VoucherType.PLATFORM)
-                .startDate(now.minusDays(15))
-                .endDate(now.minusDays(1))
-                .usedCount(0)
-                .reservedCount(0)
-                .isDeleted(false)
+                .id(voucherId).code("PLAT_UP").name("Platform Upcoming")
+                .type(VoucherType.PLATFORM).appliesTo(VoucherAppliesTo.PRODUCT)
+                .discountType(DiscountType.FIXED_AMOUNT).discountValue(BigDecimal.valueOf(20000))
+                .startDate(now.plusDays(1)).endDate(now.plusDays(5))
                 .build();
 
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
+        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
 
-        adminVoucherService.deletePlatformVoucher(voucherId);
-
-        verify(voucherRepository, times(1)).delete(voucher);
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> adminVoucherService.endPlatformVoucherNow(voucherId));
+        assertEquals(ErrorCode.VOUCHER_NOT_ONGOING, ex.getErrorCode());
     }
 
     @Test
-    @DisplayName("TC81 (DELETE): Xóa thành công voucher DISABLED đã dùng bằng Soft delete")
-    void testDeletePlatformVoucher_Disabled_Used_SoftDelete_Success() {
+    @DisplayName("TC80 (PATCH end): Từ chối kết thúc ngay Platform Voucher đã EXPIRED -> VOUCHER_ALREADY_EXPIRED")
+    void testEndPlatformVoucherNow_Expired_ThrowsAlreadyExpired() {
         UUID voucherId = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
         Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("DISABLED_USED")
-                .name("Đang tạm tắt")
-                .type(VoucherType.PLATFORM)
-                .isActive(false)
-                .usedCount(20)
-                .reservedCount(0)
-                .isDeleted(false)
+                .id(voucherId).code("PLAT_EXP").name("Platform Expired")
+                .type(VoucherType.PLATFORM).appliesTo(VoucherAppliesTo.PRODUCT)
+                .discountType(DiscountType.FIXED_AMOUNT).discountValue(BigDecimal.valueOf(20000))
+                .startDate(now.minusDays(5)).endDate(now.minusDays(1))
                 .build();
 
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-        when(voucherRepository.save(any(Voucher.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
 
-        adminVoucherService.deletePlatformVoucher(voucherId);
-
-        verify(voucherRepository, never()).delete(any(Voucher.class));
-        assertTrue(voucher.isDeleted());
-        verify(voucherRepository, times(1)).save(voucher);
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> adminVoucherService.endPlatformVoucherNow(voucherId));
+        assertEquals(ErrorCode.VOUCHER_ALREADY_EXPIRED, ex.getErrorCode());
     }
 
     @Test
-    @DisplayName("TC82 (DELETE): Xóa thành công voucher DISABLED chưa dùng bằng Hard delete")
-    void testDeletePlatformVoucher_Disabled_Unused_HardDelete_Success() {
+    @DisplayName("TC81 (PATCH end): Từ chối kết thúc ngay Shop Voucher qua endpoint Admin -> INVALID_VOUCHER_TYPE")
+    void testEndPlatformVoucherNow_ShopVoucher_ThrowsInvalidType() {
         UUID voucherId = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
         Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("DISABLED_UNUSED")
-                .name("Đang tắt chưa dùng")
-                .type(VoucherType.PLATFORM)
-                .isActive(false)
-                .usedCount(0)
-                .reservedCount(0)
-                .isDeleted(false)
+                .id(voucherId).code("SHOP_V").name("Shop Voucher")
+                .type(VoucherType.SHOP).appliesTo(VoucherAppliesTo.PRODUCT)
+                .discountType(DiscountType.FIXED_AMOUNT).discountValue(BigDecimal.valueOf(20000))
+                .startDate(now.minusDays(1)).endDate(now.plusDays(5))
                 .build();
 
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
+        when(voucherRepository.findWithShopById(voucherId)).thenReturn(Optional.of(voucher));
 
-        adminVoucherService.deletePlatformVoucher(voucherId);
-
-        verify(voucherRepository, times(1)).delete(voucher);
-    }
-
-    @Test
-    @DisplayName("TC83 (DELETE): Xử lý an toàn khi usedCount và reservedCount bị null (fallback về 0)")
-    void testDeletePlatformVoucher_NullCounters_SafeDefaults_Success() {
-        UUID voucherId = UUID.randomUUID();
-        Voucher voucher = Voucher.builder()
-                .id(voucherId)
-                .code("NULL_COUNTERS")
-                .name("Null counter entity")
-                .type(VoucherType.PLATFORM)
-                .usedCount(null)
-                .reservedCount(null)
-                .isDeleted(false)
-                .build();
-
-        when(voucherRepository.findById(voucherId)).thenReturn(Optional.of(voucher));
-
-        adminVoucherService.deletePlatformVoucher(voucherId);
-
-        verify(voucherRepository, times(1)).delete(voucher);
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> adminVoucherService.endPlatformVoucherNow(voucherId));
+        assertEquals(ErrorCode.INVALID_VOUCHER_TYPE, ex.getErrorCode());
     }
 }
