@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { AccountPageHeader } from "./AccountPageHeader";
 import { toast } from "@/lib/toast";
+import { isSafeExternalRedirectUrl } from "@/lib/security";
 import { useSearchParams } from "next/navigation";
 import {
   CreditCard,
@@ -54,10 +55,10 @@ export function PaymentMethodsView() {
 
     try {
       const res = await initiateMutation.mutateAsync();
-      if (res.data?.redirectUrl) {
+      if (res.data?.redirectUrl && isSafeExternalRedirectUrl(res.data.redirectUrl)) {
         window.location.href = res.data.redirectUrl;
       } else {
-        showToast("Không nhận được đường dẫn liên kết thẻ từ VNPAY.");
+        toast.error("Không nhận được đường dẫn liên kết thẻ hợp lệ từ VNPAY.");
       }
     } catch (err: unknown) {
       const errObj = err as { response?: { data?: { message?: string } }; message?: string };

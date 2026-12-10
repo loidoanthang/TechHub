@@ -46,6 +46,7 @@ import {
   useInitiateTokenLinkMutation,
 } from "@/features/account/hooks/usePaymentInfoQueries";
 import { ROUTES } from "@/lib/constants";
+import { isSafeExternalRedirectUrl } from "@/lib/security";
 import { isValidUuid as isUuid } from "@/lib/utils";
 import { isBuyerSuspendedError, getApiErrorMessage } from "@/lib/api/error";
 import type { PaymentMethod } from "@/types/enums";
@@ -342,6 +343,10 @@ export function CheckoutView() {
       // VNPay Payment redirect
       if (mappedPaymentMethod === "VNPAY" && res.data.paymentUrl) {
         clearSelectedCartItemIds();
+        if (!isSafeExternalRedirectUrl(res.data.paymentUrl)) {
+          setSubmitError("Đơn hàng đã được tạo nhưng đường dẫn thanh toán không hợp lệ. Vui lòng thanh toán lại trong mục Đơn mua.");
+          return;
+        }
         window.location.href = res.data.paymentUrl;
         return;
       }
@@ -894,8 +899,10 @@ export function CheckoutView() {
                         onClick={async () => {
                           try {
                             const res = await initiateTokenMutation.mutateAsync();
-                            if (res.data?.redirectUrl) {
+                            if (res.data?.redirectUrl && isSafeExternalRedirectUrl(res.data.redirectUrl)) {
                               window.location.href = res.data.redirectUrl;
+                            } else if (res.data?.redirectUrl) {
+                              setSubmitError("Đường dẫn liên kết thẻ trả về không hợp lệ.");
                             }
                           } catch {
                             setSubmitError("Không thể chuyển tới trang liên kết thẻ. Vui lòng thử lại sau.");

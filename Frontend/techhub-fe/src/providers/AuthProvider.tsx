@@ -90,6 +90,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initAuth();
   }, [refreshProfile]);
 
+  // Sync logout or account switch across tabs in the same browser
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const protectedPrefixes = ["/account", "/checkout", "/seller", "/admin"];
+
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEYS.USER && event.key !== null) return;
+
+      if (event.newValue === null) {
+        setUser(null);
+        queryClient.clear();
+        const path = window.location.pathname;
+        if (protectedPrefixes.some((prefix) => path.startsWith(prefix))) {
+          window.location.href = ROUTES.LOGIN;
+        }
+        return;
+      }
+
+      if (event.oldValue !== event.newValue) {
+        queryClient.clear();
+        if (event.oldValue) {
+          // Full reload tears down SSE/STOMP connections tied to the previous user
+          window.location.reload();
+        } else {
+          void refreshProfile();
+        }
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, [queryClient, refreshProfile]);
+
   const login = useCallback(async (tokens: AuthTokens, redirectUrl?: string) => {
     setTokens(tokens.accessToken, tokens.refreshToken);
     const profile = await refreshProfile();

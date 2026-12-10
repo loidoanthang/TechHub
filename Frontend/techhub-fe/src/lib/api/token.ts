@@ -33,11 +33,41 @@ export function setTokens(accessToken: string, refreshToken: string) {
   });
 }
 
+function getSessionItem(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function setSessionItem(key: string, value: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
+function removeSessionItem(key: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
 export function clearTokens() {
   deleteCookie(STORAGE_KEYS.ACCESS_TOKEN, { path: "/" });
   deleteCookie(STORAGE_KEYS.REFRESH_TOKEN, { path: "/" });
   if (typeof window !== "undefined") {
     localStorage.removeItem(STORAGE_KEYS.USER);
+    removeSessionItem(STORAGE_KEYS.CHAT_UI);
+    removeSessionItem(STORAGE_KEYS.SELECTED_CART_ITEMS);
+    removeSessionItem(STORAGE_KEYS.PENDING_RESET_TOKEN);
   }
 }
 
@@ -48,17 +78,23 @@ export function setPendingAuth(
   flow: PendingAuthFlow = "verify-email",
   resetToken?: string
 ) {
+  const isSecure = typeof window !== "undefined" && window.location.protocol === "https:";
   const options = {
-    maxAge: 15 * 60, // 15 phút
+    maxAge: 15 * 60,
     path: "/",
     sameSite: "lax" as const,
+    secure: isSecure,
   };
 
   setCookie(STORAGE_KEYS.PENDING_EMAIL, email, options);
   setCookie(STORAGE_KEYS.PENDING_FLOW, flow, options);
 
+  // Keep the reset OTP out of cookies so it is never sent in HTTP request headers
+  deleteCookie(STORAGE_KEYS.PENDING_RESET_TOKEN, { path: "/" });
   if (resetToken) {
-    setCookie(STORAGE_KEYS.PENDING_RESET_TOKEN, resetToken, options);
+    setSessionItem(STORAGE_KEYS.PENDING_RESET_TOKEN, resetToken);
+  } else {
+    removeSessionItem(STORAGE_KEYS.PENDING_RESET_TOKEN);
   }
 }
 
@@ -69,12 +105,12 @@ export function getPendingAuth(): {
 } {
   const email = getCookie(STORAGE_KEYS.PENDING_EMAIL);
   const flow = getCookie(STORAGE_KEYS.PENDING_FLOW);
-  const resetToken = getCookie(STORAGE_KEYS.PENDING_RESET_TOKEN);
+  const resetToken = getSessionItem(STORAGE_KEYS.PENDING_RESET_TOKEN);
 
   return {
     email: typeof email === "string" ? email : null,
     flow: (flow === "reset-password" || flow === "verify-email") ? flow : null,
-    resetToken: typeof resetToken === "string" ? resetToken : null,
+    resetToken,
   };
 }
 
@@ -82,4 +118,5 @@ export function clearPendingAuth() {
   deleteCookie(STORAGE_KEYS.PENDING_EMAIL, { path: "/" });
   deleteCookie(STORAGE_KEYS.PENDING_FLOW, { path: "/" });
   deleteCookie(STORAGE_KEYS.PENDING_RESET_TOKEN, { path: "/" });
+  removeSessionItem(STORAGE_KEYS.PENDING_RESET_TOKEN);
 }

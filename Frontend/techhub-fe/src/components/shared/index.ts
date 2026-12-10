@@ -22,3 +22,7 @@ export {
   type StatusChipProps,
   type StatusChipSize,
 } from "./StatusChip";
+export {
+  ImageLightboxModal,
+  type ImageLightboxModalProps,
+} from "./ImageLightboxModal";

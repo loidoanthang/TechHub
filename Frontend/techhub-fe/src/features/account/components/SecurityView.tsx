@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   KeyRound,
   Eye,
@@ -30,7 +30,7 @@ import type { AxiosError } from "axios";
 import type { ApiResponse } from "@/types/api";
 
 export function SecurityView() {
-  const router = useRouter();
+  const queryClient = useQueryClient();
 
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -38,6 +38,15 @@ export function SecurityView() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const changePasswordMutation = useChangePasswordMutation();
 
@@ -104,9 +113,10 @@ export function SecurityView() {
       });
 
       if (response && response.success !== false) {
+        clearTokens();
+        queryClient.clear();
         setIsSuccessModalOpen(true);
-        // Tự động chuyển hướng về trang login sau 3 giây để người dùng đăng nhập lại
-        setTimeout(() => {
+        redirectTimerRef.current = setTimeout(() => {
           handleProceedToLogin();
         }, 3000);
       }
@@ -138,7 +148,11 @@ export function SecurityView() {
 
   const handleProceedToLogin = () => {
     clearTokens();
-    router.push(`${ROUTES.LOGIN}?changed=true`);
+    queryClient.clear();
+    // Hard redirect tears down AuthProvider, SSE, and STOMP state in memory
+    if (typeof window !== "undefined") {
+      window.location.href = `${ROUTES.LOGIN}?changed=true`;
+    }
   };
 
   return (

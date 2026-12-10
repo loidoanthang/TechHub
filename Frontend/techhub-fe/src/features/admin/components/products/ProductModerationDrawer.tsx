@@ -29,7 +29,8 @@ import {
   type SuspensionReasonFormValues,
 } from "../../schemas/moderationSchema";
 import { formatPrice, getThumbnailUrl } from "@/lib/utils";
-import { StatusChip } from "@/components/shared";
+import { isSafeMediaUrl } from "@/lib/security";
+import { StatusChip, ImageLightboxModal } from "@/components/shared";
 import { getAdminProductApprovalMeta } from "../../utils/adminStatusUtils";
 
 interface ProductModerationDrawerProps {
@@ -61,6 +62,7 @@ export function ProductModerationDrawer({
 
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [showSuspendBox, setShowSuspendBox] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const rejectBoxRef = useRef<HTMLFormElement>(null);
@@ -82,6 +84,7 @@ export function ProductModerationDrawer({
     setShowRejectBox(false);
     setShowSuspendBox(false);
     setSelectedImageIdx(0);
+    setPreviewImageUrl(null);
     setActionError(null);
     onClose();
   }, [onClose]);
@@ -364,18 +367,17 @@ export function ProductModerationDrawer({
                     <ImageIcon className="w-4 h-4 text-[#0045cc]" />
                     Thư viện hình ảnh ({images.length})
                   </span>
-                  {activeImage && (
-                    <a
-                      href={activeImage}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] font-semibold text-[#0045cc] hover:underline"
+                  {activeImage && isSafeMediaUrl(activeImage) && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImageUrl(activeImage)}
+                      className="text-[11px] font-semibold text-[#0045cc] hover:underline cursor-pointer"
                     >
-                      Mở ảnh gốc ↗
-                    </a>
+                      Xem ảnh gốc
+                    </button>
                   )}
                 </div>
-                {activeImage ? (
+                {activeImage && isSafeMediaUrl(activeImage) ? (
                   <div className="w-full h-56 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -652,6 +654,12 @@ export function ProductModerationDrawer({
           </div>
         )}
       </div>
+
+      <ImageLightboxModal
+        src={previewImageUrl}
+        alt={product?.name || "Ảnh sản phẩm"}
+        onClose={() => setPreviewImageUrl(null)}
+      />
     </div>
   );
 }

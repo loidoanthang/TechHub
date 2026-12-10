@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import { toast } from "@/lib/toast";
+import { isSafeExternalRedirectUrl } from "@/lib/security";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -129,10 +130,10 @@ export function OrdersListView() {
     try {
       setRetryingOrderId(orderId);
       const res = await retryOrderPaymentMutation.mutateAsync({ orderId });
-      if (res.data?.paymentUrl) {
+      if (res.data?.paymentUrl && isSafeExternalRedirectUrl(res.data.paymentUrl)) {
         window.location.href = res.data.paymentUrl;
       } else {
-        showToast("Không tìm thấy đường dẫn thanh toán. Vui lòng thử lại.");
+        toast.error("Không tìm thấy đường dẫn thanh toán hợp lệ. Vui lòng thử lại.");
       }
     } catch (err: unknown) {
       const errObj = err as { response?: { data?: { message?: string } }; message?: string };

@@ -50,3 +50,53 @@ export function isSafeRelativeUrl(url: string | null | undefined): boolean {
     return false;
   }
 }
+
+function normalizeUrlInput(url: string | null | undefined): string | null {
+  if (!url || typeof url !== "string") return null;
+  const trimmed = url.trim();
+  return trimmed || null;
+}
+
+/**
+ * Validates that a media URL uses http(s) or a safe local /images/ asset path.
+ * Blocks executable schemes such as javascript:, data:, or vbscript:.
+ */
+export function isSafeMediaUrl(url: string | null | undefined): boolean {
+  const trimmed = normalizeUrlInput(url);
+  if (!trimmed) return false;
+
+  if (trimmed.startsWith("/images/")) {
+    return isSafeRelativeUrl(trimmed);
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validates that an external redirect URL (e.g. payment gateway) uses https:
+ * (or http: only when the current browser page itself is running over http:).
+ */
+export function isSafeExternalRedirectUrl(url: string | null | undefined): boolean {
+  const trimmed = normalizeUrlInput(url);
+  if (!trimmed) return false;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:") return true;
+    if (
+      parsed.protocol === "http:" &&
+      typeof window !== "undefined" &&
+      window.location.protocol === "http:"
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}

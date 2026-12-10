@@ -1,4 +1,6 @@
-const SELECTED_CART_ITEMS_KEY = "techhub_selected_cart_item_ids";
+import { STORAGE_KEYS } from "@/lib/constants";
+
+const SELECTED_CART_ITEMS_KEY = STORAGE_KEYS.SELECTED_CART_ITEMS;
 
 /** Save selected cart item IDs to sessionStorage for checkout. */
 export function saveSelectedCartItemIds(ids: string[]): void {

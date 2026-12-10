@@ -21,6 +21,11 @@ function OAuth2RedirectHandler() {
     const refreshToken = searchParams.get("refreshToken");
     const errParam = searchParams.get("error");
 
+    // Scrub query parameters from browser history immediately across all branches
+    if (typeof window !== "undefined" && window.location.search) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
     if (errParam) {
       setProcessed(true);
       setError(errParam);
@@ -32,10 +37,6 @@ function OAuth2RedirectHandler() {
 
     if (accessToken) {
       setProcessed(true);
-      // Clean query string from browser history immediately before handling login to prevent token leakage in history
-      if (typeof window !== "undefined") {
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
       login(
         {
           accessToken,
