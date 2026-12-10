@@ -22,6 +22,8 @@ import {
   FileCheck,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
+import { getSellerOrderDotClass } from "../../utils/sellerStatusUtils";
 import {
   useSellerOrderDetailQuery,
   useUpdateSellerOrderStatusMutation,
@@ -213,9 +215,11 @@ export function SellerOrderDetailView({ orderId }: SellerOrderDetailViewProps) {
               <h1 className="font-heading text-xl sm:text-2xl font-bold text-[#0b1c30] tracking-tight">
                 Đơn Hàng #{order.orderNumber}
               </h1>
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                {order.statusDescription || order.status}
-              </span>
+              <StatusChip
+                label={order.statusDescription || order.status}
+                dotClassName={getSellerOrderDotClass(order.status)}
+                size="md"
+              />
             </div>
             <p className="text-xs text-slate-600 mt-0.5">
               Tạo lúc: {new Date(order.createdAt).toLocaleString("vi-VN")}

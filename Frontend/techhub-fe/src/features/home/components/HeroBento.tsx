@@ -1,126 +1,155 @@
+"use client";
+
 import Link from "next/link";
+import Image from "next/image";
+import { ArrowRight } from "lucide-react";
+import { useTopSellingProductsQuery } from "@/features/products/hooks/useProductQueries";
+
+interface HeroSpotlightItem {
+  id: string;
+  name: string;
+  coverImageUrl: string;
+  price: number;
+}
+
+const formatVnd = (price: number) =>
+  new Intl.NumberFormat("vi-VN").format(price) + "₫";
 
 export function HeroBento() {
+  const { data: topSelling, isLoading } = useTopSellingProductsQuery(8);
+
+  const items: HeroSpotlightItem[] = (topSelling ?? [])
+    .slice(0, 3)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      coverImageUrl: p.coverImageUrl,
+      price: p.price,
+    }));
+
+  const leadItem = items[0];
+  const stackedItems = items.slice(1, 3);
+  const hasNoItems = !isLoading && items.length === 0;
+
   return (
     <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-12 w-full pt-4 sm:pt-6 pb-8 sm:pb-14">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-        {/* Left Wide Card (Hero: Upgrade Your Tech Game) */}
+        {/* Main Brand Hero Card */}
         <div
-          className="lg:col-span-6 rounded-2xl relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 shadow-md group min-h-[260px] sm:min-h-[360px] text-[#eaf1ff] bg-[#213145]"
+          className={`${
+            hasNoItems ? "lg:col-span-12" : "lg:col-span-6"
+          } rounded-2xl relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 shadow-md min-h-[260px] sm:min-h-[360px] text-[#eaf1ff] bg-[#213145]`}
           style={{
             backgroundImage:
-              "linear-gradient(to right, rgba(11,28,48,0.92) 0%, rgba(11,28,48,0.7) 50%, rgba(11,28,48,0.4) 100%), url('https://lh3.googleusercontent.com/aida-public/AB6AXuCRerfsF4uN531w_dT2RXSf0XspKm3j-Ej87Su7SqCILbx8yyZYUuqxw9us3hKPQy54xFmnPcdpuUgOGdB2reE1-8K86Hxqg3Uft8mywz7jT1hbuHsH448kKUMBCYCFB71O8D7SLGWAU_K6NHjanNWpHxGAHXlosnyRq_rSI0KiSwjsmxSqPV1vui0CPTwkiYJ6rDzduFVeYJyxtL7O9P3pjEOVuaP-g8U7ZBFl9eiwAsd8mbpE6NDQ0Q')",
+              "linear-gradient(to right, rgba(11,28,48,0.92) 0%, rgba(11,28,48,0.7) 50%, rgba(11,28,48,0.4) 100%), url('/images/hero-gear.jpg')",
             backgroundSize: "cover",
             backgroundPosition: "center",
           }}
         >
-          <div className="max-w-md z-10">
+          <div className="max-w-md z-10 my-auto">
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight leading-tight mb-2 sm:mb-3 font-[family-name:var(--font-heading)]">
-              Nâng tầm góc máy<br className="hidden sm:inline" /> công nghệ
+              Nâng tầm góc máy
+              <br className="hidden sm:inline" /> công nghệ
             </h1>
             <p className="text-xs sm:text-sm text-[#dce9ff] leading-relaxed max-w-sm mb-5 sm:mb-8">
-              Trang bị phần cứng hiệu năng cao, linh kiện chính hãng và gear chuẩn kỹ thuật cho mọi nhu cầu.
+              Trang bị phần cứng hiệu năng cao, linh kiện chính hãng và gear
+              chuẩn kỹ thuật cho mọi nhu cầu.
             </p>
-            <Link
-              href="/products"
-              className="inline-flex items-center justify-center bg-white hover:bg-[#eff4ff] text-[#0b1c30] text-xs sm:text-sm font-bold px-5 sm:px-6 py-2 sm:py-2.5 rounded-lg shadow-sm transition-colors"
-            >
-              Khám phá ngay
-            </Link>
-          </div>
-        </div>
-
-        {/* Center Medium Card (Studio Headphones) */}
-        <div
-          className="hidden sm:flex lg:col-span-3 rounded-2xl relative overflow-hidden flex-col justify-between p-6 lg:p-7 shadow-md group min-h-[300px] sm:min-h-[360px] text-[#eaf1ff] bg-[#213145]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to bottom, rgba(11,28,48,0.9) 0%, rgba(11,28,48,0.65) 50%, rgba(11,28,48,0.95) 100%), url('https://lh3.googleusercontent.com/aida-public/AB6AXuAbgN1n61LQ-44P0lE_y8NQDV1IRAMbPXd2YYSZR-ZzKODtH2DtZFthEoJKrmgUsA2xz_XrGJ2h0orH-4s8SgGdVTsVzlQLvZyvN54khs8-p_85YhJTd6R83oRl9eBAfOBYnmav-xzY-xUK3hJyajHKWbIxObVna0nKKxM3nTe5O-7kDlWNJYac3Gwu9Sw2WrjzxSpsRVc-u919FMowK8DRaapEot4l17d6Ca4bKkFhTXq7-XrRwDqQrg')",
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
-        >
-          <div className="z-10">
-            <span className="text-[11px] text-[#b6c4ff] font-bold uppercase tracking-wider block mb-2 font-mono">
-              ÂM THANH CAO CẤP
-            </span>
-            <h2 className="text-xl font-bold text-white tracking-tight mb-2 font-[family-name:var(--font-heading)]">
-              Âm thanh Studio
-            </h2>
-            <p className="text-xs text-[#dce9ff] leading-relaxed">
-              Driver từ phẳng độ chính xác cao.
-            </p>
-          </div>
-
-          <div className="z-10 flex items-center justify-between pt-4">
-            <div className="flex flex-col">
-              <span className="text-[11px] text-[#dce9ff] uppercase font-bold">Giá từ</span>
-              <span className="text-lg font-bold text-white font-mono">9.990.000đ</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/products"
+                className="inline-flex items-center justify-center gap-2 bg-white hover:bg-[#eff4ff] text-[#0b1c30] text-xs sm:text-sm font-bold px-5 sm:px-6 py-2.5 rounded-lg shadow-sm transition-colors"
+              >
+                <span>Khám phá ngay</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/search?sortBy=best_selling"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#dce9ff] hover:text-white px-2 py-2 transition-colors"
+              >
+                <span>Bán chạy nhất</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
-            <Link
-              href="/products?category=audio"
-              className="w-10 h-10 rounded-full bg-white/20 hover:bg-[#0045cc] text-white flex items-center justify-center transition-colors backdrop-blur-md"
-              aria-label="Xem Âm thanh Studio"
-            >
-              →
-            </Link>
           </div>
         </div>
 
-        {/* Right Column (2 Small Stacked Cards) */}
-        <div className="lg:col-span-3 flex flex-col gap-6">
-          {/* Top Card: Smart Watch & Trackers */}
-          <div
-            className="flex-1 rounded-2xl relative overflow-hidden flex flex-col justify-between p-6 shadow-md group min-h-[170px] text-[#eaf1ff] bg-[#213145]"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(11,28,48,0.9) 0%, rgba(11,28,48,0.5) 100%), url('https://lh3.googleusercontent.com/aida-public/AB6AXuD8mG3hF8b9iU1m3k_BGBu8p2mXn06oUvWj5vT2cZbK_5A5zY7d1X_kFqXmG_2nKq7jM6aP3_8xY0u_7w4zD2sP5v9a7r1kM2yZ5kX8aB2m')",
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-            }}
+        {/* Center Tall Spotlight */}
+        {isLoading ? (
+          <div className="hidden sm:block lg:col-span-3 rounded-2xl bg-slate-200 animate-pulse min-h-[300px] sm:min-h-[360px]" />
+        ) : leadItem ? (
+          <Link
+            href={`/products/${leadItem.id}`}
+            className="hidden sm:flex lg:col-span-3 rounded-2xl relative overflow-hidden flex-col justify-between p-6 shadow-md group min-h-[300px] sm:min-h-[360px] bg-[#213145]"
           >
-            <div className="z-10 max-w-[180px]">
-              <span className="text-[11px] text-[#57fbdb] font-bold uppercase tracking-wider block mb-1 font-mono">
-                THEO DÕI SỨC KHỎE
-              </span>
-              <h3 className="text-base font-bold text-white font-[family-name:var(--font-heading)]">
-                Đồng hồ &amp; Thiết bị đeo
-              </h3>
-            </div>
-            <Link
-              href="/products?category=wearables"
-              className="z-10 text-xs font-semibold text-[#ebecff] hover:text-white flex items-center gap-1"
-            >
-              Khám phá ngay →
-            </Link>
-          </div>
+            {leadItem.coverImageUrl && (
+              <Image
+                src={leadItem.coverImageUrl}
+                alt={leadItem.name}
+                fill
+                sizes="(max-width: 1024px) 50vw, 25vw"
+                className="object-cover group-hover:scale-105 transition-transform duration-500"
+                unoptimized
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0b1c30]/95 via-[#0b1c30]/45 to-[#0b1c30]/30" />
 
-          {/* Bottom Card: Custom Keyboards */}
-          <div
-            className="flex-1 rounded-2xl relative overflow-hidden flex flex-col justify-between p-6 shadow-md group min-h-[170px] text-[#eaf1ff] bg-[#213145]"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(11,28,48,0.9) 0%, rgba(11,28,48,0.5) 100%), url('https://lh3.googleusercontent.com/aida-public/AB6AXuBU-AYUmK1HALzSK9UW9wd58KIfVwtSHAeEno-3mG0GX2GGxRbVbNzK2vnjU5O-vrBJ0McSrnAeAcu3tnwMPc7GBsgYxyL-0O4zyMRdeDubyHIkBYjJ-gMmX4pwWPVTbsK72faWze_YXEosnPlBxQ5qMCwvywW0ESYcJatsdeY79I4IHgJBj2E_Y0kLEgEC7HE7PcmepnJaJLk2dM-SH3rlKpOuziSHS2OxNQRcDihnW6Hh2ZXH7zUE0w')",
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-            }}
-          >
-            <div className="z-10 max-w-[180px]">
-              <span className="text-[11px] text-[#ffdad4] font-bold uppercase tracking-wider block mb-1 font-mono">
-                PHẦN CỨNG CƠ KHÍ
-              </span>
-              <h3 className="text-base font-bold text-white font-[family-name:var(--font-heading)]">
-                Bàn phím cơ Custom
-              </h3>
+            <div className="relative z-10 mt-auto">
+              <h2 className="text-base lg:text-lg font-bold text-white tracking-tight line-clamp-2 mb-3 font-[family-name:var(--font-heading)]">
+                {leadItem.name}
+              </h2>
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/15">
+                <span className="text-base font-bold text-white font-mono tabular-nums">
+                  {formatVnd(leadItem.price)}
+                </span>
+                <span className="w-9 h-9 rounded-full bg-white/20 group-hover:bg-[#0045cc] text-white flex items-center justify-center transition-colors shrink-0">
+                  <ArrowRight className="w-4 h-4" />
+                </span>
+              </div>
             </div>
-            <Link
-              href="/products?category=keyboards"
-              className="z-10 text-xs font-semibold text-[#ebecff] hover:text-white flex items-center gap-1"
-            >
-              Mua Hot-swap →
-            </Link>
+          </Link>
+        ) : null}
+
+        {/* Right Stacked 2 Spotlights */}
+        {isLoading ? (
+          <div className="lg:col-span-3 flex flex-col gap-4 sm:gap-6">
+            <div className="flex-1 rounded-2xl bg-slate-200 animate-pulse min-h-[170px]" />
+            <div className="flex-1 rounded-2xl bg-slate-200 animate-pulse min-h-[170px]" />
           </div>
-        </div>
+        ) : stackedItems.length > 0 ? (
+          <div className="lg:col-span-3 flex flex-col gap-4 sm:gap-6">
+            {stackedItems.map((item) => (
+              <Link
+                key={item.id}
+                href={`/products/${item.id}`}
+                className="flex-1 rounded-2xl relative overflow-hidden flex flex-col justify-end p-5 shadow-md group min-h-[170px] bg-[#213145]"
+              >
+                {item.coverImageUrl && (
+                  <Image
+                    src={item.coverImageUrl}
+                    alt={item.name}
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 25vw"
+                    className="object-cover group-hover:scale-105 transition-transform duration-500"
+                    unoptimized
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b1c30]/95 via-[#0b1c30]/50 to-transparent" />
+                <div className="relative z-10">
+                  <h3 className="text-sm font-bold text-white line-clamp-2 mb-1.5 font-[family-name:var(--font-heading)]">
+                    {item.name}
+                  </h3>
+                  <div className="flex items-center justify-between text-xs text-[#dce9ff]">
+                    <span className="font-mono font-bold tabular-nums">
+                      {formatVnd(item.price)}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : null}
       </div>
     </section>
   );

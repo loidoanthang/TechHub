@@ -25,6 +25,8 @@ import {
   type RejectionReasonFormValues,
 } from "../../schemas/moderationSchema";
 import { formatPrice } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
+import { getAdminSellerVerificationMeta } from "../../utils/adminStatusUtils";
 
 interface SellerDetailDrawerProps {
   sellerId: string | null;
@@ -193,17 +195,19 @@ export function SellerDetailDrawer({
                 <span className="text-xs font-bold text-slate-700">
                   Trạng thái Xét duyệt
                 </span>
-                <span
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
-                    seller.verificationStatus === "APPROVED"
-                      ? "bg-emerald-100 text-emerald-700"
-                      : seller.verificationStatus === "PENDING"
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-rose-100 text-rose-700"
-                  }`}
-                >
-                  {seller.verificationStatus}
-                </span>
+                {(() => {
+                  const statusMeta = getAdminSellerVerificationMeta(
+                    seller.verificationStatus
+                  );
+                  return (
+                    <StatusChip
+                      label={statusMeta.label}
+                      dotClassName={statusMeta.dotClass}
+                      size="sm"
+                      className="font-extrabold"
+                    />
+                  );
+                })()}
               </div>
 
               {seller.rejectionReason && (

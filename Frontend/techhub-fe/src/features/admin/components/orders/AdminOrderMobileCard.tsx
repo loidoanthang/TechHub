@@ -1,23 +1,11 @@
 "use client";
 
 import React from "react";
-import { Eye, Store, User, CreditCard } from "lucide-react";
+import { Eye, Store, User } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
+import { getAdminOrderStatusMeta } from "../../utils/adminStatusUtils";
 import type { AdminOrderResponse } from "@/types/admin";
-
-const ORDER_STATUS_LABELS: Record<string, string> = {
-  PENDING_PAYMENT: "Chờ thanh toán",
-  PENDING_CONFIRMATION: "Chờ xác nhận",
-  CONFIRMED: "Đã xác nhận",
-  PREPARING: "Đang chuẩn bị",
-  WAITING_FOR_PICKUP: "Chờ lấy hàng",
-  SHIPPING: "Đang giao",
-  DELIVERED: "Đã giao",
-  COMPLETED: "Hoàn thành",
-  RETURN_REQUESTED: "Khiếu nại/Trả hàng",
-  REFUNDED: "Đã hoàn tiền",
-  CANCELLED: "Đã hủy",
-};
 
 interface AdminOrderMobileCardProps {
   order: AdminOrderResponse;
@@ -28,25 +16,7 @@ export function AdminOrderMobileCard({
   order,
   onViewDetails,
 }: AdminOrderMobileCardProps) {
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "COMPLETED":
-        return "bg-emerald-100 text-emerald-800 border-emerald-200";
-      case "CANCELLED":
-      case "REFUNDED":
-        return "bg-rose-100 text-rose-800 border-rose-200";
-      case "PENDING_CONFIRMATION":
-        return "bg-purple-100 text-purple-800 border-purple-200";
-      case "PREPARING":
-        return "bg-indigo-100 text-indigo-800 border-indigo-200";
-      case "WAITING_FOR_PICKUP":
-        return "bg-teal-100 text-teal-800 border-teal-200";
-      case "SHIPPING":
-        return "bg-sky-100 text-sky-800 border-sky-200";
-      default:
-        return "bg-blue-100 text-blue-800 border-blue-200";
-    }
-  };
+  const statusMeta = getAdminOrderStatusMeta(order.status);
 
   const getCleanPaymentName = () => {
     const raw = (order.paymentMethodName || order.paymentMethod || "").toUpperCase();
@@ -77,13 +47,11 @@ export function AdminOrderMobileCard({
           </p>
         </div>
 
-        <span
-          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getStatusBadge(
-            order.status
-          )}`}
-        >
-          {ORDER_STATUS_LABELS[order.status] || order.status}
-        </span>
+        <StatusChip
+          label={statusMeta.label}
+          dotClassName={statusMeta.dotClass}
+          size="xs"
+        />
       </div>
 
       {/* 2. Shop & Buyer Info */}

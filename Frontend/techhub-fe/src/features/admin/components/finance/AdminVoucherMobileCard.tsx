@@ -3,6 +3,11 @@
 import React, { useState } from "react";
 import { Ticket, Copy, Check, Edit, Trash2 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
+import {
+  getAdminVoucherStatusMeta,
+  getAdminVoucherTypeLabel,
+} from "../../utils/adminStatusUtils";
 import type { AdminVoucherResponse } from "@/types/adminFinance";
 
 interface AdminVoucherMobileCardProps {
@@ -30,6 +35,7 @@ export function AdminVoucherMobileCard({
   };
 
   const isPlatform = voucher.type === "PLATFORM";
+  const statusMeta = getAdminVoucherStatusMeta(voucher.status, voucher.isActive);
 
   return (
     <div className="p-3.5 space-y-2.5 bg-white">
@@ -51,23 +57,19 @@ export function AdminVoucherMobileCard({
               <Copy className="w-3.5 h-3.5" />
             )}
           </button>
-          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
-            {voucher.type}
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white text-slate-700 border border-slate-200">
+            {getAdminVoucherTypeLabel(voucher.type)}
           </span>
         </div>
 
-        <button
-          type="button"
+        <StatusChip
+          label={statusMeta.label}
+          dotClassName={statusMeta.dotClass}
+          size="xs"
           disabled={!isPlatform || isUpdatingStatus}
           onClick={() => onToggleStatus(voucher)}
-          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 ${
-            voucher.isActive
-              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-              : "bg-slate-100 text-slate-600 border-slate-200"
-          } ${isPlatform ? "cursor-pointer" : "opacity-80"}`}
-        >
-          {voucher.status}
-        </button>
+          className={isPlatform ? undefined : "opacity-80"}
+        />
       </div>
 
       {/* 2. Voucher Name & Discount */}

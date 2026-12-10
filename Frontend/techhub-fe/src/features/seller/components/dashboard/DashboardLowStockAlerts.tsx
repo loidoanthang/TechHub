@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { AlertTriangle, CheckCircle2, ChevronRight, Package, ArrowUpRight } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
 import type { LowStockVariantDto } from "@/types/sellerDashboard";
 
 interface DashboardLowStockAlertsProps {
@@ -21,7 +22,7 @@ export function DashboardLowStockAlerts({
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[#f1f5f9] pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-red-500/10 text-red-600 flex items-center justify-center font-bold">
+          <div className="w-8 h-8 rounded-xl bg-slate-100 text-rose-600 flex items-center justify-center font-bold">
             <AlertTriangle className="w-4 h-4" />
           </div>
           <div>
@@ -56,14 +57,14 @@ export function DashboardLowStockAlerts({
           ))}
         </div>
       ) : alerts.length === 0 ? (
-        <div className="p-6 text-center flex flex-col items-center gap-2 bg-emerald-50/50 rounded-2xl border border-emerald-100">
+        <div className="p-6 text-center flex flex-col items-center gap-2 bg-slate-50/70 rounded-2xl border border-slate-200">
           <div className="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
             <CheckCircle2 className="w-5 h-5" />
           </div>
-          <span className="text-xs font-bold text-emerald-900">
+          <span className="text-xs font-bold text-[#0b1c30]">
             Tất cả tồn kho đều an toàn
           </span>
-          <p className="text-[11px] text-emerald-700 max-w-xs">
+          <p className="text-[11px] text-slate-600 max-w-xs">
             Hiện không có phân loại sản phẩm nào chạm ngưỡng cảnh báo cạn hàng (&le; 5 cái).
           </p>
         </div>
@@ -112,15 +113,11 @@ export function DashboardLowStockAlerts({
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
-                  <span
-                    className={`text-xs font-bold px-2.5 py-1 rounded-xl border ${
-                      isOutOfStock
-                        ? "bg-red-50 text-red-700 border-red-200"
-                        : "bg-amber-50 text-amber-700 border-amber-200"
-                    }`}
-                  >
-                    {isOutOfStock ? "Hết hàng" : `Còn ${item.stockQuantity} cái`}
-                  </span>
+                  <StatusChip
+                    label={isOutOfStock ? "Hết hàng" : `Còn ${item.stockQuantity} cái`}
+                    dotClassName={isOutOfStock ? "bg-rose-500" : "bg-amber-500"}
+                    size="sm"
+                  />
 
                   <Link
                     href={`/seller/products?search=${encodeURIComponent(item.sku || item.productName)}`}

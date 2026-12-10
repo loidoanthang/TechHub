@@ -22,6 +22,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
+import { StatusChip } from "@/components/shared";
 import {
   useSellerReviewsQuery,
   useRespondToReviewMutation,
@@ -402,9 +403,11 @@ export function SellerReviewsView() {
                       <span className="text-xs font-bold text-slate-900 truncate">
                         {rev.reviewerName}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200/60">
-                        Người mua thực tế
-                      </span>
+                      <StatusChip
+                        label="Người mua thực tế"
+                        dotClassName="bg-emerald-500"
+                        size="xs"
+                      />
                     </div>
                     <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
                       <span>Đơn hàng: #{rev.orderNumber || "N/A"}</span>
@@ -427,13 +430,18 @@ export function SellerReviewsView() {
                     ))}
                   </div>
                   {rev.sellerResponse ? (
-                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                      Đã phản hồi
-                    </span>
+                    <StatusChip
+                      label="Đã phản hồi"
+                      dotClassName="bg-emerald-500"
+                      size="sm"
+                    />
                   ) : (
-                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200/80 animate-pulse">
-                      Chưa phản hồi
-                    </span>
+                    <StatusChip
+                      label="Chưa phản hồi"
+                      dotClassName="bg-amber-500"
+                      size="sm"
+                      pulse
+                    />
                   )}
                 </div>
               </div>

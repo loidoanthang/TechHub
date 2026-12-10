@@ -1,7 +1,9 @@
 "use client";
 
 import React from "react";
-import { ShieldCheck, ShieldAlert, Ban, MailCheck, MailWarning, User } from "lucide-react";
+import { ShieldCheck, ShieldAlert, Ban, User } from "lucide-react";
+import { StatusChip } from "@/components/shared";
+import { getAdminUserStatusMeta } from "../../utils/adminStatusUtils";
 import type { AdminUserResponse } from "@/types/admin";
 import type { UserStatus } from "@/types/enums";
 
@@ -18,16 +20,7 @@ export function AdminUserMobileCard({
     `${user.firstName || ""} ${user.lastName || ""}`.trim() ||
     "Người dùng TechHub";
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "ACTIVE":
-        return "bg-emerald-100 text-emerald-800 border-emerald-200";
-      case "SUSPENDED":
-        return "bg-amber-100 text-amber-800 border-amber-200";
-      default:
-        return "bg-rose-100 text-rose-800 border-rose-200";
-    }
-  };
+  const statusMeta = getAdminUserStatusMeta(user.status);
 
   return (
     <div className="p-3.5 space-y-2.5 bg-white">
@@ -45,17 +38,11 @@ export function AdminUserMobileCard({
           </p>
         </div>
 
-        <span
-          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getStatusBadge(
-            user.status
-          )}`}
-        >
-          {user.status === "ACTIVE"
-            ? "Hoạt động"
-            : user.status === "SUSPENDED"
-            ? "Tạm khóa"
-            : "Đã cấm"}
-        </span>
+        <StatusChip
+          label={statusMeta.label}
+          dotClassName={statusMeta.dotClass}
+          size="xs"
+        />
       </div>
 
       {/* 2. Contact & Verification */}
@@ -70,13 +57,17 @@ export function AdminUserMobileCard({
         <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
           <span className="text-slate-500 text-[11px]">Email xác thực:</span>
           {user.emailVerified ? (
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-              <MailCheck className="w-3 h-3" /> Đã xác thực
-            </span>
+            <StatusChip
+              label="Đã xác thực"
+              dotClassName="bg-emerald-500"
+              size="xs"
+            />
           ) : (
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-              <MailWarning className="w-3 h-3" /> Chưa xác thực
-            </span>
+            <StatusChip
+              label="Chưa xác thực"
+              dotClassName="bg-amber-500"
+              size="xs"
+            />
           )}
         </div>
       </div>

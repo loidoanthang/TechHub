@@ -19,6 +19,8 @@ import { AdminTablePagination } from "../shared/AdminTablePagination";
 import { AdminProductMobileCard } from "./AdminProductMobileCard";
 import { ScrollableTabsWrapper } from "@/components/shared/ScrollableTabsWrapper";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
+import { StatusChip } from "@/components/shared";
+import { getAdminProductApprovalMeta } from "../../utils/adminStatusUtils";
 import { formatPrice, getThumbnailUrl } from "@/lib/utils";
 import type { ProductApprovalStatus } from "@/types/enums";
 
@@ -326,39 +328,34 @@ export function AdminProductsView() {
                     </td>
 
                     <td className="py-2 px-3 text-center">
-                      <div className="flex flex-col items-center gap-0.5">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                            p.approvalStatus === "APPROVED"
-                              ? "bg-emerald-100 text-emerald-700"
-                              : p.approvalStatus === "PENDING_APPROVAL"
-                              ? "bg-amber-100 text-amber-800"
-                              : p.approvalStatus === "REJECTED"
-                              ? "bg-rose-100 text-rose-700"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {p.approvalStatus === "PENDING_APPROVAL"
-                            ? "Chờ duyệt"
-                            : p.approvalStatus === "APPROVED"
-                            ? "Đã duyệt"
-                            : p.approvalStatus === "REJECTED"
-                            ? "Từ chối"
-                            : "Nháp"}
-                        </span>
-                        {p.isSuspended && (
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-600 text-white">
-                            ĐÌNH CHỈ
-                          </span>
-                        )}
-                      </div>
+                      {(() => {
+                        const approvalMeta = getAdminProductApprovalMeta(
+                          p.approvalStatus
+                        );
+                        return (
+                          <div className="flex flex-col items-center gap-1">
+                            <StatusChip
+                              label={approvalMeta.label}
+                              dotClassName={approvalMeta.dotClass}
+                              size="xs"
+                            />
+                            {p.isSuspended && (
+                              <StatusChip
+                                label="Đình chỉ"
+                                dotClassName="bg-rose-500"
+                                size="xs"
+                              />
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     <td className="py-2 px-4 text-right">
                       <button
                         type="button"
                         onClick={() => setSelectedProductId(p.id)}
-                        className="px-2.5 py-1.5 rounded-xl bg-[#eff4ff] hover:bg-[#0045cc] text-[#0045cc] hover:text-white text-xs font-bold transition-colors duration-150 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-[#0045cc] text-slate-700 hover:text-[#0045cc] text-xs font-bold transition-colors duration-150 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>Kiểm tra</span>

@@ -9,51 +9,13 @@ import {
   ShoppingBag,
   ExternalLink,
 } from "lucide-react";
+import { StatusChip } from "@/components/shared";
+import { getDashboardOrderStatusMeta } from "../../utils/sellerStatusUtils";
 import type { SellerOrderResponse } from "@/types/sellerOrders";
 
 function getStatusBadge(status: string) {
-  switch (status) {
-    case "COMPLETED":
-    case "DELIVERED":
-      return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-          Hoàn thành
-        </span>
-      );
-    case "CONFIRMED":
-      return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-          Đã xác nhận
-        </span>
-      );
-    case "SHIPPING":
-    case "WAITING_FOR_PICKUP":
-    case "PREPARING":
-      return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#0045cc] border border-blue-200">
-          Đang xử lý
-        </span>
-      );
-    case "PENDING_CONFIRMATION":
-      return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-          Chờ xác nhận
-        </span>
-      );
-    case "CANCELLED":
-    case "REFUNDED":
-      return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-600 border border-red-200">
-          Đã hủy
-        </span>
-      );
-    default:
-      return (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
-          {status}
-        </span>
-      );
-  }
+  const meta = getDashboardOrderStatusMeta(status);
+  return <StatusChip label={meta.label} dotClassName={meta.dotClass} size="sm" />;
 }
 
 export function DashboardLatestOrdersTable() {

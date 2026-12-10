@@ -18,6 +18,7 @@ import {
 import type { AdminReviewResponse } from "@/types/review";
 import { useAdminDialogA11y } from "../../hooks/useAdminDialogA11y";
 import { formatDate } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
 
 interface ReviewDetailDrawerProps {
   review: AdminReviewResponse | null;
@@ -63,9 +64,11 @@ export function ReviewDetailDrawer({
                 Hồ sơ Kiểm duyệt Đánh giá
               </h2>
               {review.isReported && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 shrink-0">
-                  Bị báo cáo ({review.reportCount || 1})
-                </span>
+                <StatusChip
+                  label={`Bị báo cáo (${review.reportCount || 1})`}
+                  dotClassName="bg-rose-500"
+                  size="sm"
+                />
               )}
             </div>
             <p className="text-xs text-slate-500 font-mono truncate mt-0.5">

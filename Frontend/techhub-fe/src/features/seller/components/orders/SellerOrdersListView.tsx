@@ -29,6 +29,8 @@ import {
   useProcessReturnRequestMutation,
 } from "../../hooks/useSellerOrders";
 import { useSellerDashboardMetricsQuery } from "../../hooks/useSellerDashboard";
+import { StatusChip } from "@/components/shared";
+import { getRequestStatusMeta } from "../../utils/sellerStatusUtils";
 import type { SellerOrderResponse } from "@/types/sellerOrders";
 import type { OrderStatus, CancellationReasonCode } from "@/types/enums";
 
@@ -473,9 +475,16 @@ export function SellerOrdersListView() {
                         <span className="font-mono font-bold text-primary">
                           #{req.orderNumber}
                         </span>
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                          {req.status}
-                        </span>
+                        {(() => {
+                          const meta = getRequestStatusMeta(req.status);
+                          return (
+                            <StatusChip
+                              label={meta.label}
+                              dotClassName={meta.dotClass}
+                              size="sm"
+                            />
+                          );
+                        })()}
                       </div>
                       <p className="text-xs text-on-surface-variant">
                         Lý do: <strong>{req.reason || "—"}</strong>
@@ -551,9 +560,16 @@ export function SellerOrdersListView() {
                         <span className="font-mono font-bold text-primary">
                           #{ret.orderNumber}
                         </span>
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-900 border border-red-300">
-                          {ret.status}
-                        </span>
+                        {(() => {
+                          const meta = getRequestStatusMeta(ret.status);
+                          return (
+                            <StatusChip
+                              label={meta.label}
+                              dotClassName={meta.dotClass}
+                              size="sm"
+                            />
+                          );
+                        })()}
                       </div>
                       <p className="text-xs text-on-surface-variant">
                         Lý do: <strong>{ret.reason || "—"}</strong>

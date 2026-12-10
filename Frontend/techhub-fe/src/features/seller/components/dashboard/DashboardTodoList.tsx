@@ -2,13 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import {
-  PackageCheck,
-  Truck,
-  RotateCcw,
-  Clock,
-  ArrowRight,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { SellerOrderStatusBreakdownDto } from "@/types/sellerDashboard";
 
 interface DashboardTodoListProps {
@@ -57,50 +51,50 @@ export function DashboardTodoList({
         {/* Chờ xác nhận */}
         <Link
           href="/seller/orders?status=PENDING_CONFIRMATION"
-          className="flex items-center justify-between sm:justify-start gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200/60 hover:bg-amber-100 transition-colors"
+          className="flex items-center justify-between sm:justify-start gap-2 px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-xl text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:border-[#0045cc]/40 hover:bg-slate-50 transition-colors"
         >
           <div className="flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
             <span className="text-[11px] sm:text-xs">Chờ duyệt:</span>
           </div>
-          <strong className="font-bold">{pendingConfirmation}</strong>
+          <strong className="font-bold text-[#0b1c30] tabular-nums">{pendingConfirmation}</strong>
         </Link>
 
         {/* Chờ đóng gói */}
         <Link
           href="/seller/orders?status=PREPARING"
-          className="flex items-center justify-between sm:justify-start gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-xl text-xs font-medium bg-blue-50 text-[#0045cc] border border-blue-200/60 hover:bg-blue-100 transition-colors"
+          className="flex items-center justify-between sm:justify-start gap-2 px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-xl text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:border-[#0045cc]/40 hover:bg-slate-50 transition-colors"
         >
           <div className="flex items-center gap-1.5">
-            <PackageCheck className="w-3.5 h-3.5 text-[#0045cc] shrink-0" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#0045cc] shrink-0" />
             <span className="text-[11px] sm:text-xs">Chờ đóng gói:</span>
           </div>
-          <strong className="font-bold">{preparing}</strong>
+          <strong className="font-bold text-[#0b1c30] tabular-nums">{preparing}</strong>
         </Link>
 
         {/* Chờ giao hàng */}
         <Link
           href="/seller/orders?status=WAITING_FOR_PICKUP"
-          className="flex items-center justify-between sm:justify-start gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-xl text-xs font-medium bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition-colors"
+          className="flex items-center justify-between sm:justify-start gap-2 px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-xl text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:border-[#0045cc]/40 hover:bg-slate-50 transition-colors"
         >
           <div className="flex items-center gap-1.5">
-            <Truck className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
             <span className="text-[11px] sm:text-xs">Chờ lấy:</span>
           </div>
-          <strong className="font-bold">{waitingPickup}</strong>
+          <strong className="font-bold text-[#0b1c30] tabular-nums">{waitingPickup}</strong>
         </Link>
 
         {/* Khiếu nại / Trả hàng */}
         {returnRequested > 0 && (
           <Link
             href="/seller/orders?status=RETURN_REQUESTED"
-            className="flex items-center justify-between sm:justify-start gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-xl text-xs font-medium bg-red-50 text-red-700 border border-red-200/60 hover:bg-red-100 transition-colors"
+            className="flex items-center justify-between sm:justify-start gap-2 px-2.5 sm:px-3 py-1.5 sm:py-1 rounded-xl text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:border-rose-300 hover:bg-slate-50 transition-colors"
           >
             <div className="flex items-center gap-1.5">
-              <RotateCcw className="w-3.5 h-3.5 text-red-600 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
               <span className="text-[11px] sm:text-xs">Đổi trả:</span>
             </div>
-            <strong className="font-bold">{returnRequested}</strong>
+            <strong className="font-bold text-rose-600 tabular-nums">{returnRequested}</strong>
           </Link>
         )}
       </div>

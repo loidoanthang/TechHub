@@ -56,46 +56,48 @@ export function getApprovalStatusMeta(status: ProductApprovalStatus) {
     case "APPROVED":
       return {
         label: "Đã duyệt",
-        badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        badgeClass: "bg-white text-slate-700 border-slate-200",
         dotClass: "bg-emerald-500",
       };
     case "PENDING_APPROVAL":
       return {
         label: "Chờ duyệt",
-        badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
+        badgeClass: "bg-white text-slate-700 border-slate-200",
         dotClass: "bg-blue-500",
       };
     case "REJECTED":
       return {
         label: "Bị từ chối",
-        badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+        badgeClass: "bg-white text-slate-700 border-slate-200",
         dotClass: "bg-rose-500",
       };
     case "DRAFT":
     default:
       return {
         label: "Bản nháp",
-        badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
+        badgeClass: "bg-white text-slate-700 border-slate-200",
         dotClass: "bg-slate-400",
       };
   }
 }
 
 /**
- * Lấy nhãn và style màu sắc cho Trạng thái hiển thị
+ * Resolve label and status dot color for product visibility status.
  */
 export function getVisibilityStatusMeta(status: ProductVisibilityStatus) {
   switch (status) {
     case "PUBLISHED":
       return {
         label: "Đang mở bán",
-        badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        badgeClass: "bg-white text-slate-700 border-slate-200",
+        dotClass: "bg-emerald-500",
       };
     case "UNPUBLISHED":
     default:
       return {
         label: "Đã ẩn",
-        badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
+        badgeClass: "bg-white text-slate-700 border-slate-200",
+        dotClass: "bg-slate-400",
       };
   }
 }

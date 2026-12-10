@@ -29,6 +29,8 @@ import {
   type SuspensionReasonFormValues,
 } from "../../schemas/moderationSchema";
 import { formatPrice, getThumbnailUrl } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
+import { getAdminProductApprovalMeta } from "../../utils/adminStatusUtils";
 
 interface ProductModerationDrawerProps {
   productId: string | null;
@@ -281,9 +283,11 @@ export function ProductModerationDrawer({
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {product.isSuspended ? (
                   <>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-md font-semibold bg-rose-50 text-[#ba1a1a] border border-rose-200">
-                      Đang bị đình chỉ
-                    </span>
+                    <StatusChip
+                      label="Đang bị đình chỉ"
+                      dotClassName="bg-rose-500"
+                      size="sm"
+                    />
                     <span className="text-slate-500">
                       ·{" "}
                       {product.approvalStatus === "APPROVED"
@@ -295,23 +299,18 @@ export function ProductModerationDrawer({
                   </>
                 ) : (
                   <>
-                    <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-md font-semibold border ${
-                        product.approvalStatus === "APPROVED"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : product.approvalStatus === "PENDING_APPROVAL"
-                          ? "bg-amber-50 text-amber-800 border-amber-200"
-                          : "bg-rose-50 text-[#ba1a1a] border-rose-200"
-                      }`}
-                    >
-                      {product.approvalStatus === "APPROVED"
-                        ? "Đã duyệt"
-                        : product.approvalStatus === "PENDING_APPROVAL"
-                        ? "Chờ duyệt"
-                        : product.approvalStatus === "REJECTED"
-                        ? "Bị từ chối"
-                        : product.approvalStatus}
-                    </span>
+                    {(() => {
+                      const approvalMeta = getAdminProductApprovalMeta(
+                        product.approvalStatus
+                      );
+                      return (
+                        <StatusChip
+                          label={approvalMeta.label}
+                          dotClassName={approvalMeta.dotClass}
+                          size="sm"
+                        />
+                      );
+                    })()}
                     <span className="text-slate-500">
                       ·{" "}
                       {product.visibilityStatus === "PUBLISHED"

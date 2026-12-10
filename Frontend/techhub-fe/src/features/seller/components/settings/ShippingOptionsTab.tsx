@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "@/lib/api/error";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { formatCurrencyVND, parseCurrencyVND } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
 import {
   Truck,
   CheckCircle2,
@@ -140,10 +141,11 @@ export function ShippingOptionsTab() {
               </span>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            Đang hoạt động
-          </span>
+          <StatusChip
+            label="Đang hoạt động"
+            dotClassName="bg-emerald-500"
+            size="xs"
+          />
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">

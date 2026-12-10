@@ -12,8 +12,9 @@ import {
   Banknote,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
+import { getSellerOrderDotClass } from "../../utils/sellerStatusUtils";
 import type { SellerOrderResponse } from "@/types/sellerOrders";
-import type { OrderStatus } from "@/types/enums";
 
 interface SellerOrderItemCardProps {
   order: SellerOrderResponse;
@@ -38,30 +39,7 @@ export const SellerOrderItemCard = memo(function SellerOrderItemCard({
   const displayItems = expanded ? items : items.slice(0, 2);
   const hasMoreItems = items.length > 2;
 
-  // Resolve distinct badge styles with WCAG AA compliance (4.5:1 contrast)
-  const getStatusBadge = (status: OrderStatus) => {
-    switch (status) {
-      case "PENDING_PAYMENT":
-        return "bg-amber-100 text-amber-900 border-amber-300";
-      case "PENDING_CONFIRMATION":
-        return "bg-purple-100 text-purple-900 border-purple-300";
-      case "CONFIRMED":
-        return "bg-blue-100 text-blue-900 border-blue-300";
-      case "PREPARING":
-        return "bg-indigo-100 text-indigo-900 border-indigo-300";
-      case "WAITING_FOR_PICKUP":
-        return "bg-teal-100 text-teal-900 border-teal-300";
-      case "SHIPPING":
-        return "bg-sky-100 text-sky-900 border-sky-300";
-      case "DELIVERED":
-      case "COMPLETED":
-        return "bg-emerald-100 text-emerald-900 border-emerald-300";
-      case "CANCELLED":
-        return "bg-slate-200 text-slate-800 border-slate-300";
-      default:
-        return "bg-slate-100 text-slate-800 border-slate-200";
-    }
-  };
+  const orderStatusDotClass = getSellerOrderDotClass(order.status);
 
   const isCOD = order.paymentMethod === "COD";
 
@@ -90,13 +68,11 @@ export const SellerOrderItemCard = memo(function SellerOrderItemCard({
               })}
             </time>
           </div>
-          <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getStatusBadge(
-              order.status
-            )}`}
-          >
-            {order.statusDescription || order.status}
-          </span>
+          <StatusChip
+            label={order.statusDescription || order.status}
+            dotClassName={orderStatusDotClass}
+            size="xs"
+          />
         </div>
 
         {/* Mobile Sub-row: Order Number */}
@@ -169,13 +145,11 @@ export const SellerOrderItemCard = memo(function SellerOrderItemCard({
               {order.totalItemsCount} sản phẩm
             </span>
           )}
-          <span
-            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadge(
-              order.status
-            )}`}
-          >
-            {order.statusDescription || order.status}
-          </span>
+          <StatusChip
+            label={order.statusDescription || order.status}
+            dotClassName={orderStatusDotClass}
+            size="sm"
+          />
         </div>
       </div>
 
@@ -282,12 +256,12 @@ export const SellerOrderItemCard = memo(function SellerOrderItemCard({
           <div>
             <div className="flex items-center gap-1.5">
               {isCOD ? (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 flex items-center gap-1 whitespace-nowrap">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white text-slate-700 border border-slate-200 flex items-center gap-1 whitespace-nowrap">
                   <Banknote className="w-3 h-3 text-slate-500 shrink-0" />
                   <span>COD</span>
                 </span>
               ) : (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1 whitespace-nowrap">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white text-slate-700 border border-slate-200 flex items-center gap-1 whitespace-nowrap">
                   <CreditCard className="w-3 h-3 text-emerald-600 shrink-0" />
                   <span>VNPAY</span>
                 </span>

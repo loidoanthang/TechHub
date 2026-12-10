@@ -7,14 +7,14 @@ import {
   Check,
   Edit,
   Trash2,
-  Calendar,
   Package,
   Truck,
   Percent,
   DollarSign,
-  Loader2,
 } from "lucide-react";
-import type { ShopVoucherResponse, VoucherStatus } from "@/types/sellerVoucher";
+import { StatusChip } from "@/components/shared";
+import { getVoucherStatusMeta } from "../../utils/sellerStatusUtils";
+import type { ShopVoucherResponse } from "@/types/sellerVoucher";
 
 interface SellerVoucherRowProps {
   voucher: ShopVoucherResponse;
@@ -60,43 +60,7 @@ export function SellerVoucherRow({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Status Badge Metadata
-  const getStatusMeta = (status: VoucherStatus) => {
-    switch (status) {
-      case "ONGOING":
-        return {
-          label: "Đang diễn ra",
-          badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
-          dotClass: "bg-emerald-500",
-        };
-      case "UPCOMING":
-        return {
-          label: "Sắp diễn ra",
-          badgeClass: "bg-blue-50 text-[#0045cc] border-blue-200",
-          dotClass: "bg-[#0045cc]",
-        };
-      case "EXPIRED":
-        return {
-          label: "Đã kết thúc",
-          badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
-          dotClass: "bg-slate-400",
-        };
-      case "DISABLED":
-        return {
-          label: "Đã tạm dừng",
-          badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
-          dotClass: "bg-amber-500",
-        };
-      default:
-        return {
-          label: status,
-          badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
-          dotClass: "bg-slate-400",
-        };
-    }
-  };
-
-  const statusMeta = getStatusMeta(voucher.status);
+  const statusMeta = getVoucherStatusMeta(voucher.status);
 
   // Usage progress percentage
   const totalLimit = voucher.usageLimit || 0;
@@ -167,13 +131,13 @@ export function SellerVoucherRow({
       {/* 3. Phạm vi áp dụng */}
       <td className="py-3 px-2 whitespace-nowrap text-center">
         {voucher.appliesTo === "SHIPPING_FEE" ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
-            <Truck className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-slate-700 border border-slate-200">
+            <Truck className="w-3 h-3 text-purple-600" />
             Vận chuyển
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-[#0045cc] border border-blue-200">
-            <Package className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-slate-700 border border-slate-200">
+            <Package className="w-3 h-3 text-[#0045cc]" />
             Toàn bộ SP
           </span>
         )}
@@ -208,12 +172,12 @@ export function SellerVoucherRow({
       {/* 5. Thời hạn & Trạng thái */}
       <td className="py-3 px-2 whitespace-nowrap text-left">
         <div className="flex flex-col gap-1 leading-tight">
-          <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border w-fit ${statusMeta.badgeClass}`}
-          >
-            <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
-            {statusMeta.label}
-          </span>
+          <StatusChip
+            label={statusMeta.label}
+            dotClassName={statusMeta.dotClass}
+            size="xs"
+            className="w-fit"
+          />
           <div className="text-[10px] text-slate-500 flex flex-col gap-0.5 mt-0.5">
             <span>Bắt đầu: {formatDate(voucher.startDate)}</span>
             <span>Kết thúc: {formatDate(voucher.endDate)}</span>

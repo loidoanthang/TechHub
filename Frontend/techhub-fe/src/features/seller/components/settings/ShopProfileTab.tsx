@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { toast } from "@/lib/toast";
 import { getApiErrorMessage } from "@/lib/api/error";
 import Image from "next/image";
@@ -370,15 +371,27 @@ export function ShopProfileTab() {
                 "Gian hàng điện tử chính hãng cam kết cung cấp sản phẩm công nghệ chất lượng cao, bảo hành uy tín và hỗ trợ giao nhanh toàn quốc."}
             </p>
 
-            {/* Footer dummy action */}
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-              <span className="text-[11px] text-slate-400 font-medium">
-                URL: /shops/{shop?.sellerName || "your-shop"}
+            {/* Footer preview link */}
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+              <span className="text-[11px] text-slate-500 font-medium truncate">
+                /shops/{shop?.sellerName || "your-shop"}
               </span>
-              <span className="text-xs font-bold text-[#0045cc] flex items-center gap-1">
-                <span>Xem gian hàng</span>
-                <ExternalLink className="w-3 h-3" />
-              </span>
+              {shop?.sellerName ? (
+                <Link
+                  href={`/shops/${shop.sellerName}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-bold text-[#0045cc] hover:text-[#0d5bff] hover:underline flex items-center gap-1 shrink-0 transition-colors"
+                >
+                  <span>Xem gian hàng</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              ) : (
+                <span className="text-xs font-semibold text-slate-400 flex items-center gap-1 shrink-0">
+                  <span>Xem gian hàng</span>
+                  <ExternalLink className="w-3 h-3" />
+                </span>
+              )}
             </div>
           </div>
         </div>

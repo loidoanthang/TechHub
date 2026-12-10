@@ -183,8 +183,7 @@ export function useUpdateAdminShopStatusMutation() {
 }
 
 /**
- * Hook truy vấn danh sách đánh giá toàn sàn (Admin)
- * Hỗ trợ tự động fallback Mock DTO khi Backend chưa mở GET /api/admin/reviews
+ * Query hook for platform-wide admin reviews list.
  */
 export function useAdminReviewsQuery(params?: AdminReviewQueryParams) {
   return useQuery({

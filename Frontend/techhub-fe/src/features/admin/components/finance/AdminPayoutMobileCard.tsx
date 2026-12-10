@@ -3,6 +3,8 @@
 import React from "react";
 import { Landmark, Store, CheckCircle2, XCircle } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { StatusChip } from "@/components/shared";
+import { getAdminPayoutStatusMeta } from "../../utils/adminStatusUtils";
 import type { AdminPayoutResponse } from "@/types/adminFinance";
 
 interface AdminPayoutMobileCardProps {
@@ -19,19 +21,7 @@ export function AdminPayoutMobileCard({
   isProcessing = false,
 }: AdminPayoutMobileCardProps) {
   const isPending = payout.status === "PENDING";
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "COMPLETED":
-        return "bg-emerald-50 text-emerald-700 border-emerald-200";
-      case "REJECTED":
-        return "bg-rose-50 text-rose-700 border-rose-200";
-      case "PENDING":
-        return "bg-amber-50 text-amber-800 border-amber-200";
-      default:
-        return "bg-slate-100 text-slate-700 border-slate-200";
-    }
-  };
+  const statusMeta = getAdminPayoutStatusMeta(payout.status);
 
   return (
     <div className="p-3.5 space-y-2.5 bg-white">
@@ -49,13 +39,11 @@ export function AdminPayoutMobileCard({
           </p>
         </div>
 
-        <span
-          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${getStatusBadge(
-            payout.status
-          )}`}
-        >
-          {payout.status}
-        </span>
+        <StatusChip
+          label={statusMeta.label}
+          dotClassName={statusMeta.dotClass}
+          size="xs"
+        />
       </div>
 
       {/* 2. Bank Details */}

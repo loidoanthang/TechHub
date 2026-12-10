@@ -98,7 +98,7 @@ export function DashboardStatsCards({ summary, isLoading }: DashboardStatsCardsP
           <span className="text-xs font-semibold text-[#737688] tracking-wide uppercase">
             Doanh Thu Thuần
           </span>
-          <div className="w-10 h-10 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600">
+          <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600">
             <DollarSign className="w-5 h-5" />
           </div>
         </div>

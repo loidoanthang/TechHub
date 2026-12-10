@@ -5,6 +5,8 @@ import { toast } from "@/lib/toast";
 import { getApiErrorMessage } from "@/lib/api/error";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { StatusChip } from "@/components/shared";
+import { getSellerVerificationMeta } from "../../utils/sellerStatusUtils";
 import {
   Landmark,
   CreditCard,
@@ -188,17 +190,19 @@ export function PayoutProfileTab() {
             </div>
           </div>
 
-          <span
-            className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${
-              profile?.verificationStatus === "APPROVED"
-                ? "bg-emerald-600 text-white"
-                : profile?.verificationStatus === "PENDING"
-                ? "bg-amber-600 text-white"
-                : "bg-rose-600 text-white"
-            }`}
-          >
-            {profile?.verificationStatus || "CHƯA XÁC MINH"}
-          </span>
+          {(() => {
+            const verificationMeta = getSellerVerificationMeta(
+              profile?.verificationStatus
+            );
+            return (
+              <StatusChip
+                label={verificationMeta.label}
+                dotClassName={verificationMeta.dotClass}
+                size="xs"
+                className="font-extrabold"
+              />
+            );
+          })()}
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">

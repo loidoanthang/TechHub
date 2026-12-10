@@ -7,10 +7,8 @@ import {
   ExternalLink,
   Copy,
   Check,
-  ArrowUpRight,
-  ArrowDownLeft,
-  RefreshCw,
 } from "lucide-react";
+import { StatusChip } from "@/components/shared";
 import { Pagination } from "@/components/shared/Pagination";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -34,9 +32,7 @@ interface TransactionTableProps {
 
 interface TxTypeMeta {
   label: string;
-  badgeClass: string;
-  iconClass: string;
-  Icon: React.ComponentType<{ className?: string }>;
+  dotClass: string;
   isCredit: boolean;
   isOrderLink: boolean;
 }
@@ -44,25 +40,19 @@ interface TxTypeMeta {
 const TX_META: Record<SellerWalletTransactionType, TxTypeMeta> = {
   ORDER_SETTLEMENT: {
     label: "Quyết toán đơn",
-    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    iconClass: "text-emerald-600",
-    Icon: ArrowUpRight,
+    dotClass: "bg-emerald-500",
     isCredit: true,
     isOrderLink: true,
   },
   WITHDRAWAL: {
     label: "Rút tiền ví",
-    badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
-    iconClass: "text-rose-600",
-    Icon: ArrowDownLeft,
+    dotClass: "bg-rose-500",
     isCredit: false,
     isOrderLink: false,
   },
   WITHDRAWAL_REFUND: {
     label: "Hoàn tiền rút",
-    badgeClass: "bg-sky-50 text-sky-700 border-sky-200",
-    iconClass: "text-sky-600",
-    Icon: RefreshCw,
+    dotClass: "bg-sky-500",
     isCredit: true,
     isOrderLink: false,
   },
@@ -129,23 +119,19 @@ export function TransactionTable({
         {transactions.map((tx) => {
           const meta = TX_META[tx.type] || {
             label: tx.type,
-            badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
-            iconClass: "text-slate-500",
-            Icon: ReceiptText,
+            dotClass: "bg-slate-400",
             isCredit: tx.amount > 0,
             isOrderLink: false,
           };
-          const { Icon } = meta;
 
           return (
             <div key={tx.id} className="p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${meta.badgeClass}`}
-                >
-                  <Icon className={`w-3 h-3 ${meta.iconClass}`} />
-                  <span>{meta.label}</span>
-                </span>
+                <StatusChip
+                  label={meta.label}
+                  dotClassName={meta.dotClass}
+                  size="sm"
+                />
                 <span
                   className={`font-mono font-bold text-sm ${
                     meta.isCredit ? "text-emerald-600" : "text-rose-600"
@@ -219,13 +205,10 @@ export function TransactionTable({
             {transactions.map((tx) => {
               const meta = TX_META[tx.type] || {
                 label: tx.type,
-                badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
-                iconClass: "text-slate-500",
-                Icon: ReceiptText,
+                dotClass: "bg-slate-400",
                 isCredit: tx.amount > 0,
                 isOrderLink: false,
               };
-              const { Icon } = meta;
 
               return (
                 <tr
@@ -239,12 +222,11 @@ export function TransactionTable({
 
                   {/* Loại giao dịch */}
                   <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${meta.badgeClass}`}
-                    >
-                      <Icon className={`w-3 h-3 ${meta.iconClass}`} />
-                      <span>{meta.label}</span>
-                    </span>
+                    <StatusChip
+                      label={meta.label}
+                      dotClassName={meta.dotClass}
+                      size="sm"
+                    />
                   </td>
 
                   {/* Số tiền */}
