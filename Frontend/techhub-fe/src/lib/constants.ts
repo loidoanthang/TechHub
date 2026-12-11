@@ -65,6 +65,7 @@ export const API_ENDPOINTS = {
   CART: {
     BASE: "/api/cart",
     COUNT: "/api/cart/count",
+    RECENT: "/api/cart/recent",
     ITEMS: "/api/cart/items",
     ITEM: (id: string) => `/api/cart/items/${encodeSegment(id)}`,
     PREVIEW: "/api/cart/preview",

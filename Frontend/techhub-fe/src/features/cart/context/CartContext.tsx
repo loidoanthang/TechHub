@@ -8,7 +8,6 @@ import React, {
   useCallback,
   useEffect,
 } from "react";
-import { useRouter } from "next/navigation";
 import type { AxiosError } from "axios";
 import {
   useCartQuery,
@@ -35,10 +34,6 @@ export interface AddToCartPayload {
 export type AddToCartInput = string | AddToCartPayload;
 
 export interface CartContextType {
-  isOpen: boolean;
-  openCart: () => void;
-  closeCart: () => void;
-  toggleCart: () => void;
   items: CartItem[];
   rawCart?: CartResponse;
   updateQuantity: (id: string, delta: number) => Promise<void>;
@@ -58,10 +53,8 @@ const LOCAL_CART_STORAGE_KEY = "techhub_cart_local_v1";
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const { isAuthenticated } = useAuth();
 
-  const [isOpen, setIsOpen] = useState(false);
   const [localItems, setLocalItems] = useState<CartItem[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,9 +90,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const updateCartItemMutation = useUpdateCartItemMutation();
   const deleteCartItemMutation = useDeleteCartItemMutation();
 
-  const openCart = useCallback(() => setIsOpen(true), []);
-  const closeCart = useCallback(() => setIsOpen(false), []);
-  const toggleCart = useCallback(() => setIsOpen((prev) => !prev), []);
   const clearError = useCallback(() => setError(null), []);
 
   // Map server response to UI normalized CartItem[]
@@ -137,13 +127,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (items.length > 0) {
       return items.reduce((sum, item) => sum + item.quantity, 0);
     }
-    if (isAuthenticated) {
-      if (typeof cartCountQuery.data?.totalQuantity === "number") {
-        return cartCountQuery.data.totalQuantity;
-      }
-      if (typeof cartQuery.data?.totalQuantity === "number") {
-        return cartQuery.data.totalQuantity;
-      }
+    if (isAuthenticated && typeof cartQuery.data?.totalQuantity === "number") {
+      return cartQuery.data.totalQuantity;
     }
     return 0;
   }, [isAuthenticated, cartCountQuery.data, cartQuery.data, items]);
@@ -309,10 +294,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const contextValue = useMemo<CartContextType>(
     () => ({
-      isOpen,
-      openCart,
-      closeCart,
-      toggleCart,
       items,
       rawCart: cartQuery.data,
       updateQuantity,
@@ -327,10 +308,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       refetchCart,
     }),
     [
-      isOpen,
-      openCart,
-      closeCart,
-      toggleCart,
       items,
       cartQuery.data,
       updateQuantity,

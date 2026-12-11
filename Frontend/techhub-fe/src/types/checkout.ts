@@ -1,9 +1,14 @@
 import { PaymentMethod, PaymentStatus } from "./enums";
 import type { AddressResponse } from "./address";
+import type {
+  AppliedVoucherPreviewResponse,
+  CartItemPreviewResponse,
+} from "./cart";
 
 export interface ShopOrderRequest {
   shopId: string;
   note?: string | null;
+  shopVoucherIds?: string[];
   shippingOptionId?: string | null;
 }
 
@@ -26,19 +31,12 @@ export interface ShopCheckoutPreviewResponse {
   allocatedPlatformProductDiscount?: number;
   allocatedPlatformShippingDiscount?: number;
   finalShippingFee?: number;
-  shopDiscountAmount: number;
+  shopDiscountAmount?: number;
   shopFinalAmount?: number;
   finalShopAmount?: number;
-  items: Array<{
-    cartItemId: string;
-    variantId: string;
-    productName: string;
-    variantName: string;
-    price: number;
-    quantity: number;
-    subtotal: number;
-    imageUrl?: string | null;
-  }>;
+  appliedShopVoucher?: AppliedVoucherPreviewResponse | null;
+  appliedShopVouchers?: AppliedVoucherPreviewResponse[];
+  items: CartItemPreviewResponse[];
 }
 
 export interface CheckoutPreviewResponse {

@@ -9,6 +9,7 @@ import type {
   UpdateCartItemRequest,
   CartPreviewRequest,
   CartPreviewResponse,
+  RecentCartResponse,
 } from "@/types/cart";
 
 export const cartApi = {
@@ -18,6 +19,10 @@ export const cartApi = {
 
   getCartCount: (): Promise<ApiResponse<CartCountResponse>> => {
     return apiClient.get(API_ENDPOINTS.CART.COUNT);
+  },
+
+  getRecent: (): Promise<ApiResponse<RecentCartResponse>> => {
+    return apiClient.get(API_ENDPOINTS.CART.RECENT);
   },
 
   addToCart: (data: AddToCartRequest): Promise<ApiResponse<CartItemResponse>> => {
@@ -33,6 +38,12 @@ export const cartApi = {
 
   deleteCartItem: (itemId: string): Promise<ApiResponse<void>> => {
     return apiClient.delete(API_ENDPOINTS.CART.ITEM(itemId));
+  },
+
+  deleteCartItems: (cartItemIds: string[]): Promise<ApiResponse<void>> => {
+    return apiClient.delete(API_ENDPOINTS.CART.ITEMS, {
+      data: { cartItemIds },
+    });
   },
 
   previewCart: (

@@ -10,7 +10,17 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 export const CART_KEYS = {
   cart: ["cart"] as const,
   count: ["cart", "count"] as const,
+  recent: ["cart", "recent"] as const,
 };
+
+function useInvalidateCartQueries() {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: CART_KEYS.cart });
+    queryClient.invalidateQueries({ queryKey: CART_KEYS.count });
+    queryClient.invalidateQueries({ queryKey: CART_KEYS.recent });
+  };
+}
 
 export function useCartQuery() {
   const { isAuthenticated } = useAuth();
@@ -36,19 +46,31 @@ export function useCartCountQuery() {
   });
 }
 
+export function useRecentCartQuery() {
+  const { isAuthenticated } = useAuth();
+  return useQuery({
+    queryKey: CART_KEYS.recent,
+    queryFn: async () => {
+      const res = await cartApi.getRecent();
+      return res.data;
+    },
+    enabled: isAuthenticated,
+    staleTime: 1000 * 30,
+  });
+}
+
 export function useAddToCartMutation() {
-  const queryClient = useQueryClient();
+  const invalidateCartQueries = useInvalidateCartQueries();
   return useMutation({
     mutationFn: (data: AddToCartRequest) => cartApi.addToCart(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CART_KEYS.cart });
-      queryClient.invalidateQueries({ queryKey: CART_KEYS.count });
+      invalidateCartQueries();
     },
   });
 }
 
 export function useUpdateCartItemMutation() {
-  const queryClient = useQueryClient();
+  const invalidateCartQueries = useInvalidateCartQueries();
   return useMutation({
     mutationFn: ({
       itemId,
@@ -58,19 +80,27 @@ export function useUpdateCartItemMutation() {
       data: UpdateCartItemRequest;
     }) => cartApi.updateCartItem(itemId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CART_KEYS.cart });
-      queryClient.invalidateQueries({ queryKey: CART_KEYS.count });
+      invalidateCartQueries();
     },
   });
 }
 
 export function useDeleteCartItemMutation() {
-  const queryClient = useQueryClient();
+  const invalidateCartQueries = useInvalidateCartQueries();
   return useMutation({
     mutationFn: (itemId: string) => cartApi.deleteCartItem(itemId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: CART_KEYS.cart });
-      queryClient.invalidateQueries({ queryKey: CART_KEYS.count });
+      invalidateCartQueries();
+    },
+  });
+}
+
+export function useDeleteCartItemsMutation() {
+  const invalidateCartQueries = useInvalidateCartQueries();
+  return useMutation({
+    mutationFn: (cartItemIds: string[]) => cartApi.deleteCartItems(cartItemIds),
+    onSuccess: () => {
+      invalidateCartQueries();
     },
   });
 }

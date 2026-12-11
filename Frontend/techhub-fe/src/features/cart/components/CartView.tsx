@@ -16,12 +16,28 @@ import {
   Loader2,
 } from "lucide-react";
 import { useCart } from "@/features/cart/context/CartContext";
-import { usePreviewCartMutation } from "@/features/cart/hooks/useCartQueries";
+import {
+  useDeleteCartItemsMutation,
+  usePreviewCartMutation,
+} from "@/features/cart/hooks/useCartQueries";
 import {
   loadSelectedCartItemIds,
   saveSelectedCartItemIds,
+  saveSelectedCartVouchers,
 } from "@/features/cart/utils/cartSelectionStorage";
 import type { CartItem, CartPreviewResponse } from "@/types/cart";
+import type { CartPlatformVoucherResponse } from "@/types/voucher";
+import type { CartShopVoucherResponse } from "@/features/shops/types/shop";
+import { usePlatformVouchersQuery } from "@/features/checkout/hooks/useVouchers";
+import {
+  UnifiedVoucherSection,
+  type ShopVoucherGroup,
+} from "@/features/checkout/components/UnifiedVoucherSection";
+import { shopApi } from "@/features/shops/api/shopApi";
+import { SHOP_KEYS } from "@/features/shops/hooks/useShopQueries";
+import { useQueries } from "@tanstack/react-query";
+import { toast } from "@/lib/toast";
+import { getApiErrorMessage, isBuyerSuspendedError } from "@/lib/api/error";
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat("vi-VN", {
@@ -32,12 +48,90 @@ function formatCurrency(amount: number): string {
 
 export function CartView() {
   const router = useRouter();
-  const { items, updateQuantity, removeItem, isLoading } = useCart();
+  const { items, updateQuantity, removeItem, isLoading, refetchCart } = useCart();
   const previewMutation = usePreviewCartMutation();
+  const deleteManyMutation = useDeleteCartItemsMutation();
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [previewData, setPreviewData] = useState<CartPreviewResponse | null>(null);
+  const [selectedPlatformVouchers, setSelectedPlatformVouchers] = useState<
+    CartPlatformVoucherResponse[]
+  >([]);
+  const [selectedShopVouchers, setSelectedShopVouchers] = useState<
+    Record<string, CartShopVoucherResponse[]>
+  >({});
+
+  const selectedShopInfo = useMemo(() => {
+    const map = new Map<string, { shopName: string; subtotal: number }>();
+    items.forEach((item) => {
+      if (!selectedIds.includes(item.id) || !item.storeId) return;
+      const entry = map.get(item.storeId) ?? {
+        shopName: item.storeName || "Gian hàng TechHub",
+        subtotal: 0,
+      };
+      entry.subtotal += item.price * item.quantity;
+      map.set(item.storeId, entry);
+    });
+    return map;
+  }, [items, selectedIds]);
+
+  const activeShopIds = useMemo(
+    () => Array.from(selectedShopInfo.keys()),
+    [selectedShopInfo]
+  );
+
+  const selectedProductSubtotal = useMemo(
+    () =>
+      items
+        .filter((i) => selectedIds.includes(i.id))
+        .reduce((sum, i) => sum + i.price * i.quantity, 0),
+    [items, selectedIds]
+  );
+
+  const { data: platformVouchers = [] } = usePlatformVouchersQuery(
+    selectedIds.length > 0
+      ? { orderAmount: selectedProductSubtotal }
+      : undefined
+  );
+
+  const shopVoucherQueries = useQueries({
+    queries: activeShopIds.map((shopId) => {
+      const subtotal = selectedShopInfo.get(shopId)?.subtotal ?? 0;
+      return {
+        queryKey: SHOP_KEYS.vouchers(shopId, subtotal),
+        queryFn: () => shopApi.getShopVouchers(shopId, subtotal),
+        enabled: selectedIds.length > 0 && subtotal > 0,
+        select: (res: { data?: CartShopVoucherResponse[] }) => res.data ?? [],
+      };
+    }),
+  });
+
+  const shopVoucherGroups: ShopVoucherGroup[] = useMemo(
+    () =>
+      activeShopIds.map((shopId, index) => {
+        const info = selectedShopInfo.get(shopId);
+        return {
+          shopId,
+          shopName: info?.shopName ?? "Gian hàng TechHub",
+          orderAmount: info?.subtotal ?? 0,
+          vouchers: shopVoucherQueries[index]?.data ?? [],
+        };
+      }),
+    [activeShopIds, selectedShopInfo, shopVoucherQueries]
+  );
+
+  const platformProductVoucher =
+    selectedPlatformVouchers.find((v) => v.appliesTo === "PRODUCT") ?? null;
+  const platformShippingVoucher =
+    selectedPlatformVouchers.find((v) => v.appliesTo === "SHIPPING_FEE") ?? null;
+  const selectedShopVoucherIds = useMemo(
+    () =>
+      Object.values(selectedShopVouchers)
+        .flat()
+        .map((v) => v.id),
+    [selectedShopVouchers]
+  );
 
   // Initialize selection from sessionStorage or default to all available items
   useEffect(() => {
@@ -72,19 +166,60 @@ export function CartView() {
     }
     const timer = setTimeout(() => {
       previewMutation.mutate(
-        { selectedCartItemIds: selectedIds },
+        {
+          selectedCartItemIds: selectedIds,
+          platformVoucherId: platformProductVoucher?.id ?? null,
+          platformShippingVoucherId: platformShippingVoucher?.id ?? null,
+          shopVoucherIds:
+            selectedShopVoucherIds.length > 0 ? selectedShopVoucherIds : undefined,
+        },
         {
           onSuccess: (res) => {
             if (res.data) {
               setPreviewData(res.data);
+              const warnings = res.data.warnings ?? [];
+              if (warnings.length > 0) {
+                const isRejected = (code: string) =>
+                  warnings.some((w) => w.includes(code));
+                setSelectedPlatformVouchers((prev) =>
+                  prev.some((v) => isRejected(v.code))
+                    ? prev.filter((v) => !isRejected(v.code))
+                    : prev
+                );
+                setSelectedShopVouchers((prev) => {
+                  let changed = false;
+                  const next: Record<string, CartShopVoucherResponse[]> = {};
+                  Object.entries(prev).forEach(([shopId, list]) => {
+                    const filtered = list.filter((v) => !isRejected(v.code));
+                    if (filtered.length !== list.length) changed = true;
+                    next[shopId] = filtered;
+                  });
+                  return changed ? next : prev;
+                });
+              }
             }
+          },
+          onError: (err) => {
+            toast.error(
+              getApiErrorMessage(
+                err,
+                "Một số sản phẩm không khả dụng. Đang đồng bộ lại giỏ hàng."
+              )
+            );
+            refetchCart();
           },
         }
       );
     }, 150);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIds, items]);
+  }, [
+    selectedIds,
+    items,
+    platformProductVoucher?.id,
+    platformShippingVoucher?.id,
+    selectedShopVoucherIds,
+  ]);
 
   const availableItems = useMemo(
     () => items.filter((item) => !item.isOutOfStock && item.isAvailable !== false),
@@ -138,27 +273,76 @@ export function CartView() {
   };
 
   const handleRemoveSelected = async () => {
-    for (const id of selectedIds) {
-      await removeItem(id);
+    if (selectedIds.length === 0 || deleteManyMutation.isPending) return;
+    const BATCH_SIZE = 50;
+    try {
+      for (let i = 0; i < selectedIds.length; i += BATCH_SIZE) {
+        await deleteManyMutation.mutateAsync(
+          selectedIds.slice(i, i + BATCH_SIZE)
+        );
+      }
+      setSelectedIds([]);
+    } catch (err) {
+      const status =
+        (err as { status?: number; response?: { status?: number } })?.status ??
+        (err as { response?: { status?: number } })?.response?.status;
+      if (status === 404) {
+        // Out-of-sync cart (e.g. deleted in another tab): refresh actual state.
+        refetchCart();
+        setSelectedIds([]);
+        return;
+      }
+      if (isBuyerSuspendedError(err)) {
+        toast.error("Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm.");
+        router.push("/suspended");
+        return;
+      }
+      toast.error(
+        getApiErrorMessage(err, "Không thể xóa các sản phẩm đã chọn.")
+      );
     }
-    setSelectedIds([]);
   };
 
   const handleProceedToCheckout = () => {
     if (selectedIds.length === 0) return;
     saveSelectedCartItemIds(selectedIds);
+    saveSelectedCartVouchers({
+      platformVoucherIds: selectedPlatformVouchers.map((v) => v.id),
+      shopVoucherIds: Object.fromEntries(
+        Object.entries(selectedShopVouchers).map(([shopId, vouchers]) => [
+          shopId,
+          vouchers.map((v) => v.id),
+        ])
+      ),
+    });
     router.push("/checkout");
   };
 
-  const fallbackSubtotal = useMemo(
-    () =>
-      items
-        .filter((i) => selectedIds.includes(i.id))
-        .reduce((sum, i) => sum + i.price * i.quantity, 0),
+  const selectedItems = useMemo(
+    () => items.filter((i) => selectedIds.includes(i.id)),
     [items, selectedIds]
   );
 
+  const fallbackSubtotal = useMemo(
+    () => selectedItems.reduce((sum, i) => sum + i.price * i.quantity, 0),
+    [selectedItems]
+  );
+
+  const fallbackShippingFee = useMemo(() => {
+    const shopIds = new Set(
+      selectedItems.map((item) => item.storeId || "default-shop")
+    );
+    return shopIds.size * 30000;
+  }, [selectedItems]);
+
   const displaySubtotal = previewData?.totalProductAmount ?? fallbackSubtotal;
+  const displayDiscount = previewData?.totalSavedAmount ?? 0;
+  const displayShipping =
+    previewData?.finalShippingFee ??
+    (selectedIds.length > 0 ? fallbackShippingFee : 0);
+  const displayTotal =
+    previewData?.finalTotalAmount ??
+    Math.max(0, displaySubtotal - displayDiscount + displayShipping);
   const displaySelectedCount = previewData?.totalSelectedItems ?? selectedIds.length;
 
   return (
@@ -240,9 +424,14 @@ export function CartView() {
                 <button
                   type="button"
                   onClick={handleRemoveSelected}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 hover:text-red-700 cursor-pointer"
+                  disabled={deleteManyMutation.isPending}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 hover:text-red-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  {deleteManyMutation.isPending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
                   <span>Xóa đã chọn ({selectedIds.length})</span>
                 </button>
               )}
@@ -393,7 +582,36 @@ export function CartView() {
           </div>
 
           {/* Right column: Desktop sticky summary */}
-          <aside className="hidden lg:block lg:col-span-4 sticky top-[132px]">
+          <aside className="hidden lg:flex lg:flex-col lg:gap-4 lg:col-span-4 sticky top-[132px]">
+            {selectedIds.length > 0 && (
+              <UnifiedVoucherSection
+                platformVouchers={platformVouchers}
+                shopGroups={shopVoucherGroups}
+                selectedPlatformVouchers={selectedPlatformVouchers}
+                selectedShopVouchers={selectedShopVouchers}
+                totalProductAmount={selectedProductSubtotal}
+                onApplyPlatformVoucher={(appliesTo, voucher) => {
+                  setSelectedPlatformVouchers((prev) => {
+                    const others = prev.filter(
+                      (item) => item.appliesTo !== appliesTo
+                    );
+                    return voucher ? [...others, voucher] : others;
+                  });
+                }}
+                onApplyShopVoucher={(shopId, appliesTo, voucher) => {
+                  setSelectedShopVouchers((prev) => {
+                    const current = prev[shopId] ?? [];
+                    const others = current.filter(
+                      (item) => item.appliesTo !== appliesTo
+                    );
+                    return {
+                      ...prev,
+                      [shopId]: voucher ? [...others, voucher] : others,
+                    };
+                  });
+                }}
+              />
+            )}
             <div className="bg-white rounded-2xl border border-[#eff4ff] p-6 shadow-xs space-y-5">
               <h2 className="text-lg font-bold text-[#0b1c30] font-[family-name:var(--font-heading)]">
                 Tóm tắt giỏ hàng
@@ -408,10 +626,45 @@ export function CartView() {
                 </div>
                 <div className="flex items-center justify-between text-[#434656]">
                   <span>Tạm tính tiền hàng</span>
-                  <span className="font-bold text-lg text-[#0045cc] font-mono">
+                  <span className="font-semibold text-[#0b1c30] font-mono">
                     {formatCurrency(displaySubtotal)}
                   </span>
                 </div>
+                {displayDiscount > 0 && (
+                  <div className="flex items-center justify-between text-emerald-600">
+                    <span>Giảm giá (voucher)</span>
+                    <span className="font-semibold font-mono">
+                      -{formatCurrency(displayDiscount)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between text-[#434656]">
+                  <span>Phí vận chuyển</span>
+                  <span className="font-semibold text-[#0b1c30] font-mono">
+                    {displayShipping === 0
+                      ? "Miễn phí"
+                      : formatCurrency(displayShipping)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-[#eff4ff]">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-[#0b1c30]">
+                    Tổng cộng
+                  </span>
+                  <span className="font-bold text-xl text-[#0045cc] font-mono">
+                    {formatCurrency(displayTotal)}
+                  </span>
+                </div>
+                {displayDiscount > 0 && (
+                  <div className="flex items-center justify-between text-xs text-emerald-600 font-medium">
+                    <span>Tổng tiết kiệm</span>
+                    <span className="font-mono font-bold">
+                      {formatCurrency(displayDiscount)}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {previewData?.warnings && previewData.warnings.length > 0 && (
@@ -435,10 +688,6 @@ export function CartView() {
                   <span>Tiến hành thanh toán ({selectedIds.length})</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
-                <div className="flex items-center justify-center gap-1.5 text-xs text-[#737688]">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Chọn voucher & địa chỉ ở bước tiếp theo</span>
-                </div>
               </div>
             </div>
           </aside>
@@ -450,11 +699,16 @@ export function CartView() {
         <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#dce1ff] px-4 py-3 shadow-lg flex items-center justify-between gap-3">
           <div>
             <div className="text-xs text-[#737688]">
-              Tạm tính ({displaySelectedCount} sản phẩm)
+              Tổng cộng ({displaySelectedCount} sản phẩm)
             </div>
             <div className="text-base font-bold text-[#0045cc] font-mono">
-              {formatCurrency(displaySubtotal)}
+              {formatCurrency(displayTotal)}
             </div>
+            {displayDiscount > 0 && (
+              <div className="text-[10px] text-emerald-600 font-medium">
+                Tiết kiệm {formatCurrency(displayDiscount)}
+              </div>
+            )}
           </div>
           <button
             type="button"

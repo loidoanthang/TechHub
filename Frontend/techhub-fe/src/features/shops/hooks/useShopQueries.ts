@@ -4,7 +4,8 @@ import { shopApi, type ShopProductsQueryParams } from "../api/shopApi";
 export const SHOP_KEYS = {
   all: ["shops"] as const,
   detail: (sellerName: string) => ["shops", "detail", sellerName] as const,
-  vouchers: (sellerName: string) => ["shops", "vouchers", sellerName] as const,
+  vouchers: (sellerName: string, orderAmount?: number) =>
+    ["shops", "vouchers", sellerName, orderAmount ?? null] as const,
   products: (shopId?: string, shopName?: string, params?: ShopProductsQueryParams) =>
     ["shops", "products", shopId, shopName, params] as const,
 };
@@ -23,7 +24,7 @@ export function useShopProfileQuery(sellerName: string) {
 
 export function useShopVouchersQuery(sellerName: string, orderAmount?: number) {
   return useQuery({
-    queryKey: SHOP_KEYS.vouchers(sellerName),
+    queryKey: SHOP_KEYS.vouchers(sellerName, orderAmount),
     queryFn: async () => {
       const res = await shopApi.getShopVouchers(sellerName, orderAmount);
       return res.data;

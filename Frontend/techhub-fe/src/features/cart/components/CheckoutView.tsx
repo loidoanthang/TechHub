@@ -9,14 +9,13 @@ import {
 } from "@/features/cart/schemas/checkoutSchema";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ProductThumbnail } from "@/components/shared";
 import {
   Store,
   Trash2,
   Plus,
   Minus,
-  Tag,
   MapPin,
   Truck,
   CreditCard,
@@ -27,19 +26,27 @@ import {
   AlertCircle,
   AlertTriangle,
   PlusCircle,
-  ChevronRight,
   Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useCart } from "@/features/cart/context/CartContext";
 import {
   loadSelectedCartItemIds,
+  saveSelectedCartItemIds,
   clearSelectedCartItemIds,
+  loadSelectedCartVouchers,
+  clearSelectedCartVouchers,
 } from "@/features/cart/utils/cartSelectionStorage";
 import { useAddressesQuery } from "@/features/account/hooks/useAccountQueries";
 import { usePlatformVouchersQuery } from "@/features/checkout/hooks/useVouchers";
 import { useCheckoutPreview } from "@/features/checkout/hooks/useCheckoutPreview";
-import { VoucherSelectModal } from "@/features/checkout/components/VoucherSelectModal";
+import {
+  UnifiedVoucherSection,
+  type ShopVoucherGroup,
+} from "@/features/checkout/components/UnifiedVoucherSection";
+import { shopApi } from "@/features/shops/api/shopApi";
+import { SHOP_KEYS } from "@/features/shops/hooks/useShopQueries";
+import { useQueries } from "@tanstack/react-query";
 import { checkoutApi } from "@/features/checkout/api/checkoutApi";
 import {
   usePaymentInfosQuery,
@@ -52,9 +59,12 @@ import { isBuyerSuspendedError, getApiErrorMessage } from "@/lib/api/error";
 import type { PaymentMethod } from "@/types/enums";
 import type { PlaceOrderResponse, ShopOrderRequest } from "@/types/checkout";
 import type { CartPlatformVoucherResponse } from "@/types/voucher";
+import type { CartShopVoucherResponse } from "@/features/shops/types/shop";
 
 export function CheckoutView() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const buyNowItemId = searchParams.get("buyNow");
   const { user, isAuthenticated } = useAuth();
   const isBuyerSuspended = user?.status === "SUSPENDED";
   const { items, updateQuantity, removeItem, totalCount, refetchCart } = useCart();
@@ -90,8 +100,13 @@ export function CheckoutView() {
     setValue("selectedCardId", id, { shouldValidate: true });
 
   // Voucher state
-  const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
-  const [selectedVoucher, setSelectedVoucher] = useState<CartPlatformVoucherResponse | null>(null);
+  const [selectedPlatformVouchers, setSelectedPlatformVouchers] = useState<
+    CartPlatformVoucherResponse[]
+  >([]);
+  // Shop vouchers are keyed by shop id; each shop can apply one product and one shipping voucher.
+  const [selectedShopVouchers, setSelectedShopVouchers] = useState<
+    Record<string, CartShopVoucherResponse[]>
+  >({});
 
   // Payment state & Linked Cards
   const { data: savedCards = [], isLoading: isLoadingCards } = usePaymentInfosQuery();
@@ -129,15 +144,26 @@ export function CheckoutView() {
     }
   }, [addresses, selectedAddressId]);
 
-  // Initialize selected items from /cart sessionStorage; redirect to /cart if empty
+  // Initialize selected items from buyNow query param or /cart sessionStorage; redirect to /cart if empty
   useEffect(() => {
-    if (!hasInitializedSelection && items.length > 0) {
+    if (items.length === 0) return;
+
+    const availableIds = new Set(
+      items
+        .filter((item) => !item.isOutOfStock && item.isAvailable !== false)
+        .map((item) => item.id)
+    );
+
+    if (buyNowItemId && availableIds.has(buyNowItemId)) {
+      saveSelectedCartItemIds([buyNowItemId]);
+      clearSelectedCartVouchers();
+      setSelectedIds([buyNowItemId]);
+      setHasInitializedSelection(true);
+      return;
+    }
+
+    if (!hasInitializedSelection) {
       const savedIds = loadSelectedCartItemIds();
-      const availableIds = new Set(
-        items
-          .filter((item) => !item.isOutOfStock && item.isAvailable !== false)
-          .map((item) => item.id)
-      );
       const validSaved = savedIds.filter((id) => availableIds.has(id));
       if (validSaved.length === 0) {
         router.replace("/cart");
@@ -146,7 +172,7 @@ export function CheckoutView() {
       setSelectedIds(validSaved);
       setHasInitializedSelection(true);
     }
-  }, [items, hasInitializedSelection, router]);
+  }, [items, hasInitializedSelection, buyNowItemId, router]);
 
   // Sync selectedIds when cart items change to avoid stale IDs
   useEffect(() => {
@@ -198,7 +224,57 @@ export function CheckoutView() {
     0
   );
 
-  const isShippingVoucher = selectedVoucher?.appliesTo === "SHIPPING_FEE";
+  // Selected shops with their subtotal (used for shop voucher eligibility and display).
+  const selectedShopInfo = useMemo(() => {
+    const map = new Map<string, { shopName: string; subtotal: number }>();
+    items.forEach((item) => {
+      if (!selectedIds.includes(item.id)) return;
+      if (!item.storeId || !isUuid(item.storeId)) return;
+      const entry =
+        map.get(item.storeId) ??
+        { shopName: item.storeName || "Gian hàng TechHub", subtotal: 0 };
+      entry.subtotal += item.price * item.quantity;
+      map.set(item.storeId, entry);
+    });
+    return map;
+  }, [items, selectedIds]);
+
+  const activeShopIds = useMemo(
+    () => Array.from(selectedShopInfo.keys()),
+    [selectedShopInfo]
+  );
+  const activeShopIdsKey = activeShopIds.join(",");
+
+  const selectedShopVoucherIds = useMemo(
+    () =>
+      Object.values(selectedShopVouchers)
+        .flat()
+        .map((voucher) => voucher.id),
+    [selectedShopVouchers]
+  );
+
+  // Drop shop vouchers when their shop is no longer part of the selection.
+  useEffect(() => {
+    const activeShopIdSet = new Set(activeShopIdsKey ? activeShopIdsKey.split(",") : []);
+    setSelectedShopVouchers((prev) => {
+      const entries = Object.entries(prev);
+      const next: Record<string, CartShopVoucherResponse[]> = {};
+      let changed = false;
+      entries.forEach(([shopId, vouchers]) => {
+        if (activeShopIdSet.has(shopId)) {
+          next[shopId] = vouchers;
+        } else {
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [activeShopIdsKey]);
+
+  const platformProductVoucher =
+    selectedPlatformVouchers.find((voucher) => voucher.appliesTo === "PRODUCT") ?? null;
+  const platformShippingVoucher =
+    selectedPlatformVouchers.find((voucher) => voucher.appliesTo === "SHIPPING_FEE") ?? null;
   const validCartItemIds = selectedItems.map((i) => i.id).filter(isUuid);
 
   // Group items by store for selected items only
@@ -221,10 +297,16 @@ export function CheckoutView() {
   const previewParams = useMemo(() => ({
     selectedCartItemIds: validCartItemIds,
     addressId: selectedAddressId && isUuid(selectedAddressId) ? selectedAddressId : undefined,
-    platformVoucherId: selectedVoucher && !isShippingVoucher ? selectedVoucher.id : undefined,
-    platformShippingVoucherId: selectedVoucher && isShippingVoucher ? selectedVoucher.id : undefined,
-    shopVoucherIds: [],
-  }), [validCartItemIds, selectedAddressId, selectedVoucher, isShippingVoucher]);
+    platformVoucherId: platformProductVoucher?.id,
+    platformShippingVoucherId: platformShippingVoucher?.id,
+    shopVoucherIds: selectedShopVoucherIds,
+  }), [
+    validCartItemIds,
+    selectedAddressId,
+    platformProductVoucher?.id,
+    platformShippingVoucher?.id,
+    selectedShopVoucherIds,
+  ]);
 
   const { data: previewData, isLoading: isLoadingPreview } = useCheckoutPreview(
     previewParams,
@@ -235,44 +317,131 @@ export function CheckoutView() {
   const selectedShopsCount = Object.keys(selectedGroupedStores).length || 1;
   const fallbackShippingFee = selectedItems.length > 0 ? selectedShopsCount * 30000 : 0;
 
-  const totalShippingFee = previewData?.totalShippingFee !== undefined
-    ? previewData.totalShippingFee
-    : fallbackShippingFee;
-
-  const finalShippingFee = previewData?.finalShippingFee !== undefined
-    ? previewData.finalShippingFee
-    : totalShippingFee;
-
+  // Authoritative totals from backend preview; fall back to local estimate when preview is unavailable
+  const totalProductAmount = previewData?.totalProductAmount ?? selectedSubtotal;
+  const totalShippingFee = previewData?.totalShippingFee ?? fallbackShippingFee;
+  const finalShippingFee = previewData?.finalShippingFee ?? totalShippingFee;
   const shippingDiscount = Math.max(0, totalShippingFee - finalShippingFee);
+  const totalSavedAmount =
+    previewData?.totalSavedAmount ??
+    (previewData?.totalShopDiscountAmount ?? 0) +
+      (previewData?.totalPlatformDiscountAmount ?? 0);
+  const productDiscount = Math.max(0, totalSavedAmount - shippingDiscount);
+  const totalSelectedItems =
+    previewData?.totalSelectedItems ?? selectedItems.length;
 
   // Query platform vouchers from Backend
-  const { data: platformVouchers = [], isLoading: isLoadingVouchers } = usePlatformVouchersQuery({
-    orderAmount: selectedSubtotal,
+  const { data: platformVouchers = [] } = usePlatformVouchersQuery({
+    orderAmount: totalProductAmount,
     shippingFee: totalShippingFee,
   });
 
-  // Tự động kiểm tra tính hợp lệ khi giỏ hàng thay đổi số lượng / tổng tiền
+  // Query each selected shop's vouchers so one shared code input can resolve them.
+  const shopVoucherQueries = useQueries({
+    queries: activeShopIds.map((shopId) => {
+      const orderAmount = selectedShopInfo.get(shopId)?.subtotal ?? 0;
+      return {
+        queryKey: SHOP_KEYS.vouchers(shopId, orderAmount),
+        queryFn: async () => {
+          const res = await shopApi.getShopVouchers(shopId, orderAmount);
+          return res.data ?? [];
+        },
+        staleTime: 60 * 1000,
+      };
+    }),
+  });
+
+  const shopVoucherGroups: ShopVoucherGroup[] = activeShopIds.map((shopId, index) => {
+    const info = selectedShopInfo.get(shopId);
+    return {
+      shopId,
+      shopName: info?.shopName ?? "Gian hàng TechHub",
+      orderAmount: info?.subtotal ?? 0,
+      vouchers: shopVoucherQueries[index]?.data ?? [],
+    };
+  });
+
+  const [hasHydratedCartVouchers, setHasHydratedCartVouchers] = useState(false);
+
+  // Hydrate vouchers pre-selected in /cart once voucher lists finish loading.
   useEffect(() => {
-    if (selectedVoucher && platformVouchers.length > 0) {
-      const updated = platformVouchers.find((v) => v.id === selectedVoucher.id);
-      if (updated) {
-        if (!updated.isEligible) {
-          setSelectedVoucher(null);
-        } else {
-          setSelectedVoucher(updated);
-        }
+    if (hasHydratedCartVouchers || buyNowItemId) return;
+    const saved = loadSelectedCartVouchers();
+    if (!saved) {
+      setHasHydratedCartVouchers(true);
+      return;
+    }
+
+    const hasPlatformNeed = saved.platformVoucherIds.length > 0;
+    const hasShopNeed = Object.values(saved.shopVoucherIds).some((ids) => ids.length > 0);
+    if (!hasPlatformNeed && !hasShopNeed) {
+      clearSelectedCartVouchers();
+      setHasHydratedCartVouchers(true);
+      return;
+    }
+
+    if (hasPlatformNeed && platformVouchers.length === 0) return;
+    if (hasShopNeed && shopVoucherQueries.some((q) => q.isLoading)) return;
+
+    if (hasPlatformNeed) {
+      const matchedPlatform = platformVouchers.filter(
+        (v) => saved.platformVoucherIds.includes(v.id) && v.isEligible !== false
+      );
+      if (matchedPlatform.length > 0) {
+        setSelectedPlatformVouchers(matchedPlatform);
       }
     }
-  }, [platformVouchers, selectedVoucher]);
 
-  const productDiscount = (previewData?.totalPlatformDiscountAmount ?? 0) + (previewData?.totalShopDiscountAmount ?? 0);
-  const discountAmount = selectedVoucher
-    ? (selectedVoucher.appliesTo === "SHIPPING_FEE" ? shippingDiscount : selectedVoucher.estimatedDiscount)
-    : productDiscount;
+    if (hasShopNeed) {
+      const nextShop: Record<string, CartShopVoucherResponse[]> = {};
+      shopVoucherGroups.forEach((group) => {
+        const targetIds = saved.shopVoucherIds[group.shopId] ?? [];
+        if (targetIds.length === 0) return;
+        const matched = group.vouchers.filter(
+          (v) => targetIds.includes(v.id) && v.isEligible !== false
+        );
+        if (matched.length > 0) {
+          nextShop[group.shopId] = matched;
+        }
+      });
+      if (Object.keys(nextShop).length > 0) {
+        setSelectedShopVouchers(nextShop);
+      }
+    }
+
+    clearSelectedCartVouchers();
+    setHasHydratedCartVouchers(true);
+  }, [
+    hasHydratedCartVouchers,
+    buyNowItemId,
+    platformVouchers,
+    shopVoucherQueries,
+    shopVoucherGroups,
+  ]);
+
+  // Drop or refresh platform vouchers when the cart total or voucher list changes.
+  useEffect(() => {
+    if (selectedPlatformVouchers.length === 0 || platformVouchers.length === 0) return;
+
+    const next = selectedPlatformVouchers.flatMap((selected) => {
+      const updated = platformVouchers.find((voucher) => voucher.id === selected.id);
+      return updated && updated.isEligible !== false ? [updated] : [];
+    });
+
+    const changed =
+      next.length !== selectedPlatformVouchers.length ||
+      next.some(
+        (voucher, index) =>
+          voucher.id !== selectedPlatformVouchers[index].id ||
+          voucher.estimatedDiscount !== selectedPlatformVouchers[index].estimatedDiscount
+      );
+
+    if (changed) setSelectedPlatformVouchers(next);
+  }, [platformVouchers, selectedPlatformVouchers]);
 
   const grandTotal = previewData?.finalTotalAmount !== undefined
     ? previewData.finalTotalAmount
-    : Math.max(0, selectedSubtotal + finalShippingFee - discountAmount);
+    : Math.max(0, totalProductAmount + finalShippingFee - productDiscount);
 
   // Build shop delivery packages to render
   const shopsToRender = previewData?.shops && previewData.shops.length > 0
@@ -280,11 +449,39 @@ export function CheckoutView() {
     : Object.entries(selectedGroupedStores).map(([storeName, storeItems]) => ({
         shopId: storeItems[0]?.storeId || storeName,
         shopName: storeName,
+        shopSubtotal: storeItems.reduce(
+          (sum, item) => sum + item.price * item.quantity,
+          0
+        ),
         shippingFee: 30000,
-        finalShippingFee: 30000,
+        shopProductDiscount: 0,
         shopShippingDiscount: 0,
+        allocatedPlatformProductDiscount: 0,
         allocatedPlatformShippingDiscount: 0,
+        finalShippingFee: 30000,
+        shopDiscountAmount: 0,
+        appliedShopVouchers: [],
+        items: [],
       }));
+
+  // Item-level discounted prices from backend preview, keyed by cart item id
+  const previewItemMap = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        originalPrice: number;
+        itemDiscountAmount: number;
+        discountedUnitPrice: number;
+        finalItemSubtotal: number;
+      }
+    >();
+    previewData?.shops?.forEach((shop) => {
+      shop.items?.forEach((item) => {
+        map.set(item.cartItemId, item);
+      });
+    });
+    return map;
+  }, [previewData]);
 
   const onPlaceOrder = async (values: CheckoutFormValues) => {
     if (selectedItems.length === 0) return;
@@ -321,13 +518,17 @@ export function CheckoutView() {
       }
 
       // Group shop orders strictly from selected items
-      const shopOrders: ShopOrderRequest[] = Object.entries(selectedGroupedStores).map(([_, storeItems]) => ({
-        shopId:
+      const shopOrders: ShopOrderRequest[] = Object.entries(selectedGroupedStores).map(([_, storeItems]) => {
+        const shopId =
           storeItems[0]?.storeId && isUuid(storeItems[0].storeId)
             ? storeItems[0].storeId
-            : "00000000-0000-0000-0000-000000000000",
-        note: "",
-      }));
+            : "00000000-0000-0000-0000-000000000000";
+        return {
+          shopId,
+          note: "",
+          shopVoucherIds: (selectedShopVouchers[shopId] ?? []).map((voucher) => voucher.id),
+        };
+      });
 
       // Call Backend Checkout API
       const res = await checkoutApi.placeOrder({
@@ -336,8 +537,8 @@ export function CheckoutView() {
         paymentInfoId: mappedPaymentMethod === "VNPAY_TOKEN" ? (values.selectedCardId ?? null) : null,
         selectedCartItemIds: validCartItemIds,
         shopOrders,
-        platformVoucherId: selectedVoucher && !isShippingVoucher ? selectedVoucher.id : null,
-        platformShippingVoucherId: selectedVoucher && isShippingVoucher ? selectedVoucher.id : null,
+        platformVoucherId: platformProductVoucher?.id ?? null,
+        platformShippingVoucherId: platformShippingVoucher?.id ?? null,
       });
 
       // VNPay Payment redirect
@@ -459,7 +660,7 @@ export function CheckoutView() {
 
           {/* Stepper synced with CartView */}
           <nav aria-label="Tiến trình mua hàng" className="pt-2 mb-2">
-            <ol className="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm font-medium">
+            <ol className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm font-medium">
               <li className="flex items-center gap-2 text-[#0045cc] font-semibold">
                 <Link href="/cart" className="flex items-center gap-2 hover:underline">
                   <span className="w-6 h-6 rounded-full bg-[#eff4ff] text-[#0045cc] flex items-center justify-center text-xs font-bold">
@@ -468,14 +669,14 @@ export function CheckoutView() {
                   <span>Giỏ hàng</span>
                 </Link>
               </li>
-              <span className="text-[#c5c7d3]">/</span>
+              <span className="hidden sm:inline text-[#c5c7d3]">/</span>
               <li className="flex items-center gap-2 text-[#0045cc] font-semibold">
                 <span className="w-6 h-6 rounded-full bg-[#0045cc] text-white flex items-center justify-center text-xs font-bold">
                   2
                 </span>
                 <span>Thanh toán</span>
               </li>
-              <span className="text-[#c5c7d3]">/</span>
+              <span className="hidden sm:inline text-[#c5c7d3]">/</span>
               <li className="flex items-center gap-2 text-[#737688]">
                 <span className="w-6 h-6 rounded-full bg-[#eff4ff] text-[#737688] flex items-center justify-center text-xs font-semibold">
                   3
@@ -535,7 +736,7 @@ export function CheckoutView() {
             {/* Left Column (8 cols): Cart Items + Shipping Address + Shipping Service + Payment */}
             <div className="lg:col-span-8 flex flex-col gap-5">
               {/* Selected Items Summary Header (Read-only) */}
-              <div className="bg-white rounded-xl p-4 px-6 border border-[#c3c5d9]/30 shadow-sm flex items-center justify-between">
+              <div className="bg-white rounded-xl p-4 sm:px-6 border border-[#c3c5d9]/30 shadow-sm flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs sm:text-sm font-semibold text-[#0b1c30]">
                   Sản phẩm đã chọn mua ({selectedItems.length} sản phẩm)
                 </span>
@@ -560,7 +761,7 @@ export function CheckoutView() {
                     className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm overflow-hidden flex flex-col"
                   >
                     {/* Store Header */}
-                    <div className="px-6 py-3.5 border-b border-[#c3c5d9]/20 flex items-center justify-between bg-white">
+                    <div className="px-4 sm:px-6 py-3.5 border-b border-[#c3c5d9]/20 flex items-center justify-between gap-2 bg-white">
                       <div className="flex items-center gap-2">
                         <Store className="w-4 h-4 text-[#0045cc]" />
                         <Link
@@ -576,6 +777,12 @@ export function CheckoutView() {
                     <div className="divide-y divide-[#c3c5d9]/20">
                       {selectedStoreItems.map((item) => {
                         const isUnavailable = Boolean(item.isOutOfStock || item.isAvailable === false);
+                        const previewItem = previewItemMap.get(item.id);
+                        const unitPrice = previewItem?.discountedUnitPrice ?? item.price;
+                        const lineSubtotal =
+                          previewItem?.finalItemSubtotal ?? item.price * item.quantity;
+                        const hasItemDiscount =
+                          (previewItem?.itemDiscountAmount ?? 0) > 0;
 
                         return (
                           <div
@@ -607,8 +814,15 @@ export function CheckoutView() {
                                   {item.unavailableReason || "Sản phẩm tạm hết hàng"}
                                 </span>
                               )}
-                              <div className="mt-1.5 text-[#0045cc] font-bold text-base">
-                                {formatPrice(item.price)}
+                              <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+                                <span className="text-[#0045cc] font-bold text-base">
+                                  {formatPrice(unitPrice)}
+                                </span>
+                                {hasItemDiscount && previewItem && (
+                                  <span className="text-xs line-through text-[#737688]">
+                                    {formatPrice(previewItem.originalPrice)}
+                                  </span>
+                                )}
                               </div>
                             </div>
 
@@ -617,7 +831,7 @@ export function CheckoutView() {
                                 x{item.quantity}
                               </span>
                               <span className="text-sm font-bold text-[#0b1c30] font-mono">
-                                {formatPrice(item.price * item.quantity)}
+                                {formatPrice(lineSubtotal)}
                               </span>
                             </div>
                           </div>
@@ -629,8 +843,8 @@ export function CheckoutView() {
               })}
 
               {/* Delivery Address Section (Connected to Real Backend API) */}
-              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-6 flex flex-col gap-4">
-                <div className="flex items-center justify-between border-b border-[#c3c5d9]/20 pb-3">
+              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-4 sm:p-6 flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c3c5d9]/20 pb-3">
                   <div className="flex items-center gap-2 text-sm font-bold text-[#0b1c30]">
                     <MapPin className="w-4 h-4 text-[#0045cc]" />
                     <span>Địa chỉ nhận hàng</span>
@@ -706,8 +920,8 @@ export function CheckoutView() {
               </div>
 
               {/* Shipping Method Section */}
-              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-6 flex flex-col gap-4">
-                <div className="flex items-center justify-between border-b border-[#c3c5d9]/20 pb-3">
+              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-4 sm:p-6 flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c3c5d9]/20 pb-3">
                   <div className="flex items-center gap-2 text-sm font-bold text-[#0b1c30]">
                     <Truck className="w-4 h-4 text-[#0045cc]" />
                     <span>Phương thức vận chuyển ({shopsToRender.length} kiện hàng)</span>
@@ -736,11 +950,14 @@ export function CheckoutView() {
                 <div className="flex flex-col gap-3">
                   {shopsToRender.map((shop, idx) => {
                     const shopOrigFee = shop.shippingFee ?? 30000;
-                    const shopDiscount =
+                    const shopShippingDiscount =
                       (shop.shopShippingDiscount ?? 0) +
                       (shop.allocatedPlatformShippingDiscount ?? 0);
+                    const shopProductDiscount =
+                      (shop.shopProductDiscount ?? 0) +
+                      (shop.allocatedPlatformProductDiscount ?? 0);
                     const shopFinalFee =
-                      shop.finalShippingFee ?? Math.max(0, shopOrigFee - shopDiscount);
+                      shop.finalShippingFee ?? Math.max(0, shopOrigFee - shopShippingDiscount);
 
                     return (
                       <div
@@ -764,11 +981,16 @@ export function CheckoutView() {
                             <span className="text-[11px] text-[#737688]">
                               Giao từ 2 - 3 ngày làm việc • Đóng gói niêm phong chống sốc phần cứng
                             </span>
+                            {shopProductDiscount > 0 && (
+                              <span className="text-[11px] font-medium text-emerald-600">
+                                Đã giảm {formatPrice(shopProductDiscount)} tiền hàng
+                              </span>
+                            )}
                           </div>
                         </div>
 
                         <div className="flex sm:flex-col items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200/60">
-                          {shopDiscount > 0 ? (
+                          {shopShippingDiscount > 0 ? (
                             <div className="flex items-center gap-1.5">
                               <span className="text-[11px] line-through text-[#737688]">
                                 {formatPrice(shopOrigFee)}
@@ -783,7 +1005,7 @@ export function CheckoutView() {
                             </span>
                           )}
                           <span className="text-[10px] text-[#737688]">
-                            {shopDiscount > 0 ? "Đã giảm phí ship sàn" : "Phí vận chuyển kiện"}
+                            {shopShippingDiscount > 0 ? "Đã giảm phí ship sàn" : "Phí vận chuyển kiện"}
                           </span>
                         </div>
                       </div>
@@ -806,7 +1028,7 @@ export function CheckoutView() {
               </div>
 
               {/* Payment Methods Section */}
-              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-6 flex flex-col gap-4">
+              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-4 sm:p-6 flex flex-col gap-4">
                 <div className="flex items-center gap-2 text-sm font-bold text-[#0b1c30] border-b border-[#c3c5d9]/20 pb-3">
                   <CreditCard className="w-4 h-4 text-[#0045cc]" />
                   <span>Phương thức thanh toán</span>
@@ -835,7 +1057,7 @@ export function CheckoutView() {
                             className="accent-[#0045cc]"
                           />
                           <div className="flex flex-col">
-                            <span className="text-xs font-bold text-[#0b1c30] flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-[#0b1c30] flex flex-wrap items-center gap-1.5">
                               Thẻ đã liên kết (1-Click Pay)
                               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
                                 Thanh toán tức thì
@@ -890,7 +1112,7 @@ export function CheckoutView() {
 
                   {/* Quick Link Card Option if less than 5 cards */}
                   {savedCards.length < 5 && (
-                    <div className="flex items-center justify-between px-4 py-2 rounded-xl bg-blue-50/50 border border-dashed border-blue-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-blue-50/50 border border-dashed border-blue-200">
                       <span className="text-[11px] text-[#434656]">
                         {savedCards.length === 0 ? "Bạn chưa liên kết thẻ VNPAY?" : "Muốn thêm thẻ ngân hàng khác?"}
                       </span>
@@ -924,7 +1146,7 @@ export function CheckoutView() {
                   {/* VNPay */}
                   <label
                     onClick={() => setPaymentMethod("vnpay")}
-                    className={`border rounded-xl p-4 flex items-center justify-between cursor-pointer transition-all ${
+                    className={`border rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-all ${
                       paymentMethod === "vnpay"
                         ? "border-[#0045cc] bg-[#eff4ff]/60 ring-2 ring-[#0045cc]/15"
                         : "border-[#c3c5d9]/30 bg-white hover:bg-neutral-50"
@@ -957,7 +1179,7 @@ export function CheckoutView() {
                   {/* COD */}
                   <label
                     onClick={() => setPaymentMethod("cod")}
-                    className={`border rounded-xl p-4 flex items-center justify-between cursor-pointer transition-all ${
+                    className={`border rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-all ${
                       paymentMethod === "cod"
                         ? "border-[#0045cc] bg-[#eff4ff]/60 ring-2 ring-[#0045cc]/15"
                         : "border-[#c3c5d9]/30 bg-white hover:bg-neutral-50"
@@ -987,74 +1209,46 @@ export function CheckoutView() {
 
             {/* Right Column (4 cols Sticky): Vouchers & Final Checkout Order Summary */}
             <div className="lg:col-span-4 flex flex-col gap-4 lg:sticky lg:top-28">
-              {/* Vouchers & Promos */}
-              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-5 flex flex-col gap-3.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#0b1c30]">
-                    <Tag className="w-4 h-4 text-[#0045cc]" />
-                    <span>TechHub Voucher</span>
-                  </div>
-                  {selectedVoucher && (
-                    <button
-                      type="button"
-                      onClick={() => setIsVoucherModalOpen(true)}
-                      className="text-xs font-semibold text-[#0045cc] hover:underline cursor-pointer"
-                    >
-                      Đổi mã
-                    </button>
-                  )}
-                </div>
-
-                {selectedVoucher ? (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-2">
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <div className="flex items-center gap-1.5 font-bold">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span className="font-mono">{selectedVoucher.code}</span>
-                      </div>
-                      <span className="text-[11px] text-emerald-700 truncate">
-                        {selectedVoucher.name} (-{formatPrice(discountAmount)})
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedVoucher(null)}
-                      className="text-xs font-semibold text-rose-600 hover:text-rose-800 hover:underline cursor-pointer shrink-0"
-                    >
-                      Bỏ chọn
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsVoucherModalOpen(true)}
-                    className="w-full p-3 rounded-xl border border-dashed border-[#0045cc]/40 bg-[#eff4ff]/40 hover:bg-[#eff4ff] transition-all flex items-center justify-between text-left cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-[#0045cc]">
-                        {platformVouchers.filter((v) => v.isEligible).length > 0
-                          ? `Chọn voucher (${
-                              platformVouchers.filter((v) => v.isEligible).length
-                            } mã khả dụng)`
-                          : "Chọn hoặc nhập mã giảm giá"}
-                      </span>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-[#0045cc] group-hover:translate-x-0.5 transition-transform shrink-0" />
-                  </button>
-                )}
-              </div>
+              {/* Unified voucher input: platform and shop codes share one field */}
+              <UnifiedVoucherSection
+                platformVouchers={platformVouchers}
+                shopGroups={shopVoucherGroups}
+                selectedPlatformVouchers={selectedPlatformVouchers}
+                selectedShopVouchers={selectedShopVouchers}
+                totalProductAmount={totalProductAmount}
+                onApplyPlatformVoucher={(appliesTo, voucher) => {
+                  setSelectedPlatformVouchers((prev) => {
+                    const others = prev.filter(
+                      (item) => item.appliesTo !== appliesTo
+                    );
+                    return voucher ? [...others, voucher] : others;
+                  });
+                }}
+                onApplyShopVoucher={(shopId, appliesTo, voucher) => {
+                  setSelectedShopVouchers((prev) => {
+                    const current = prev[shopId] ?? [];
+                    const others = current.filter(
+                      (item) => item.appliesTo !== appliesTo
+                    );
+                    return {
+                      ...prev,
+                      [shopId]: voucher ? [...others, voucher] : others,
+                    };
+                  });
+                }}
+              />
 
               {/* Order Summary Card */}
-              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-6 flex flex-col gap-4">
+              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-4 sm:p-6 flex flex-col gap-4">
                 <h3 className="font-bold text-base text-[#0b1c30] border-b border-[#c3c5d9]/20 pb-3">
                   Tóm tắt đơn hàng
                 </h3>
 
                 <div className="flex flex-col gap-2.5 text-xs">
                   <div className="flex items-center justify-between text-[#434656]">
-                    <span>Tạm tính ({selectedItems.length} sản phẩm):</span>
+                    <span>Tạm tính ({totalSelectedItems} sản phẩm):</span>
                     <span className="font-mono font-bold text-[#0b1c30]">
-                      {formatPrice(selectedSubtotal)}
+                      {formatPrice(totalProductAmount)}
                     </span>
                   </div>
 
@@ -1066,17 +1260,17 @@ export function CheckoutView() {
                   </div>
                   {shippingDiscount > 0 && (
                     <div className="flex items-center justify-between text-emerald-600">
-                      <span>Giảm giá Freeship:</span>
+                      <span>Giảm giá vận chuyển:</span>
                       <span className="font-mono font-bold">
                         -{formatPrice(shippingDiscount)}
                       </span>
                     </div>
                   )}
-                  {discountAmount > 0 && (
+                  {productDiscount > 0 && (
                     <div className="flex items-center justify-between text-[#006b5b]">
-                      <span>Giảm giá Voucher:</span>
+                      <span>Giảm giá sản phẩm:</span>
                       <span className="font-mono font-bold">
-                        -{formatPrice(discountAmount)}
+                        -{formatPrice(productDiscount)}
                       </span>
                     </div>
                   )}
@@ -1089,9 +1283,6 @@ export function CheckoutView() {
                     <span className="text-xs font-medium text-[#434656]">
                       Tổng tiền thanh toán:
                     </span>
-                    <span className="text-[11px] text-[#006b5b] font-semibold">
-                      (Đã gồm VAT)
-                    </span>
                   </div>
                   <div className="flex items-center gap-2 font-heading text-2xl sm:text-3xl font-bold text-[#0045cc] tracking-tight">
                     <span>{formatPrice(grandTotal)}</span>
@@ -1099,6 +1290,14 @@ export function CheckoutView() {
                       <Loader2 className="w-4 h-4 animate-spin text-[#0045cc]" />
                     )}
                   </div>
+                  {totalSavedAmount > 0 && (
+                    <div className="flex items-center justify-between text-xs text-[#006b5b] font-medium mt-1">
+                      <span>Tổng tiết kiệm:</span>
+                      <span className="font-mono font-bold">
+                        {formatPrice(totalSavedAmount)}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <button
@@ -1118,28 +1317,12 @@ export function CheckoutView() {
                     </>
                   )}
                 </button>
-
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#737688] pt-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Bảo vệ quyền lợi người mua TechHub 30 ngày</span>
-                </div>
               </div>
             </div>
           </form>
           </div>
         )}
       </div>
-
-      {/* Voucher Selection Modal */}
-      <VoucherSelectModal
-        isOpen={isVoucherModalOpen}
-        onClose={() => setIsVoucherModalOpen(false)}
-        vouchers={platformVouchers}
-        isLoading={isLoadingVouchers}
-        selectedVoucher={selectedVoucher}
-        onApplyVoucher={(v) => setSelectedVoucher(v)}
-        orderAmount={selectedSubtotal}
-      />
     </div>
   );
 }

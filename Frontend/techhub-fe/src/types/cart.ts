@@ -1,7 +1,7 @@
 import { ShopStatus } from "./enums";
 
 export interface CartCountResponse {
-  totalQuantity: number;
+  totalItemTypes: number;
 }
 
 export interface CartItemResponse {
@@ -49,19 +49,71 @@ export interface UpdateCartItemRequest {
   quantity: number;
 }
 
+export interface RecentCartItemResponse {
+  id: string;
+  productId: string;
+  productName: string;
+  productSlug: string;
+  variantId: string;
+  variantName: string;
+  price: number;
+  quantity: number;
+  imageUrl?: string | null;
+}
+
+export interface RecentCartResponse {
+  totalItemTypes: number;
+  remainingCount: number;
+  items: RecentCartItemResponse[];
+}
+
 export interface CartPreviewRequest {
   selectedCartItemIds: string[];
   shopVoucherIds?: string[];
   platformVoucherId?: string | null;
+  platformShippingVoucherId?: string | null;
+}
+
+export interface AppliedVoucherPreviewResponse {
+  voucherId: string;
+  code: string;
+  name: string;
+  discountAmount: number;
+}
+
+export interface CartItemPreviewResponse {
+  cartItemId: string;
+  productVariantId: string;
+  productName: string;
+  variantName: string;
+  imageUrl?: string | null;
+  originalPrice: number;
+  quantity: number;
+  originalSubtotal: number;
+  itemDiscountAmount: number;
+  discountedUnitPrice: number;
+  finalItemSubtotal: number;
 }
 
 export interface ShopCartPreviewGroupResponse {
   shopId: string;
   shopName: string;
-  subtotalAmount: number;
+  shopSubtotal?: number;
   shippingFee?: number;
-  discountAmount: number;
-  finalAmount: number;
+  shopProductDiscount?: number;
+  shopShippingDiscount?: number;
+  allocatedPlatformProductDiscount?: number;
+  allocatedPlatformShippingDiscount?: number;
+  finalShippingFee?: number;
+  shopDiscountAmount?: number;
+  shopFinalAmount?: number;
+  appliedShopVoucher?: AppliedVoucherPreviewResponse | null;
+  appliedShopVouchers?: AppliedVoucherPreviewResponse[];
+  items?: CartItemPreviewResponse[];
+  // Legacy fields kept optional for backward compatibility
+  subtotalAmount?: number;
+  discountAmount?: number;
+  finalAmount?: number;
   selectedItemsCount?: number;
 }
 

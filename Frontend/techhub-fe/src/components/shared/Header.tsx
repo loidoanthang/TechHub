@@ -7,7 +7,6 @@ import Image from "next/image";
 import {
   Search,
   Heart,
-  ShoppingBag,
   Globe,
   ChevronDown,
   Truck,
@@ -19,7 +18,7 @@ import {
   Store,
   ShieldCheck,
 } from "lucide-react";
-import { useCart } from "@/features/cart/context/CartContext";
+import { CartHoverMenu } from "@/features/cart/components/CartHoverMenu";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useWishlistIdsQuery } from "@/features/account/api/wishlistApi";
 import { ROUTES } from "@/lib/constants";
@@ -28,7 +27,6 @@ import { HeaderSearchBar } from "./HeaderSearchBar";
 import { NotificationBell } from "@/features/notifications/components";
 
 export function Header() {
-  const { toggleCart, totalCount } = useCart();
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const { data: wishlistData } = useWishlistIdsQuery();
   const wishlistCount = isAuthenticated ? (wishlistData?.totalCount || 0) : 0;
@@ -156,19 +154,7 @@ export function Header() {
               )}
             </Link>
 
-            <button
-              type="button"
-              onClick={toggleCart}
-              className="relative p-2 rounded-lg hover:bg-[#dce9ff] transition-colors text-[#434656] hover:text-[#0b1c30] min-w-[36px] min-h-[36px] flex items-center justify-center"
-              aria-label="Giỏ hàng"
-            >
-              <ShoppingBag className="w-5 h-5" />
-              {totalCount > 0 && (
-                <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 bg-[#0045cc] text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-                  {totalCount}
-                </span>
-              )}
-            </button>
+            <CartHoverMenu />
 
             {/* Mobile User Avatar / Login */}
             {isLoading ? (
@@ -303,19 +289,7 @@ export function Header() {
               )}
             </Link>
 
-            <button
-              type="button"
-              onClick={toggleCart}
-              className="relative p-2 rounded-lg hover:bg-[#dce9ff] transition-colors text-[#434656] hover:text-[#0b1c30]"
-              aria-label="Giỏ hàng"
-            >
-              <ShoppingBag className="w-5 h-5" />
-              {totalCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 bg-[#0045cc] text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                  {totalCount}
-                </span>
-              )}
-            </button>
+            <CartHoverMenu />
           </div>
 
           {/* User Profile Tile or Login/Register buttons */}

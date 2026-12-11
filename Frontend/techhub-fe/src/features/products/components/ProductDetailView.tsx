@@ -136,7 +136,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     };
   }, [highlightReviewId]);
 
-  const { openCart, addToCart, isAddingToCart } = useCart();
+  const { addToCart, isAddingToCart } = useCart();
   const { user, isAuthenticated } = useAuth();
   const { openChatWithSeller } = useChat();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -428,7 +428,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         description: `${product.title}${variantDesc ? ` • ${variantDesc}` : ""} (x${quantity})`,
         action: {
           label: "Xem giỏ",
-          onClick: () => openCart(),
+          onClick: () => router.push(ROUTES.CART),
         },
         duration: 5000,
       });
@@ -469,15 +469,18 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       const matchedItem = cartRes.data.shops
         .flatMap((shop) => shop.items)
         .find((item) => item.variantId === activeVariant.id);
-      if (matchedItem) {
-        saveSelectedCartItemIds([matchedItem.id]);
+      if (!matchedItem) {
+        toast.error("Không tìm thấy sản phẩm vừa thêm trong giỏ hàng. Vui lòng thử lại.");
+        return;
       }
-      router.push(ROUTES.CHECKOUT);
+      saveSelectedCartItemIds([matchedItem.id]);
+      router.push(`${ROUTES.CHECKOUT}?buyNow=${encodeURIComponent(matchedItem.id)}`);
     } catch (err: unknown) {
       const msg = isBuyerSuspendedError(err)
         ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
         : getApiErrorMessage(err, "Không thể tiến hành mua ngay. Vui lòng thử lại.");
       toast.error(msg);
+    } finally {
       setIsBuyNowPending(false);
     }
   };
