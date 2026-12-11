@@ -143,7 +143,7 @@ export function CartView() {
         .map((item) => item.id)
     );
     const validSaved = savedIds.filter((id) => availableIds.has(id));
-    setSelectedIds(validSaved.length > 0 ? validSaved : Array.from(availableIds));
+    setSelectedIds(validSaved);
     setHasInitialized(true);
   }, [items, hasInitialized]);
 
@@ -347,32 +347,6 @@ export function CartView() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-28 lg:pb-12">
-      {/* Stepper */}
-      <nav aria-label="Tiến trình mua hàng" className="mb-6 sm:mb-8">
-        <ol className="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm font-medium">
-          <li className="flex items-center gap-2 text-[#0045cc] font-semibold">
-            <span className="w-6 h-6 rounded-full bg-[#0045cc] text-white flex items-center justify-center text-xs font-bold">
-              1
-            </span>
-            <span>Giỏ hàng</span>
-          </li>
-          <span className="text-[#c5c7d3]">/</span>
-          <li className="flex items-center gap-2 text-[#737688]">
-            <span className="w-6 h-6 rounded-full bg-[#eff4ff] text-[#737688] flex items-center justify-center text-xs font-semibold">
-              2
-            </span>
-            <span>Thanh toán</span>
-          </li>
-          <span className="text-[#c5c7d3]">/</span>
-          <li className="flex items-center gap-2 text-[#737688]">
-            <span className="w-6 h-6 rounded-full bg-[#eff4ff] text-[#737688] flex items-center justify-center text-xs font-semibold">
-              3
-            </span>
-            <span>Hoàn tất</span>
-          </li>
-        </ol>
-      </nav>
-
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl sm:text-3xl font-bold text-[#0b1c30] tracking-tight font-[family-name:var(--font-heading)]">
           Giỏ hàng của bạn
@@ -494,19 +468,38 @@ export function CartView() {
                               className="mt-1 sm:mt-0 w-4 h-4 rounded border-[#c5c7d3] text-[#0045cc] focus:ring-[#0045cc] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                             />
 
-                            <ProductThumbnail
-                              src={item.imageUrl}
-                              alt={item.title}
-                              className="w-20 h-20 rounded-xl border border-[#eff4ff] shrink-0"
-                            />
+                            {item.productSlug ? (
+                              <Link
+                                href={`/products/${item.productSlug}`}
+                                className="shrink-0"
+                              >
+                                <ProductThumbnail
+                                  src={item.imageUrl}
+                                  alt={item.title}
+                                  className="w-20 h-20 rounded-xl border border-[#eff4ff]"
+                                />
+                              </Link>
+                            ) : (
+                              <ProductThumbnail
+                                src={item.imageUrl}
+                                alt={item.title}
+                                className="w-20 h-20 rounded-xl border border-[#eff4ff] shrink-0"
+                              />
+                            )}
 
                             <div className="flex-1 min-w-0">
-                              <Link
-                                href={`/products/${item.productId || item.id}`}
-                                className="text-sm font-semibold text-[#0b1c30] hover:text-[#0045cc] line-clamp-2 transition-colors"
-                              >
-                                {item.title}
-                              </Link>
+                              {item.productSlug ? (
+                                <Link
+                                  href={`/products/${item.productSlug}`}
+                                  className="text-sm font-semibold text-[#0b1c30] hover:text-[#0045cc] line-clamp-2 transition-colors"
+                                >
+                                  {item.title}
+                                </Link>
+                              ) : (
+                                <span className="text-sm font-semibold text-[#0b1c30] line-clamp-2">
+                                  {item.title}
+                                </span>
+                              )}
                               {item.specs && (
                                 <p className="text-xs text-[#737688] mt-1 line-clamp-1">
                                   {item.specs}

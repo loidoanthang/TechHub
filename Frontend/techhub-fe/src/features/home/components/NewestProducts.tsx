@@ -6,7 +6,7 @@ import { useProductsQuery } from "@/features/products/hooks/useProductQueries";
 import { mapProductSummaryToProduct } from "@/features/products/utils/productMapper";
 import { ArrowRight, AlertCircle, RotateCw } from "lucide-react";
 
-export function RecommendedProducts() {
+export function NewestProducts() {
   const { data: serverPage, isLoading, isError, refetch } = useProductsQuery({
     size: 8,
     sortBy: "newest",
@@ -20,7 +20,7 @@ export function RecommendedProducts() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between my-6 sm:mb-8 gap-3 sm:gap-4">
         <div>
           <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-[#0b1c30] tracking-tight font-[family-name:var(--font-heading)]">
-            Gợi ý dành cho bạn
+            Khám phá sản phẩm mới
           </h2>
         </div>
         <Link
@@ -49,7 +49,7 @@ export function RecommendedProducts() {
         <div className="rounded-xl bg-white border border-slate-200 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 text-xs text-[#434656]">
             <AlertCircle className="w-5 h-5 text-[#ba1a1a] shrink-0" />
-            <span>Không thể tải danh sách sản phẩm gợi ý lúc này.</span>
+            <span>Không thể tải danh sách sản phẩm mới lúc này.</span>
           </div>
           <button
             type="button"
@@ -62,7 +62,7 @@ export function RecommendedProducts() {
         </div>
       ) : !hasServerProducts ? (
         <div className="rounded-xl bg-white border border-slate-200 p-8 text-center flex flex-col items-center gap-3">
-          <p className="text-sm text-[#434656]">Hiện chưa có sản phẩm gợi ý nào.</p>
+          <p className="text-sm text-[#434656]">Hiện chưa có sản phẩm mới nào.</p>
           <Link
             href="/products"
             className="text-xs font-bold text-[#0045cc] hover:underline inline-flex items-center gap-1"

@@ -331,7 +331,7 @@ export function CheckoutView() {
     previewData?.totalSelectedItems ?? selectedItems.length;
 
   // Query platform vouchers from Backend
-  const { data: platformVouchers = [] } = usePlatformVouchersQuery({
+  const { data: platformVouchers = [], isLoading: isPlatformVouchersLoading } = usePlatformVouchersQuery({
     orderAmount: totalProductAmount,
     shippingFee: totalShippingFee,
   });
@@ -380,8 +380,14 @@ export function CheckoutView() {
       return;
     }
 
-    if (hasPlatformNeed && platformVouchers.length === 0) return;
-    if (hasShopNeed && shopVoucherQueries.some((q) => q.isLoading)) return;
+    if (hasPlatformNeed && isPlatformVouchersLoading) return;
+    if (
+      hasShopNeed &&
+      (shopVoucherGroups.length === 0 ||
+        shopVoucherQueries.some((q) => q.isLoading))
+    ) {
+      return;
+    }
 
     if (hasPlatformNeed) {
       const matchedPlatform = platformVouchers.filter(
@@ -792,17 +798,39 @@ export function CheckoutView() {
                             }`}
                           >
                             <div className="flex items-center gap-3">
-                              <ProductThumbnail
-                                src={item.imageUrl}
-                                alt={item.title}
-                                sizeClassName="w-20 h-20"
-                              />
+                              {item.productSlug ? (
+                                <Link
+                                  href={`/products/${item.productSlug}`}
+                                  className="shrink-0"
+                                >
+                                  <ProductThumbnail
+                                    src={item.imageUrl}
+                                    alt={item.title}
+                                    sizeClassName="w-20 h-20"
+                                  />
+                                </Link>
+                              ) : (
+                                <ProductThumbnail
+                                  src={item.imageUrl}
+                                  alt={item.title}
+                                  sizeClassName="w-20 h-20"
+                                />
+                              )}
                             </div>
 
                             <div className="flex-1 min-w-0 flex flex-col gap-1">
-                              <h3 className="text-sm font-bold text-[#0b1c30] line-clamp-2 leading-snug hover:text-[#0045cc] transition-colors cursor-pointer">
-                                {item.title}
-                              </h3>
+                              {item.productSlug ? (
+                                <Link
+                                  href={`/products/${item.productSlug}`}
+                                  className="text-sm font-bold text-[#0b1c30] line-clamp-2 leading-snug hover:text-[#0045cc] transition-colors"
+                                >
+                                  {item.title}
+                                </Link>
+                              ) : (
+                                <h3 className="text-sm font-bold text-[#0b1c30] line-clamp-2 leading-snug">
+                                  {item.title}
+                                </h3>
+                              )}
                               <div className="text-xs text-[#737688]">
                                 Phân loại:{" "}
                                 <span className="text-[#434656] font-medium">

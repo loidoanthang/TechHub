@@ -1,5 +1,5 @@
 export { HeroBento } from "./HeroBento";
 export { CategoryGrid } from "./CategoryGrid";
 export { FlashDeals } from "./FlashDeals";
-export { RecommendedProducts } from "./RecommendedProducts";
+export { NewestProducts } from "./NewestProducts";
 export { TopSellingProducts } from "./TopSellingProducts";

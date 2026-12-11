@@ -155,14 +155,7 @@ export function CartHoverMenu() {
             )}
 
             {isAuthenticated && (
-              <div className="border-t border-[#eff4ff] p-3 flex items-center justify-between gap-2">
-                {(data?.remainingCount ?? 0) > 0 ? (
-                  <span className="text-[11px] font-medium text-[#737688] truncate">
-                    {data?.remainingCount} Thêm Hàng Vào Giỏ
-                  </span>
-                ) : (
-                  <span />
-                )}
+              <div className="border-t border-[#eff4ff] p-3 flex items-end justify-end gap-2">
                 <button
                   type="button"
                   onClick={handleNavigateToCart}

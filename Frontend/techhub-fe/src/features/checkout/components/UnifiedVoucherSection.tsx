@@ -52,14 +52,14 @@ export function UnifiedVoucherSection({
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const options: UnifiedVoucherOption[] = [
-    ...platformVouchers.map((voucher) => ({
+    ...(Array.isArray(platformVouchers) ? platformVouchers : []).map((voucher) => ({
       ...voucher,
       type: voucher.type ?? ("PLATFORM" as const),
       scopeLabel: "Toàn sàn",
       applyOrderAmount: totalProductAmount,
     })),
     ...shopGroups.flatMap((group) =>
-      group.vouchers.map((voucher) => ({
+      (Array.isArray(group.vouchers) ? group.vouchers : []).map((voucher) => ({
         ...voucher,
         type: "SHOP" as const,
         shopId: group.shopId,

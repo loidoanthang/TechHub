@@ -113,6 +113,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         unavailableReason: item.unavailableReason,
         variantId: item.variantId,
         productId: item.productId,
+        productSlug: item.productSlug,
       }))
     );
   }, [cartQuery.data]);
@@ -125,13 +126,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const totalCount = useMemo(() => {
     if (items.length > 0) {
-      return items.reduce((sum, item) => sum + item.quantity, 0);
+      return items.length;
     }
-    if (isAuthenticated && typeof cartQuery.data?.totalQuantity === "number") {
-      return cartQuery.data.totalQuantity;
+    if (isAuthenticated && typeof cartQuery.data?.totalItemTypes === "number") {
+      return cartQuery.data.totalItemTypes;
     }
     return 0;
-  }, [isAuthenticated, cartCountQuery.data, cartQuery.data, items]);
+  }, [isAuthenticated, cartQuery.data, items]);
 
   const subtotal = useMemo(() => {
     return items.reduce((sum, item) => sum + item.price * item.quantity, 0);

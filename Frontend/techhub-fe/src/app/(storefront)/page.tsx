@@ -3,7 +3,7 @@ import {
   CategoryGrid,
   FlashDeals,
   TopSellingProducts,
-  RecommendedProducts,
+  NewestProducts,
 } from "@/features/home/components";
 
 export default function HomePage() {
@@ -13,7 +13,7 @@ export default function HomePage() {
       <CategoryGrid />
       {/* <FlashDeals /> */}
       <TopSellingProducts />
-      <RecommendedProducts />
+      <NewestProducts />
     </div>
   );
 }

@@ -146,4 +146,5 @@ export interface CartItem {
   unavailableReason?: string | null;
   variantId?: string;
   productId?: string;
+  productSlug?: string;
 }
