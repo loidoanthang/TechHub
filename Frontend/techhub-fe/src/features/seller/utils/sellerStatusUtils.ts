@@ -55,8 +55,6 @@ export function getVoucherStatusMeta(status: VoucherStatus): StatusMeta {
       return { label: "Sắp diễn ra", dotClass: "bg-[#0045cc]" };
     case "EXPIRED":
       return { label: "Đã kết thúc", dotClass: "bg-slate-400" };
-    case "DISABLED":
-      return { label: "Đã tạm dừng", dotClass: "bg-amber-500" };
     default:
       return { label: status, dotClass: "bg-slate-400" };
   }

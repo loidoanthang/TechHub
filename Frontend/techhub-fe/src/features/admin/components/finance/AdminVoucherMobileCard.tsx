@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Ticket, Copy, Check, Edit, Trash2 } from "lucide-react";
+import { Ticket, Copy, Check, Edit, StopCircle, Trash2 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { StatusChip } from "@/components/shared";
 import {
@@ -14,16 +14,14 @@ interface AdminVoucherMobileCardProps {
   voucher: AdminVoucherResponse;
   onEdit: (voucher: AdminVoucherResponse) => void;
   onDelete: (voucher: AdminVoucherResponse) => void;
-  onToggleStatus: (voucher: AdminVoucherResponse) => void;
-  isUpdatingStatus?: boolean;
+  onEndVoucher: (voucher: AdminVoucherResponse) => void;
 }
 
 export function AdminVoucherMobileCard({
   voucher,
   onEdit,
   onDelete,
-  onToggleStatus,
-  isUpdatingStatus = false,
+  onEndVoucher,
 }: AdminVoucherMobileCardProps) {
   const [copied, setCopied] = useState(false);
 
@@ -35,7 +33,7 @@ export function AdminVoucherMobileCard({
   };
 
   const isPlatform = voucher.type === "PLATFORM";
-  const statusMeta = getAdminVoucherStatusMeta(voucher.status, voucher.isActive);
+  const statusMeta = getAdminVoucherStatusMeta(voucher.status);
 
   return (
     <div className="p-3.5 space-y-2.5 bg-white">
@@ -66,8 +64,6 @@ export function AdminVoucherMobileCard({
           label={statusMeta.label}
           dotClassName={statusMeta.dotClass}
           size="xs"
-          disabled={!isPlatform || isUpdatingStatus}
-          onClick={() => onToggleStatus(voucher)}
           className={isPlatform ? undefined : "opacity-80"}
         />
       </div>
@@ -116,24 +112,38 @@ export function AdminVoucherMobileCard({
       </div>
 
       {/* 4. Actions for PLATFORM vouchers */}
-      {isPlatform && (
+      {isPlatform && voucher.status !== "EXPIRED" && (
         <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100 text-xs">
           <button
             type="button"
             onClick={() => onEdit(voucher)}
-            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#0045cc] hover:bg-blue-50 transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#0045cc] hover:bg-blue-50 transition-colors"
             title="Chỉnh sửa voucher"
           >
             <Edit className="w-3.5 h-3.5" />
+            <span>Sửa</span>
           </button>
-          <button
-            type="button"
-            onClick={() => onDelete(voucher)}
-            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-            title="Xóa voucher"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
+          {voucher.status === "ONGOING" && (
+            <button
+              type="button"
+              onClick={() => onEndVoucher(voucher)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors"
+              title="Kết thúc ngay"
+            >
+              <StopCircle className="w-3.5 h-3.5" />
+              <span>Kết thúc</span>
+            </button>
+          )}
+          {voucher.status === "UPCOMING" && (
+            <button
+              type="button"
+              onClick={() => onDelete(voucher)}
+              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+              title="Xóa voucher"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       )}
     </div>

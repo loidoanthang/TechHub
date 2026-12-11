@@ -30,8 +30,6 @@ export interface AdminVoucherResponse {
   usedCount: number;
   startDate: string;
   endDate: string;
-  isActive: boolean;
-  isDeleted: boolean;
   status: VoucherStatus;
   createdAt: string;
 }
@@ -60,7 +58,6 @@ export interface AdminVoucherDetailResponse {
   subsidyNote: string;
   startDate: string;
   endDate: string;
-  isActive: boolean;
   status: VoucherStatus;
   createdAt: string;
   updatedAt: string;
@@ -90,10 +87,6 @@ export interface UpdatePlatformVoucherRequest {
   usageLimitPerUser: number;
   startDate?: string;
   endDate: string;
-}
-
-export interface UpdatePlatformVoucherStatusRequest {
-  isActive: boolean;
 }
 
 export interface AdminVouchersQueryParams {

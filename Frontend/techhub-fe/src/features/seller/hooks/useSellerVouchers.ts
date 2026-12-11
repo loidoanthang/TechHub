@@ -4,7 +4,6 @@ import type {
   SellerVoucherQueryParams,
   CreateShopVoucherRequest,
   UpdateShopVoucherRequest,
-  UpdateShopVoucherStatusRequest,
 } from "@/types/sellerVoucher";
 
 export const SELLER_VOUCHER_KEYS = {
@@ -78,18 +77,12 @@ export function useUpdateVoucherMutation() {
 }
 
 /**
- * Hook cập nhật trạng thái bật/tắt voucher
+ * End an ongoing shop voucher immediately
  */
-export function useUpdateVoucherStatusMutation() {
+export function useEndVoucherMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      id,
-      data,
-    }: {
-      id: string;
-      data: UpdateShopVoucherStatusRequest;
-    }) => sellerVoucherApi.updateVoucherStatus(id, data),
+    mutationFn: (id: string) => sellerVoucherApi.endVoucher(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SELLER_VOUCHER_KEYS.all });
     },

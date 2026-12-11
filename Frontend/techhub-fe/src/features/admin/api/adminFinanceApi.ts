@@ -17,7 +17,6 @@ import type {
   ShippingSimulationResponse,
   UpdatePlatformPolicyRequest,
   UpdatePlatformVoucherRequest,
-  UpdatePlatformVoucherStatusRequest,
 } from "@/types/adminFinance";
 
 export const adminFinanceApi = {
@@ -49,11 +48,8 @@ export const adminFinanceApi = {
     return apiClient.put(ENDPOINTS.ADMIN.VOUCHER_DETAIL(id), data);
   },
 
-  updatePlatformVoucherStatus: (
-    id: string,
-    data: UpdatePlatformVoucherStatusRequest
-  ): Promise<ApiResponse<AdminVoucherDetailResponse>> => {
-    return apiClient.patch(ENDPOINTS.ADMIN.VOUCHER_STATUS(id), data);
+  endPlatformVoucher: (id: string): Promise<ApiResponse<AdminVoucherDetailResponse>> => {
+    return apiClient.patch(ENDPOINTS.ADMIN.VOUCHER_END(id));
   },
 
   deletePlatformVoucher: (id: string): Promise<ApiResponse<void>> => {

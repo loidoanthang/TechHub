@@ -30,6 +30,8 @@ import {
 import { ProductCard, UserAvatar, ImageLightboxModal } from "@/components/shared";
 import { Pagination } from "@/components/shared/Pagination";
 import { useCart } from "@/features/cart/context/CartContext";
+import { cartApi } from "@/features/cart/api/cartApi";
+import { saveSelectedCartItemIds } from "@/features/cart/utils/cartSelectionStorage";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useChat } from "@/features/chat";
 import { useToggleWishlist } from "@/features/account/api/wishlistApi";
@@ -463,6 +465,13 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         storeName: product.merchant.name,
         storeId: product.merchant.id,
       });
+      const cartRes = await cartApi.getCart();
+      const matchedItem = cartRes.data.shops
+        .flatMap((shop) => shop.items)
+        .find((item) => item.variantId === activeVariant.id);
+      if (matchedItem) {
+        saveSelectedCartItemIds([matchedItem.id]);
+      }
       router.push(ROUTES.CHECKOUT);
     } catch (err: unknown) {
       const msg = isBuyerSuspendedError(err)

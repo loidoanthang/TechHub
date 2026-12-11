@@ -16,8 +16,7 @@ interface SellerVouchersTableProps {
   onPageChange: (newPage: number) => void;
   onEdit: (voucher: ShopVoucherResponse) => void;
   onDelete: (voucher: ShopVoucherResponse) => void;
-  onToggleStatus: (voucher: ShopVoucherResponse) => void;
-  updatingVoucherId?: string | null;
+  onEndVoucher: (voucher: ShopVoucherResponse) => void;
   onOpenCreateModal: () => void;
 }
 
@@ -31,8 +30,7 @@ export function SellerVouchersTable({
   onPageChange,
   onEdit,
   onDelete,
-  onToggleStatus,
-  updatingVoucherId,
+  onEndVoucher,
   onOpenCreateModal,
 }: SellerVouchersTableProps) {
   if (isLoading) {
@@ -81,8 +79,7 @@ export function SellerVouchersTable({
             voucher={voucher}
             onEdit={onEdit}
             onDelete={onDelete}
-            onToggleStatus={onToggleStatus}
-            isUpdatingStatus={updatingVoucherId === voucher.id}
+            onEndVoucher={onEndVoucher}
           />
         ))}
       </div>
@@ -97,8 +94,7 @@ export function SellerVouchersTable({
               <th className="py-2.5 px-2 w-[11%] text-center">Phạm vi</th>
               <th className="py-2.5 px-2 w-[12%] text-center">Lượt dùng</th>
               <th className="py-2.5 px-2 w-[17%] text-left">Thời hạn & Trạng thái</th>
-              <th className="py-2.5 px-1 w-[6%] text-center">Kích hoạt</th>
-              <th className="py-2.5 px-3 w-[10%] text-right">Thao tác</th>
+              <th className="py-2.5 px-3 w-[16%] text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -108,8 +104,7 @@ export function SellerVouchersTable({
                 voucher={voucher}
                 onEdit={onEdit}
                 onDelete={onDelete}
-                onToggleStatus={onToggleStatus}
-                isUpdatingStatus={updatingVoucherId === voucher.id}
+                onEndVoucher={onEndVoucher}
               />
             ))}
           </tbody>

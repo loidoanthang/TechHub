@@ -6,7 +6,7 @@ import { useSellerShopQuery } from "../../hooks/useSellerQueries";
 import { toast } from "@/lib/toast";
 import {
   useSellerVouchersQuery,
-  useUpdateVoucherStatusMutation,
+  useEndVoucherMutation,
   useDeleteVoucherMutation,
 } from "@/features/seller/hooks/useSellerVouchers";
 import type {
@@ -20,7 +20,7 @@ import { SellerVouchersHeader } from "./SellerVouchersHeader";
 import { SellerVoucherTabs } from "./SellerVoucherTabs";
 import { SellerVouchersTable } from "./SellerVouchersTable";
 import { VoucherFormModal } from "./VoucherFormModal";
-import { VoucherDeleteConfirmModal } from "./VoucherDeleteConfirmModal";
+import { VoucherConfirmModal } from "./VoucherDeleteConfirmModal";
 
 export function SellerVouchersView() {
   // Query Filters & State
@@ -81,22 +81,21 @@ export function SellerVouchersView() {
       ongoing: allVouchers.filter((v) => v.status === "ONGOING").length,
       upcoming: allVouchers.filter((v) => v.status === "UPCOMING").length,
       expired: allVouchers.filter((v) => v.status === "EXPIRED").length,
-      disabled: allVouchers.filter((v) => v.status === "DISABLED").length,
     };
   }, [allVouchers]);
 
   // Mutations
-  const updateStatusMutation = useUpdateVoucherStatusMutation();
+  const endVoucherMutation = useEndVoucherMutation();
   const deleteMutation = useDeleteVoucherMutation();
-  const [updatingVoucherId, setUpdatingVoucherId] = useState<string | null>(null);
 
   // Modal States
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [editingVoucher, setEditingVoucher] = useState<ShopVoucherDetailResponse | null>(null);
 
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [deletingVoucher, setDeletingVoucher] = useState<ShopVoucherResponse | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{
+    type: "delete" | "end";
+    voucher: ShopVoucherResponse;
+  } | null>(null);
 
   // Handlers
   const handleOpenCreateModal = () => {
@@ -109,38 +108,32 @@ export function SellerVouchersView() {
     setIsFormModalOpen(true);
   };
 
-  const handleToggleStatus = async (voucher: ShopVoucherResponse) => {
-    setUpdatingVoucherId(voucher.id);
-    try {
-      await updateStatusMutation.mutateAsync({
-        id: voucher.id,
-        data: { isActive: !voucher.isActive },
-      });
-    } catch (err) {
-      console.error("Toggle voucher status error:", err);
-      toast.error("Không thể cập nhật trạng thái mã giảm giá.");
-    } finally {
-      setUpdatingVoucherId(null);
-    }
+  const handleOpenEndModal = (voucher: ShopVoucherResponse) => {
+    setConfirmAction({ type: "end", voucher });
   };
 
   const handleOpenDeleteModal = (voucher: ShopVoucherResponse) => {
-    setDeletingVoucher(voucher);
-    setIsDeleteModalOpen(true);
+    setConfirmAction({ type: "delete", voucher });
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deletingVoucher) return;
-    setIsDeleting(true);
+  const handleConfirmAction = async () => {
+    if (!confirmAction) return;
+    const { type, voucher } = confirmAction;
     try {
-      await deleteMutation.mutateAsync(deletingVoucher.id);
-      setIsDeleteModalOpen(false);
-      setDeletingVoucher(null);
+      if (type === "end") {
+        await endVoucherMutation.mutateAsync(voucher.id);
+        toast.success("Đã kết thúc mã giảm giá.");
+      } else {
+        await deleteMutation.mutateAsync(voucher.id);
+      }
+      setConfirmAction(null);
     } catch (err) {
-      console.error("Delete voucher error:", err);
-      toast.error("Không thể xóa mã giảm giá. Vui lòng thử lại.");
-    } finally {
-      setIsDeleting(false);
+      console.error(`${type} voucher error:`, err);
+      toast.error(
+        type === "end"
+          ? "Không thể kết thúc mã giảm giá. Vui lòng thử lại."
+          : "Không thể xóa mã giảm giá. Vui lòng thử lại."
+      );
     }
   };
 
@@ -199,8 +192,7 @@ export function SellerVouchersView() {
         onPageChange={setPage}
         onEdit={handleEditVoucher}
         onDelete={handleOpenDeleteModal}
-        onToggleStatus={handleToggleStatus}
-        updatingVoucherId={updatingVoucherId}
+        onEndVoucher={handleOpenEndModal}
         onOpenCreateModal={handleOpenCreateModal}
       />
 
@@ -215,17 +207,15 @@ export function SellerVouchersView() {
         shopName={sellerShop?.name || "Cửa hàng của bạn"}
       />
 
-      {/* 5. Voucher Delete Confirmation Modal */}
-      <VoucherDeleteConfirmModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => {
-          setIsDeleteModalOpen(false);
-          setDeletingVoucher(null);
-        }}
-        onConfirm={handleConfirmDelete}
-        voucherCode={deletingVoucher?.code}
-        voucherName={deletingVoucher?.name}
-        isLoading={isDeleting}
+      {/* 5. Voucher Delete / End Confirmation Modal */}
+      <VoucherConfirmModal
+        isOpen={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={handleConfirmAction}
+        voucherCode={confirmAction?.voucher.code}
+        voucherName={confirmAction?.voucher.name}
+        isLoading={deleteMutation.isPending || endVoucherMutation.isPending}
+        mode={confirmAction?.type ?? "delete"}
       />
     </div>
   );

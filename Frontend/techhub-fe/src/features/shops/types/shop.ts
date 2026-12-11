@@ -32,6 +32,4 @@ export interface CartShopVoucherResponse {
   endDate: string;
   isEligible?: boolean;
   estimatedDiscount?: number;
-  upsellRemainingAmount?: number | null;
-  ineligibilityReason?: string | null;
 }

@@ -20,7 +20,6 @@ export interface ShopVoucherResponse {
   usedCount: number;
   startDate: string;
   endDate: string;
-  isActive: boolean;
   status: VoucherStatus;
   createdAt: string;
 }
@@ -55,10 +54,6 @@ export interface UpdateShopVoucherRequest {
   usageLimitPerUser: number;
   startDate?: string;
   endDate: string;
-}
-
-export interface UpdateShopVoucherStatusRequest {
-  isActive: boolean;
 }
 
 export interface SellerVoucherQueryParams {

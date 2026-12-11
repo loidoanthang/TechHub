@@ -7,6 +7,7 @@ import {
   Check,
   Edit,
   Trash2,
+  StopCircle,
   Package,
   Truck,
   Percent,
@@ -20,16 +21,14 @@ interface SellerVoucherRowProps {
   voucher: ShopVoucherResponse;
   onEdit: (voucher: ShopVoucherResponse) => void;
   onDelete: (voucher: ShopVoucherResponse) => void;
-  onToggleStatus: (voucher: ShopVoucherResponse) => void;
-  isUpdatingStatus?: boolean;
+  onEndVoucher: (voucher: ShopVoucherResponse) => void;
 }
 
 export function SellerVoucherRow({
   voucher,
   onEdit,
   onDelete,
-  onToggleStatus,
-  isUpdatingStatus = false,
+  onEndVoucher,
 }: SellerVoucherRowProps) {
   const [copied, setCopied] = useState(false);
 
@@ -185,49 +184,43 @@ export function SellerVoucherRow({
         </div>
       </td>
 
-      {/* 6. Switch Bật / Tắt kích hoạt */}
-      <td className="py-3 px-1 whitespace-nowrap text-center">
-        <label
-          className={`relative inline-flex items-center justify-center cursor-pointer ${
-            isUpdatingStatus ? "opacity-60 cursor-wait" : ""
-          }`}
-          title={voucher.isActive ? "Đang bật (áp dụng)" : "Đang tạm dừng"}
-        >
-          <input
-            type="checkbox"
-            checked={voucher.isActive}
-            disabled={isUpdatingStatus || voucher.status === "EXPIRED"}
-            onChange={() => onToggleStatus(voucher)}
-            className="sr-only peer"
-          />
-          <div className="w-7 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#0045cc]"></div>
-        </label>
-      </td>
-
-      {/* 7. Thao tác */}
+      {/* 6. Thao tác */}
       <td className="py-3 px-3 whitespace-nowrap text-right">
         <div className="inline-flex items-center justify-end gap-1.5">
-          {/* Edit button */}
-          <button
-            type="button"
-            disabled={voucher.status === "EXPIRED"}
-            onClick={() => onEdit(voucher)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 hover:text-slate-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-            title="Chỉnh sửa voucher"
-          >
-            <Edit className="w-3 h-3 text-slate-500" />
-            <span>Sửa</span>
-          </button>
+          {voucher.status !== "EXPIRED" && (
+            <button
+              type="button"
+              onClick={() => onEdit(voucher)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 hover:text-slate-900 transition-colors shrink-0 cursor-pointer"
+              title="Chỉnh sửa voucher"
+            >
+              <Edit className="w-3 h-3 text-slate-500" />
+              <span>Sửa</span>
+            </button>
+          )}
 
-          {/* Delete button */}
-          <button
-            type="button"
-            onClick={() => onDelete(voucher)}
-            className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
-            title="Xóa voucher"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
+          {voucher.status === "ONGOING" && (
+            <button
+              type="button"
+              onClick={() => onEndVoucher(voucher)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors shrink-0 cursor-pointer"
+              title="Kết thúc ngay"
+            >
+              <StopCircle className="w-3 h-3" />
+              <span>Kết thúc</span>
+            </button>
+          )}
+
+          {voucher.status === "UPCOMING" && (
+            <button
+              type="button"
+              onClick={() => onDelete(voucher)}
+              className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
+              title="Xóa voucher"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </td>
     </tr>

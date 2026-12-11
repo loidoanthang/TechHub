@@ -45,6 +45,7 @@ export function VoucherFormModal({
   shopName,
 }: VoucherFormModalProps) {
   const isEditMode = Boolean(initialData?.id);
+  const isOngoingEdit = isEditMode && initialData?.status === "ONGOING";
   const createMutation = useCreateVoucherMutation();
   const updateMutation = useUpdateVoucherMutation();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -150,6 +151,9 @@ export function VoucherFormModal({
     setValue("code", newCode, { shouldValidate: true });
   };
 
+  const toLocalIsoDateTime = (val: string) =>
+    val.length === 16 ? `${val}:00` : val;
+
   const onSubmit = async (values: VoucherFormValues) => {
     setServerError(null);
     try {
@@ -165,8 +169,8 @@ export function VoucherFormModal({
               : null,
           usageLimit: values.usageLimit ? Number(values.usageLimit) : null,
           usageLimitPerUser: Number(values.usageLimitPerUser || 1),
-          startDate: new Date(values.startDate).toISOString(),
-          endDate: new Date(values.endDate).toISOString(),
+          startDate: toLocalIsoDateTime(values.startDate),
+          endDate: toLocalIsoDateTime(values.endDate),
         };
         await updateMutation.mutateAsync({
           id: initialData.id,
@@ -186,8 +190,8 @@ export function VoucherFormModal({
               : null,
           usageLimit: values.usageLimit ? Number(values.usageLimit) : null,
           usageLimitPerUser: Number(values.usageLimitPerUser || 1),
-          startDate: new Date(values.startDate).toISOString(),
-          endDate: new Date(values.endDate).toISOString(),
+          startDate: toLocalIsoDateTime(values.startDate),
+          endDate: toLocalIsoDateTime(values.endDate),
         };
         await createMutation.mutateAsync(createPayload);
       }
@@ -241,6 +245,16 @@ export function VoucherFormModal({
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* Ongoing Edit Notice */}
+        {isOngoingEdit && (
+          <div className="mx-6 mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+            <span>
+              Voucher đang diễn ra chỉ có thể sửa tên, ngày kết thúc và giới hạn lượt dùng.
+            </span>
+          </div>
+        )}
 
         {/* Server Error Alert */}
         {serverError && (
@@ -372,8 +386,9 @@ export function VoucherFormModal({
                       <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
                         <button
                           type="button"
+                          disabled={isOngoingEdit}
                           onClick={() => field.onChange("PERCENTAGE")}
-                          className={`py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1 ${
+                          className={`py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed ${
                             field.value === "PERCENTAGE"
                               ? "bg-white text-[#0045cc] shadow-xs"
                               : "text-slate-600 hover:text-slate-900"
@@ -384,8 +399,9 @@ export function VoucherFormModal({
                         </button>
                         <button
                           type="button"
+                          disabled={isOngoingEdit}
                           onClick={() => field.onChange("FIXED_AMOUNT")}
-                          className={`py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1 ${
+                          className={`py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed ${
                             field.value === "FIXED_AMOUNT"
                               ? "bg-white text-[#0045cc] shadow-xs"
                               : "text-slate-600 hover:text-slate-900"
@@ -412,6 +428,7 @@ export function VoucherFormModal({
                         <input
                           type={watchedDiscountType === "PERCENTAGE" ? "number" : "text"}
                           inputMode="numeric"
+                          disabled={isOngoingEdit}
                           step={watchedDiscountType === "PERCENTAGE" ? "1" : undefined}
                           placeholder={watchedDiscountType === "PERCENTAGE" ? "VD: 15" : "VD: 50.000"}
                           value={
@@ -463,6 +480,7 @@ export function VoucherFormModal({
                           <input
                             type="text"
                             inputMode="numeric"
+                            disabled={isOngoingEdit}
                             placeholder="Để trống nếu không giới hạn"
                             value={formatCurrencyVND(field.value)}
                             onChange={(e) => {
@@ -501,6 +519,7 @@ export function VoucherFormModal({
                         <input
                           type="text"
                           inputMode="numeric"
+                          disabled={isOngoingEdit}
                           placeholder="VD: 200.000"
                           value={formatCurrencyVND(field.value)}
                           onChange={(e) => {
@@ -588,8 +607,9 @@ export function VoucherFormModal({
                   <div className="relative">
                     <input
                       type="datetime-local"
+                      disabled={isOngoingEdit}
                       {...register("startDate")}
-                      className={`w-full h-10 px-3 rounded-xl border text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-[#0045cc]/20 focus:border-[#0045cc] ${
+                      className={`w-full h-10 px-3 rounded-xl border text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-[#0045cc]/20 focus:border-[#0045cc] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed ${
                         errors.startDate
                           ? "border-rose-400 bg-rose-50/30"
                           : "border-slate-200 bg-white"

@@ -73,6 +73,7 @@ export function PlatformVoucherModal({
   onSuccess,
 }: PlatformVoucherModalProps) {
   const isEditMode = Boolean(initialData);
+  const isOngoingEdit = isEditMode && initialData?.status === "ONGOING";
   const createMutation = useCreatePlatformVoucherMutation();
   const updateMutation = useUpdatePlatformVoucherMutation();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -260,6 +261,15 @@ export function PlatformVoucherModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6">
+          {isOngoingEdit && (
+            <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+              <span>
+                Voucher đang diễn ra chỉ có thể sửa tên, ngày kết thúc và giới hạn lượt dùng.
+              </span>
+            </div>
+          )}
+
           {serverError && (
             <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -378,8 +388,9 @@ export function PlatformVoucherModal({
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
+                          disabled={isOngoingEdit}
                           onClick={() => field.onChange("PERCENTAGE")}
-                          className={`h-10 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                          className={`h-10 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                             field.value === "PERCENTAGE"
                               ? "border-[#0045cc] bg-[#eff4ff] text-[#0045cc]"
                               : "border-slate-200 text-slate-600"
@@ -389,8 +400,9 @@ export function PlatformVoucherModal({
                         </button>
                         <button
                           type="button"
+                          disabled={isOngoingEdit}
                           onClick={() => field.onChange("FIXED_AMOUNT")}
-                          className={`h-10 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                          className={`h-10 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                             field.value === "FIXED_AMOUNT"
                               ? "border-[#0045cc] bg-[#eff4ff] text-[#0045cc]"
                               : "border-slate-200 text-slate-600"
@@ -414,6 +426,7 @@ export function PlatformVoucherModal({
                       <input
                         type={discountType === "PERCENTAGE" ? "number" : "text"}
                         inputMode="numeric"
+                        disabled={isOngoingEdit}
                         value={
                           discountType === "PERCENTAGE"
                             ? field.value || ""
@@ -454,6 +467,7 @@ export function PlatformVoucherModal({
                         <input
                           type="text"
                           inputMode="numeric"
+                          disabled={isOngoingEdit}
                           placeholder="Không giới hạn"
                           value={formatCurrencyVND(field.value)}
                           onChange={(e) => {
@@ -481,8 +495,9 @@ export function PlatformVoucherModal({
                     render={({ field }) => (
                       <input
                         type="text"
-                        inputMode="numeric"
-                        placeholder="0"
+                          inputMode="numeric"
+                          disabled={isOngoingEdit}
+                          placeholder="0"
                         value={formatCurrencyVND(field.value, true)}
                         onChange={(e) =>
                           field.onChange(parseCurrencyVND(e.target.value))
@@ -543,8 +558,9 @@ export function PlatformVoucherModal({
                   </label>
                   <input
                     type="datetime-local"
+                    disabled={isOngoingEdit}
                     {...register("startDate")}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                   />
                   {errors.startDate && (
                     <p className="text-[11px] text-rose-600">

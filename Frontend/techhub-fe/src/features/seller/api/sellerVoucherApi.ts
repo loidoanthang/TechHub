@@ -6,7 +6,6 @@ import type {
   ShopVoucherDetailResponse,
   CreateShopVoucherRequest,
   UpdateShopVoucherRequest,
-  UpdateShopVoucherStatusRequest,
   SellerVoucherQueryParams,
 } from "@/types/sellerVoucher";
 
@@ -49,13 +48,10 @@ export const sellerVoucherApi = {
   },
 
   /**
-   * Cập nhật trạng thái hoạt động (bật / tắt) của mã giảm giá
+   * End an ongoing voucher immediately
    */
-  updateVoucherStatus: (
-    id: string,
-    data: UpdateShopVoucherStatusRequest
-  ): Promise<ApiResponse<ShopVoucherDetailResponse>> => {
-    return apiClient.patch(ENDPOINTS.SELLER.VOUCHER_STATUS(id), data);
+  endVoucher: (id: string): Promise<ApiResponse<ShopVoucherDetailResponse>> => {
+    return apiClient.patch(ENDPOINTS.SELLER.VOUCHER_END(id));
   },
 
   /**

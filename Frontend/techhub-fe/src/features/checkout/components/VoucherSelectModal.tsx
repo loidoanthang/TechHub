@@ -13,6 +13,10 @@ const voucherCodeSchema = z.object({
 
 type VoucherCodeFormValues = z.infer<typeof voucherCodeSchema>;
 
+function getRemainingMinOrderAmount(minOrderAmount: number, orderAmount: number): number {
+  return Math.max(0, minOrderAmount - orderAmount);
+}
+
 interface VoucherSelectModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -101,11 +105,11 @@ export function VoucherSelectModal({
     }
 
     if (!matched.isEligible) {
+      const remaining = getRemainingMinOrderAmount(matched.minOrderAmount, orderAmount);
       const reason =
-        matched.ineligibilityReason ||
-        (matched.upsellRemainingAmount
-          ? `Đơn hàng chưa đạt mức tối thiểu. Cần mua thêm ${formatPrice(matched.upsellRemainingAmount)}.`
-          : "Đơn hàng của bạn chưa đủ điều kiện áp dụng mã này.");
+        remaining > 0
+          ? `Đơn hàng chưa đạt mức tối thiểu. Cần mua thêm ${formatPrice(remaining)}.`
+          : "Đơn hàng của bạn chưa đủ điều kiện áp dụng mã này.";
       setErrorMessage(reason);
       return;
     }
@@ -358,9 +362,9 @@ export function VoucherSelectModal({
                           <div className="mt-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded inline-flex items-center gap-1 self-start border border-amber-200/50">
                             <HelpCircle className="w-3 h-3 text-amber-600 shrink-0" />
                             <span>
-                              {v.upsellRemainingAmount
-                                ? `Mua thêm ${formatPrice(v.upsellRemainingAmount)} để áp dụng mã`
-                                : v.ineligibilityReason || "Chưa đạt điều kiện áp dụng"}
+                              {v.minOrderAmount > orderAmount
+                                ? `Mua thêm ${formatPrice(getRemainingMinOrderAmount(v.minOrderAmount, orderAmount))} để áp dụng mã`
+                                : "Chưa đạt điều kiện áp dụng"}
                             </span>
                           </div>
                         </div>

@@ -8,6 +8,7 @@ import {
   Plus,
   Search,
   Edit,
+  StopCircle,
   Trash2,
   Loader2,
   AlertCircle,
@@ -29,7 +30,7 @@ import {
 } from "../../utils/adminStatusUtils";
 import {
   useAdminVouchersQuery,
-  useUpdatePlatformVoucherStatusMutation,
+  useEndPlatformVoucherMutation,
   useDeletePlatformVoucherMutation,
   useAdminPayoutsQuery,
   useProcessPayoutMutation,
@@ -65,6 +66,7 @@ export function AdminFinanceView() {
     useState<AdminPayoutResponse | null>(null);
   const [confirmAction, setConfirmAction] = useState<
     | { type: "DELETE_VOUCHER"; voucher: AdminVoucherResponse }
+    | { type: "END_VOUCHER"; voucher: AdminVoucherResponse }
     | { type: "APPROVE_PAYOUT"; payout: AdminPayoutResponse }
     | null
   >(null);
@@ -104,7 +106,7 @@ export function AdminFinanceView() {
     activeTab === "PAYOUTS"
   );
 
-  const toggleVoucherStatusMutation = useUpdatePlatformVoucherStatusMutation();
+  const endVoucherMutation = useEndPlatformVoucherMutation();
   const deleteVoucherMutation = useDeletePlatformVoucherMutation();
   const processPayoutMutation = useProcessPayoutMutation();
 
@@ -119,19 +121,16 @@ export function AdminFinanceView() {
     setTimeout(() => setToastMsg(null), 4000);
   };
 
-  const handleToggleVoucher = async (v: AdminVoucherResponse) => {
+  const handleEndVoucher = async (v: AdminVoucherResponse) => {
     try {
-      await toggleVoucherStatusMutation.mutateAsync({
-        id: v.id,
-        data: { isActive: !v.isActive },
-      });
-      handleSuccess(
-        `Đã ${!v.isActive ? "kích hoạt" : "tạm tắt"} voucher "${v.code}".`
-      );
+      await endVoucherMutation.mutateAsync(v.id);
+      setConfirmAction(null);
+      handleSuccess(`Đã kết thúc ngay voucher "${v.code}".`);
     } catch (err: unknown) {
+      setConfirmAction(null);
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Không thể thay đổi trạng thái voucher.";
+          ?.message || "Không thể kết thúc voucher.";
       setErrorMsg(msg);
     }
   };
@@ -401,8 +400,12 @@ export function AdminFinanceView() {
                         voucher,
                       })
                     }
-                    onToggleStatus={handleToggleVoucher}
-                    isUpdatingStatus={toggleVoucherStatusMutation.isPending}
+                    onEndVoucher={(voucher) =>
+                      setConfirmAction({
+                        type: "END_VOUCHER",
+                        voucher,
+                      })
+                    }
                   />
                 ))}
               </div>
@@ -456,22 +459,12 @@ export function AdminFinanceView() {
                       </td>
                       <td className="py-2 px-2 text-center">
                         {(() => {
-                          const voucherMeta = getAdminVoucherStatusMeta(
-                            v.status,
-                            v.isActive
-                          );
+                          const voucherMeta = getAdminVoucherStatusMeta(v.status);
                           return (
                             <StatusChip
                               label={voucherMeta.label}
                               dotClassName={voucherMeta.dotClass}
                               size="xs"
-                              disabled={v.type !== "PLATFORM"}
-                              onClick={() => handleToggleVoucher(v)}
-                              title={
-                                v.type === "PLATFORM"
-                                  ? "Bấm để bật/tắt trạng thái voucher"
-                                  : undefined
-                              }
                             />
                           );
                         })()}
@@ -479,32 +472,52 @@ export function AdminFinanceView() {
                       <td className="py-2 px-4 text-right">
                         {v.type === "PLATFORM" ? (
                           <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              aria-label={`Sửa voucher ${v.code}`}
-                              title={`Sửa voucher ${v.code}`}
-                              onClick={() => {
-                                setEditingVoucher(v);
-                                setVoucherModalOpen(true);
-                              }}
-                              className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-primary hover:bg-surface-container-low cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                            >
-                              <Edit className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Xóa voucher ${v.code}`}
-                              title={`Xóa voucher ${v.code}`}
-                              onClick={() =>
-                                setConfirmAction({
-                                  type: "DELETE_VOUCHER",
-                                  voucher: v,
-                                })
-                              }
-                              className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-rose-600 hover:bg-rose-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {v.status !== "EXPIRED" && (
+                              <button
+                                type="button"
+                                aria-label={`Sửa voucher ${v.code}`}
+                                title={`Sửa voucher ${v.code}`}
+                                onClick={() => {
+                                  setEditingVoucher(v);
+                                  setVoucherModalOpen(true);
+                                }}
+                                className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-primary hover:bg-surface-container-low cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                            )}
+                            {v.status === "ONGOING" && (
+                              <button
+                                type="button"
+                                aria-label={`Kết thúc voucher ${v.code}`}
+                                title={`Kết thúc ngay voucher ${v.code}`}
+                                onClick={() =>
+                                  setConfirmAction({
+                                    type: "END_VOUCHER",
+                                    voucher: v,
+                                  })
+                                }
+                                className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg text-amber-600 hover:text-amber-700 hover:bg-amber-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                              >
+                                <StopCircle className="w-4 h-4" />
+                              </button>
+                            )}
+                            {v.status === "UPCOMING" && (
+                              <button
+                                type="button"
+                                aria-label={`Xóa voucher ${v.code}`}
+                                title={`Xóa voucher ${v.code}`}
+                                onClick={() =>
+                                  setConfirmAction({
+                                    type: "DELETE_VOUCHER",
+                                    voucher: v,
+                                  })
+                                }
+                                className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-rose-600 hover:bg-rose-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <span className="text-[11px] text-slate-600">
@@ -683,11 +696,15 @@ export function AdminFinanceView() {
                   className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                     confirmAction.type === "DELETE_VOUCHER"
                       ? "bg-rose-100 text-rose-700"
+                      : confirmAction.type === "END_VOUCHER"
+                      ? "bg-amber-100 text-amber-700"
                       : "bg-emerald-100 text-emerald-700"
                   }`}
                 >
                   {confirmAction.type === "DELETE_VOUCHER" ? (
                     <AlertTriangle className="w-5 h-5" />
+                  ) : confirmAction.type === "END_VOUCHER" ? (
+                    <StopCircle className="w-5 h-5" />
                   ) : (
                     <Landmark className="w-5 h-5" />
                   )}
@@ -699,10 +716,13 @@ export function AdminFinanceView() {
                   >
                     {confirmAction.type === "DELETE_VOUCHER"
                       ? `Xác nhận xóa Voucher ${confirmAction.voucher.code}`
+                      : confirmAction.type === "END_VOUCHER"
+                      ? `Kết thúc ngay Voucher ${confirmAction.voucher.code}`
                       : "Xác nhận duyệt giải ngân Payout"}
                   </h3>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    {confirmAction.type === "DELETE_VOUCHER"
+                    {confirmAction.type === "DELETE_VOUCHER" ||
+                    confirmAction.type === "END_VOUCHER"
                       ? confirmAction.voucher.name
                       : confirmAction.payout.shopName ||
                         confirmAction.payout.sellerName}
@@ -722,6 +742,8 @@ export function AdminFinanceView() {
             <p className="text-xs text-slate-600 leading-relaxed">
               {confirmAction.type === "DELETE_VOUCHER"
                 ? `Thao tác này sẽ xóa vĩnh viễn mã khuyến mãi "${confirmAction.voucher.code}" khỏi hệ thống và không thể hoàn tác.`
+                : confirmAction.type === "END_VOUCHER"
+                ? `Mã khuyến mãi "${confirmAction.voucher.code}" sẽ chuyển sang trạng thái Đã kết thúc ngay lập tức và người dùng không thể áp dụng nữa.`
                 : `Xác nhận giải ngân số tiền ${formatPrice(
                     confirmAction.payout.amount
                   )} về tài khoản ${confirmAction.payout.bankName} (${
@@ -741,26 +763,34 @@ export function AdminFinanceView() {
                 type="button"
                 disabled={
                   deleteVoucherMutation.isPending ||
+                  endVoucherMutation.isPending ||
                   processPayoutMutation.isPending
                 }
                 onClick={() =>
                   confirmAction.type === "DELETE_VOUCHER"
                     ? handleDeleteVoucher(confirmAction.voucher)
+                    : confirmAction.type === "END_VOUCHER"
+                    ? handleEndVoucher(confirmAction.voucher)
                     : handleApprovePayout(confirmAction.payout)
                 }
                 className={`min-h-[40px] px-4 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
                   confirmAction.type === "DELETE_VOUCHER"
                     ? "bg-rose-600 hover:bg-rose-700"
+                    : confirmAction.type === "END_VOUCHER"
+                    ? "bg-amber-600 hover:bg-amber-700"
                     : "bg-emerald-600 hover:bg-emerald-700"
                 }`}
               >
                 {(deleteVoucherMutation.isPending ||
+                  endVoucherMutation.isPending ||
                   processPayoutMutation.isPending) && (
                   <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" />
                 )}
                 <span>
                   {confirmAction.type === "DELETE_VOUCHER"
                     ? "Xác nhận Xóa"
+                    : confirmAction.type === "END_VOUCHER"
+                    ? "Kết thúc ngay"
                     : "Xác nhận Duyệt chi"}
                 </span>
               </button>

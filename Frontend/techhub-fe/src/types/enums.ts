@@ -85,7 +85,7 @@ export type ReturnRequestStatus = (typeof RETURN_REQUEST_STATUSES)[number];
 export const VOUCHER_TYPES = ["PLATFORM", "SHOP"] as const;
 export type VoucherType = (typeof VOUCHER_TYPES)[number];
 
-export const VOUCHER_STATUSES = ["UPCOMING", "ONGOING", "EXPIRED", "DISABLED"] as const;
+export const VOUCHER_STATUSES = ["UPCOMING", "ONGOING", "EXPIRED"] as const;
 export type VoucherStatus = (typeof VOUCHER_STATUSES)[number];
 
 export const DISCOUNT_TYPES = ["PERCENTAGE", "FIXED_AMOUNT"] as const;

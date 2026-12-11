@@ -24,7 +24,6 @@ interface SellerVoucherTabsProps {
     ongoing: number;
     upcoming: number;
     expired: number;
-    disabled: number;
   };
 }
 
@@ -44,7 +43,6 @@ export function SellerVoucherTabs({
     { label: "Đang diễn ra", status: "ONGOING", count: statusCounts.ongoing },
     { label: "Sắp diễn ra", status: "UPCOMING", count: statusCounts.upcoming },
     { label: "Đã kết thúc", status: "EXPIRED", count: statusCounts.expired },
-    { label: "Tạm dừng", status: "DISABLED", count: statusCounts.disabled },
   ];
 
   return (

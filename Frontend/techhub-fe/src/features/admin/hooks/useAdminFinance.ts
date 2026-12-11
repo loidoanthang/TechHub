@@ -14,7 +14,6 @@ import type {
   ShippingSimulationRequest,
   UpdatePlatformPolicyRequest,
   UpdatePlatformVoucherRequest,
-  UpdatePlatformVoucherStatusRequest,
 } from "@/types/adminFinance";
 
 export const ADMIN_FINANCE_KEYS = {
@@ -83,20 +82,14 @@ export function useUpdatePlatformVoucherMutation() {
   });
 }
 
-export function useUpdatePlatformVoucherStatusMutation() {
+export function useEndPlatformVoucherMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      id,
-      data,
-    }: {
-      id: string;
-      data: UpdatePlatformVoucherStatusRequest;
-    }) => adminFinanceApi.updatePlatformVoucherStatus(id, data),
-    onSuccess: (_res, variables) => {
+    mutationFn: (id: string) => adminFinanceApi.endPlatformVoucher(id),
+    onSuccess: (_res, id) => {
       qc.invalidateQueries({ queryKey: ["admin", "vouchers"] });
       qc.invalidateQueries({
-        queryKey: ADMIN_FINANCE_KEYS.voucherDetail(variables.id),
+        queryKey: ADMIN_FINANCE_KEYS.voucherDetail(id),
       });
     },
   });

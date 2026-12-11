@@ -118,10 +118,7 @@ export function getAdminCategoryStatusMeta(status: string): AdminStatusMeta {
   return { label: "Ngừng hoạt động", dotClass: "bg-slate-400" };
 }
 
-export function getAdminVoucherStatusMeta(
-  status: string,
-  isActive: boolean
-): AdminStatusMeta {
+export function getAdminVoucherStatusMeta(status: string): AdminStatusMeta {
   switch (status) {
     case "ONGOING":
       return { label: "Đang diễn ra", dotClass: "bg-emerald-500" };
@@ -129,16 +126,10 @@ export function getAdminVoucherStatusMeta(
       return { label: "Sắp diễn ra", dotClass: "bg-[#0045cc]" };
     case "EXPIRED":
       return { label: "Đã kết thúc", dotClass: "bg-slate-400" };
-    case "DISABLED":
-      return { label: "Đã tạm dừng", dotClass: "bg-amber-500" };
-    case "ACTIVE":
-      return { label: "Hoạt động", dotClass: "bg-emerald-500" };
-    case "INACTIVE":
-      return { label: "Tạm dừng", dotClass: "bg-slate-400" };
     default:
       return {
         label: status,
-        dotClass: isActive ? "bg-emerald-500" : "bg-slate-400",
+        dotClass: "bg-slate-400",
       };
   }
 }
