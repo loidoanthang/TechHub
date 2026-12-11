@@ -20,10 +20,15 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import com.techhub.modules.category.entity.Category;
+import com.techhub.modules.category.enums.CategoryStatus;
 import com.techhub.modules.product.enums.ProductApprovalStatus;
 import com.techhub.modules.product.enums.ProductVariantStatus;
 import com.techhub.modules.product.enums.ProductVisibilityStatus;
+import com.techhub.modules.seller.entity.Seller;
 import com.techhub.modules.shop.enums.ShopStatus;
+import com.techhub.modules.user.entity.User;
+import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.modules.voucher.enums.DiscountType;
 import com.techhub.modules.voucher.enums.VoucherAppliesTo;
 import com.techhub.modules.voucher.enums.VoucherType;
@@ -39,8 +44,11 @@ import com.techhub.modules.shipping.repository.ShippingOptionRepository;
 import com.techhub.modules.shop.entity.Shop;
 import com.techhub.modules.user.repository.UserRepository;
 import com.techhub.modules.voucher.entity.Voucher;
+import com.techhub.modules.voucher.repository.VoucherRedemptionRepository;
 import com.techhub.modules.voucher.repository.VoucherRepository;
 import com.techhub.modules.cart.service.CartService;
+import com.techhub.modules.cart.service.OrderPricingEngine;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Unit Tests cho CartService.previewCart (POST /api/cart/preview)")
@@ -65,10 +73,15 @@ class CartPreviewServiceImplTest {
     private VoucherRepository voucherRepository;
 
     @Mock
+    private VoucherRedemptionRepository voucherRedemptionRepository;
+
+    @Mock
     private ShippingOptionRepository shippingOptionRepository;
 
     @InjectMocks
     private CartServiceImpl cartService;
+
+    private OrderPricingEngine orderPricingEngine;
 
     private UUID userId;
     private Shop activeShop1;
@@ -83,6 +96,13 @@ class CartPreviewServiceImplTest {
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
+        orderPricingEngine = new OrderPricingEngine(
+                productImageRepository,
+                shippingOptionRepository,
+                voucherRepository,
+                voucherRedemptionRepository
+        );
+        ReflectionTestUtils.setField(cartService, "orderPricingEngine", orderPricingEngine);
         lenient().when(shippingOptionRepository.findByShopIdIn(any())).thenReturn(Collections.emptyList());
 
         // Shop 1
@@ -269,7 +289,8 @@ class CartPreviewServiceImplTest {
         assertEquals(new BigDecimal("0.00"), response.totalShopDiscountAmount());
         assertEquals(new BigDecimal("0.00"), response.totalPlatformDiscountAmount());
         assertEquals(new BigDecimal("0.00"), response.totalSavedAmount());
-        assertEquals(new BigDecimal("2000000.00"), response.finalTotalAmount());
+        assertEquals(new BigDecimal("60000.00"), response.totalShippingFee());
+        assertEquals(new BigDecimal("2060000.00"), response.finalTotalAmount());
         assertEquals(2, response.totalSelectedItems());
         assertEquals(2, response.shops().size());
         assertTrue(response.warnings().isEmpty());
@@ -298,7 +319,7 @@ class CartPreviewServiceImplTest {
         assertEquals(new BigDecimal("1000000.00"), response.totalProductAmount());
         assertEquals(new BigDecimal("50000.00"), response.totalShopDiscountAmount());
         assertEquals(new BigDecimal("50000.00"), response.totalSavedAmount());
-        assertEquals(new BigDecimal("950000.00"), response.finalTotalAmount());
+        assertEquals(new BigDecimal("980000.00"), response.finalTotalAmount());
         assertNotNull(response.shops().get(0).appliedShopVoucher());
         assertEquals("APPLE50K", response.shops().get(0).appliedShopVoucher().code());
     }
@@ -324,7 +345,7 @@ class CartPreviewServiceImplTest {
         CartPreviewResponse response = cartService.previewCart(userId, request);
 
         assertEquals(new BigDecimal("60000.00"), response.totalShopDiscountAmount());
-        assertEquals(new BigDecimal("940000.00"), response.finalTotalAmount());
+        assertEquals(new BigDecimal("970000.00"), response.finalTotalAmount());
     }
 
     @Test
@@ -348,7 +369,7 @@ class CartPreviewServiceImplTest {
 
         assertEquals(new BigDecimal("2000000.00"), response.totalProductAmount());
         assertEquals(new BigDecimal("100000.00"), response.totalPlatformDiscountAmount());
-        assertEquals(new BigDecimal("1900000.00"), response.finalTotalAmount());
+        assertEquals(new BigDecimal("1960000.00"), response.finalTotalAmount());
     }
 
     @Test
@@ -378,7 +399,7 @@ class CartPreviewServiceImplTest {
         assertEquals(new BigDecimal("50000.00"), response.totalShopDiscountAmount());
         assertEquals(new BigDecimal("100000.00"), response.totalPlatformDiscountAmount());
         assertEquals(new BigDecimal("150000.00"), response.totalSavedAmount());
-        assertEquals(new BigDecimal("1850000.00"), response.finalTotalAmount());
+        assertEquals(new BigDecimal("1910000.00"), response.finalTotalAmount());
     }
 
     @Test
@@ -402,7 +423,8 @@ class CartPreviewServiceImplTest {
         CartPreviewResponse response = cartService.previewCart(userId, request);
 
         assertEquals(new BigDecimal("1000000.00"), response.totalShopDiscountAmount());
-        assertEquals(new BigDecimal("0.00"), response.finalTotalAmount());
+        assertEquals(new BigDecimal("0.00"), response.finalProductAmount());
+        assertEquals(new BigDecimal("30000.00"), response.finalTotalAmount());
     }
 
     @Test
@@ -426,7 +448,7 @@ class CartPreviewServiceImplTest {
         CartPreviewResponse response = cartService.previewCart(userId, request);
 
         assertEquals(new BigDecimal("0.00"), response.totalShopDiscountAmount());
-        assertEquals(new BigDecimal("1000000.00"), response.finalTotalAmount());
+        assertEquals(new BigDecimal("1030000.00"), response.finalTotalAmount());
         assertFalse(response.warnings().isEmpty());
         assertTrue(response.warnings().get(0).contains("APPLE_VIP"));
     }
@@ -604,16 +626,16 @@ class CartPreviewServiceImplTest {
         assertEquals(new BigDecimal("15000.00"), response.totalPlatformDiscountAmount());
         assertEquals(new BigDecimal("32000.00"), response.totalSavedAmount());
         assertEquals(new BigDecimal("779000.00"), response.finalProductAmount());
-        assertEquals(new BigDecimal("779000.00"), response.finalTotalAmount());
+        assertEquals(new BigDecimal("839000.00"), response.finalTotalAmount());
         assertEquals(4, response.totalSelectedItems());
         assertEquals(2, response.shops().size());
 
-        // Check Shop 1: subtotal 622,000, shop discount 10,000, plat discount 11,561.71, final 600,438.29
+        // Check Shop 1: subtotal 622,000, shop discount 10,000, plat discount 11,561.71, ship 30,000, final 630,438.29
         var shop1Group = response.shops().stream().filter(s -> s.shopId().equals(shop1.getId())).findFirst().orElseThrow();
         assertEquals(new BigDecimal("622000.00"), shop1Group.shopSubtotal());
         assertEquals(new BigDecimal("10000.00"), shop1Group.shopProductDiscount());
         assertEquals(new BigDecimal("11561.71"), shop1Group.allocatedPlatformProductDiscount());
-        assertEquals(new BigDecimal("600438.29"), shop1Group.shopFinalAmount());
+        assertEquals(new BigDecimal("630438.29"), shop1Group.shopFinalAmount());
 
         // Check items in Shop 1:
         // Quần bò: 224k - 7,764.99 = 216,235.01
@@ -635,7 +657,7 @@ class CartPreviewServiceImplTest {
         assertEquals(new BigDecimal("189000.00"), shop2Group.shopSubtotal());
         assertEquals(new BigDecimal("7000.00"), shop2Group.shopProductDiscount());
         assertEquals(new BigDecimal("3438.29"), shop2Group.allocatedPlatformProductDiscount());
-        assertEquals(new BigDecimal("178561.71"), shop2Group.shopFinalAmount());
+        assertEquals(new BigDecimal("208561.71"), shop2Group.shopFinalAmount());
 
         // Quần Jean: 189k - 10,438.29 = 178,561.71
         var resQuanJean = shop2Group.items().stream().filter(i -> i.cartItemId().equals(itemQuanJean.getId())).findFirst().orElseThrow();
@@ -726,5 +748,110 @@ class CartPreviewServiceImplTest {
 
         // Sum of shopFinalAmount equals finalTotalAmount
         assertEquals(response.finalTotalAmount(), shop1Group.shopFinalAmount().add(shop2Group.shopFinalAmount()));
+    }
+
+    @Test
+    @DisplayName("Test 17: previewCart_ShopVoucher_UsageLimitPerUserExceeded_Warning - Vượt lượt dùng cá nhân sinh warning và discount = 0")
+    void previewCart_ShopVoucher_UsageLimitPerUserExceeded_Warning() {
+        Voucher shopVoucher = createShopVoucher(activeShop1, "ONCE_ONLY", DiscountType.FIXED_AMOUNT,
+                BigDecimal.valueOf(50000), BigDecimal.valueOf(100000), null);
+        shopVoucher.setUsageLimitPerUser(1);
+
+        when(cartItemRepository.findByUserIdAndIdInWithDetails(userId, List.of(cartItem1.getId())))
+                .thenReturn(List.of(cartItem1));
+        when(voucherRepository.findAllWithShopByIdIn(List.of(shopVoucher.getId())))
+                .thenReturn(List.of(shopVoucher));
+        when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(eq(userId), any(), any()))
+                .thenReturn(List.<Object[]>of(new Object[]{shopVoucher.getId(), 1L}));
+
+        CartPreviewRequest request = new CartPreviewRequest(
+                List.of(cartItem1.getId()),
+                List.of(shopVoucher.getId()),
+                null
+        );
+
+        CartPreviewResponse response = cartService.previewCart(userId, request);
+
+        assertEquals(new BigDecimal("0.00"), response.totalShopDiscountAmount());
+        assertFalse(response.warnings().isEmpty());
+        assertTrue(response.warnings().get(0).contains("hết số lượt cho phép"));
+    }
+
+    @Test
+    @DisplayName("Test 18: previewCart_ShopVoucher_NotFoundAndWrongShopAndTimeAndUsage_Warnings")
+    void previewCart_ShopVoucher_NotFoundAndWrongShopAndTimeAndUsage_Warnings() {
+        UUID missingId = UUID.randomUUID();
+        Voucher notStartedVoucher = createShopVoucher(activeShop1, "FUTURE", DiscountType.FIXED_AMOUNT,
+                BigDecimal.valueOf(50000), BigDecimal.ZERO, null);
+        notStartedVoucher.setStartDate(LocalDateTime.now().plusDays(2));
+
+        Voucher expiredVoucher = createShopVoucher(activeShop1, "EXPIRED", DiscountType.FIXED_AMOUNT,
+                BigDecimal.valueOf(50000), BigDecimal.ZERO, null);
+        expiredVoucher.setEndDate(LocalDateTime.now().minusDays(1));
+
+        Voucher wrongShopVoucher = createShopVoucher(activeShop2, "OTHER_SHOP", DiscountType.FIXED_AMOUNT,
+                BigDecimal.valueOf(50000), BigDecimal.ZERO, null);
+
+        when(cartItemRepository.findByUserIdAndIdInWithDetails(userId, List.of(cartItem1.getId())))
+                .thenReturn(List.of(cartItem1));
+        when(voucherRepository.findAllWithShopByIdIn(any()))
+                .thenReturn(List.of(notStartedVoucher, expiredVoucher, wrongShopVoucher));
+
+        CartPreviewRequest request = new CartPreviewRequest(
+                List.of(cartItem1.getId()),
+                List.of(missingId, notStartedVoucher.getId(), expiredVoucher.getId(), wrongShopVoucher.getId()),
+                null
+        );
+
+        CartPreviewResponse response = cartService.previewCart(userId, request);
+
+        assertEquals(new BigDecimal("0.00"), response.totalShopDiscountAmount());
+        assertEquals(4, response.warnings().size());
+        assertTrue(response.warnings().stream().anyMatch(w -> w.contains("không tồn tại")));
+        assertTrue(response.warnings().stream().anyMatch(w -> w.contains("chưa đến thời gian áp dụng")));
+        assertTrue(response.warnings().stream().anyMatch(w -> w.contains("đã hết hạn sử dụng")));
+        assertTrue(response.warnings().stream().anyMatch(w -> w.contains("không thuộc gian hàng trong đơn")));
+    }
+
+    @Test
+    @DisplayName("Test 19: previewCart_Error_CategoryInactive - Chặn sản phẩm thuộc danh mục INACTIVE")
+    void previewCart_Error_CategoryInactive() {
+        product1.setCategory(Category.builder().id(UUID.randomUUID()).name("Old").status(CategoryStatus.INACTIVE).build());
+        when(cartItemRepository.findByUserIdAndIdInWithDetails(userId, List.of(cartItem1.getId())))
+                .thenReturn(List.of(cartItem1));
+
+        CartPreviewRequest request = new CartPreviewRequest(List.of(cartItem1.getId()), null, null);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> cartService.previewCart(userId, request));
+        assertEquals(ErrorCode.CATEGORY_INACTIVE, ex.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("Test 20: previewCart_Error_SellerUserBanned - Chặn sản phẩm của Seller bị BANNED")
+    void previewCart_Error_SellerUserBanned() {
+        User bannedOwner = new User();
+        bannedOwner.setId(UUID.randomUUID());
+        bannedOwner.setStatus(UserStatus.BANNED);
+        activeShop1.setSeller(Seller.builder().id(UUID.randomUUID()).user(bannedOwner).build());
+        when(cartItemRepository.findByUserIdAndIdInWithDetails(userId, List.of(cartItem1.getId())))
+                .thenReturn(List.of(cartItem1));
+
+        CartPreviewRequest request = new CartPreviewRequest(List.of(cartItem1.getId()), null, null);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> cartService.previewCart(userId, request));
+        assertEquals(ErrorCode.SHOP_NOT_ACTIVE, ex.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("Test 21: previewCart_Error_InvalidVariantPrice - Chặn biến thể có giá <= 0")
+    void previewCart_Error_InvalidVariantPrice() {
+        variant1.setPrice(BigDecimal.ZERO);
+        when(cartItemRepository.findByUserIdAndIdInWithDetails(userId, List.of(cartItem1.getId())))
+                .thenReturn(List.of(cartItem1));
+
+        CartPreviewRequest request = new CartPreviewRequest(List.of(cartItem1.getId()), null, null);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> cartService.previewCart(userId, request));
+        assertEquals(ErrorCode.INVALID_PRICE_RANGE, ex.getErrorCode());
     }
 }

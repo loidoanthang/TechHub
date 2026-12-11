@@ -4,6 +4,8 @@ import com.techhub.common.ApiResponse;
 import com.techhub.modules.cart.dto.response.CartCountResponse;
 import com.techhub.modules.cart.dto.response.CartItemResponse;
 import com.techhub.modules.cart.dto.response.CartResponse;
+import com.techhub.modules.cart.dto.response.RecentCartItemResponse;
+import com.techhub.modules.cart.dto.response.RecentCartResponse;
 import com.techhub.modules.cart.dto.response.ShopCartGroupResponse;
 import com.techhub.modules.user.entity.User;
 import com.techhub.modules.user.enums.Role;
@@ -24,7 +26,9 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.techhub.modules.cart.dto.request.AddToCartRequest;
 import com.techhub.modules.cart.dto.request.CartPreviewRequest;
+import com.techhub.modules.cart.dto.request.DeleteCartItemsRequest;
 import com.techhub.modules.cart.dto.request.UpdateCartItemRequest;
+import com.techhub.security.annotation.RequireActiveBuyer;
 import com.techhub.modules.cart.dto.response.CartPreviewResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Valid;
@@ -477,5 +481,82 @@ class CartControllerTest {
         Parameter param = method.getParameters()[0];
         assertTrue(param.isAnnotationPresent(Valid.class));
         assertTrue(param.isAnnotationPresent(RequestBody.class));
+    }
+
+    @Test
+    @DisplayName("TC-19: controller_getRecentCartItems_Metadata - Xác thực endpoint GET /api/cart/recent và quyền ROLE_BUYER")
+    void controller_getRecentCartItems_Metadata() throws NoSuchMethodException {
+        Method method = CartController.class.getMethod("getRecentCartItems");
+
+        assertTrue(method.isAnnotationPresent(GetMapping.class));
+        GetMapping mapping = method.getAnnotation(GetMapping.class);
+        assertArrayEquals(new String[]{"/recent"}, mapping.value());
+
+        assertTrue(method.isAnnotationPresent(PreAuthorize.class));
+        PreAuthorize preAuth = method.getAnnotation(PreAuthorize.class);
+        assertEquals("hasRole('BUYER')", preAuth.value());
+    }
+
+    @Test
+    @DisplayName("TC-20: controller_getRecentCartItems_Success - Gọi GET /api/cart/recent trả về HTTP 200 và RecentCartResponse")
+    void controller_getRecentCartItems_Success() {
+        RecentCartItemResponse item = new RecentCartItemResponse(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "Keychron K2",
+                "keychron-k2",
+                UUID.randomUUID(),
+                "Red Switch",
+                new BigDecimal("1850000.00"),
+                1,
+                "k2.jpg"
+        );
+        RecentCartResponse mockResponse = new RecentCartResponse(8, 3, List.of(item));
+
+        when(cartService.getRecentCartItems(userId)).thenReturn(mockResponse);
+
+        ApiResponse<RecentCartResponse> response = cartController.getRecentCartItems();
+
+        assertNotNull(response);
+        assertTrue(response.isSuccess());
+        assertEquals("Recent cart items retrieved successfully", response.getMessage());
+        assertEquals(8, response.getData().totalItemTypes());
+        assertEquals(3, response.getData().remainingCount());
+        assertEquals(1, response.getData().items().size());
+
+        verify(cartService, times(1)).getRecentCartItems(userId);
+    }
+
+    @Test
+    @DisplayName("TC-21: controller_deleteCartItems_Metadata - Xác thực endpoint DELETE /api/cart/items và @RequireActiveBuyer")
+    void controller_deleteCartItems_Metadata() throws NoSuchMethodException {
+        Method method = CartController.class.getMethod("deleteCartItems", DeleteCartItemsRequest.class);
+
+        assertTrue(method.isAnnotationPresent(DeleteMapping.class));
+        DeleteMapping mapping = method.getAnnotation(DeleteMapping.class);
+        assertArrayEquals(new String[]{"/items"}, mapping.value());
+
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class));
+
+        Parameter param = method.getParameters()[0];
+        assertTrue(param.isAnnotationPresent(Valid.class));
+        assertTrue(param.isAnnotationPresent(RequestBody.class));
+    }
+
+    @Test
+    @DisplayName("TC-22: controller_deleteCartItems_Success - Xóa nhiều mục giỏ hàng trả về HTTP 200 và message chuẩn")
+    void controller_deleteCartItems_Success() {
+        DeleteCartItemsRequest request = new DeleteCartItemsRequest(List.of(UUID.randomUUID(), UUID.randomUUID()));
+
+        doNothing().when(cartService).deleteCartItems(userId, request);
+
+        ApiResponse<Void> response = cartController.deleteCartItems(request);
+
+        assertNotNull(response);
+        assertTrue(response.isSuccess());
+        assertEquals("Cart items removed successfully", response.getMessage());
+        assertNull(response.getData());
+
+        verify(cartService, times(1)).deleteCartItems(userId, request);
     }
 }

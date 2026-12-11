@@ -2,6 +2,7 @@ package com.techhub.modules.cart.repository;
 
 import com.techhub.modules.cart.entity.CartItem;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -13,7 +14,6 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import com.techhub.modules.cart.entity.CartItem;
 
 @Repository
 public interface CartItemRepository extends JpaRepository<CartItem, UUID> {
@@ -62,6 +62,10 @@ public interface CartItemRepository extends JpaRepository<CartItem, UUID> {
     @Query("DELETE FROM CartItem ci WHERE ci.cart.id = :cartId AND ci.id IN :itemIds")
     void deleteByCartIdAndIdIn(@Param("cartId") UUID cartId, @Param("itemIds") List<UUID> itemIds);
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM CartItem ci WHERE ci.cart.id = :cartId AND ci.id IN :itemIds")
+    int deleteItemsByCartIdAndIdIn(@Param("cartId") UUID cartId, @Param("itemIds") List<UUID> itemIds);
+
     @EntityGraph(attributePaths = {
             "cart",
             "productVariant",
@@ -73,4 +77,11 @@ public interface CartItemRepository extends JpaRepository<CartItem, UUID> {
     })
     @Query("SELECT ci FROM CartItem ci WHERE ci.cart.user.id = :userId AND ci.id IN :itemIds")
     List<CartItem> findByUserIdAndIdInWithDetails(@Param("userId") UUID userId, @Param("itemIds") List<UUID> itemIds);
+
+    @EntityGraph(attributePaths = {
+            "productVariant",
+            "product"
+    })
+    @Query("SELECT ci FROM CartItem ci WHERE ci.cart.user.id = :userId ORDER BY ci.createdAt DESC")
+    List<CartItem> findRecentByUserId(@Param("userId") UUID userId, Pageable pageable);
 }

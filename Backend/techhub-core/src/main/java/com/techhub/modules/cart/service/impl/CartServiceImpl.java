@@ -5,9 +5,13 @@ import com.techhub.exception.ErrorCode;
 import com.techhub.modules.cart.dto.response.CartCountResponse;
 import com.techhub.modules.cart.dto.response.CartItemResponse;
 import com.techhub.modules.cart.dto.response.CartResponse;
+import com.techhub.modules.cart.dto.response.RecentCartItemResponse;
+import com.techhub.modules.cart.dto.response.RecentCartResponse;
 import com.techhub.modules.cart.dto.response.ShopCartGroupResponse;
+import org.springframework.data.domain.PageRequest;
 import com.techhub.modules.cart.dto.request.AddToCartRequest;
 import com.techhub.modules.cart.dto.request.CartPreviewRequest;
+import com.techhub.modules.cart.dto.request.DeleteCartItemsRequest;
 import com.techhub.modules.cart.dto.request.UpdateCartItemRequest;
 import com.techhub.modules.cart.service.CartService;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +57,8 @@ import com.techhub.modules.user.repository.UserRepository;
 import com.techhub.modules.voucher.entity.Voucher;
 import com.techhub.modules.voucher.repository.VoucherRepository;
 import com.techhub.modules.cart.service.CartService;
+import com.techhub.modules.cart.service.OrderPricingEngine;
+import com.techhub.modules.cart.service.PricingCalculationResult;
 
 @Service
 @RequiredArgsConstructor
@@ -64,10 +70,10 @@ public class CartServiceImpl implements CartService {
     private final UserRepository userRepository;
     private final ProductImageRepository productImageRepository;
     private final ProductVariantRepository productVariantRepository;
-    private final VoucherRepository voucherRepository;
-    private final ShippingOptionRepository shippingOptionRepository;
+    private final OrderPricingEngine orderPricingEngine;
 
     private static final UUID UNKNOWN_SHOP_ID = new UUID(0L, 0L);
+    private static final int MAX_RECENT_CART_ITEMS = 5;
 
     @Override
     @Transactional
@@ -238,6 +244,69 @@ public class CartServiceImpl implements CartService {
         int totalItemTypes = cartItemRepository.countByUserId(userId);
         log.debug("Cart count retrieved successfully for user: {} (totalItemTypes: {})", userId, totalItemTypes);
         return new CartCountResponse(totalItemTypes);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RecentCartResponse getRecentCartItems(UUID userId) {
+        log.debug("Fetching recent cart items for user: {}", userId);
+
+        if (userId == null) {
+            return RecentCartResponse.empty();
+        }
+
+        int totalItemTypes = cartItemRepository.countByUserId(userId);
+        if (totalItemTypes == 0) {
+            return RecentCartResponse.empty();
+        }
+
+        List<CartItem> recentItems = cartItemRepository.findRecentByUserId(userId, PageRequest.of(0, MAX_RECENT_CART_ITEMS));
+        if (recentItems.isEmpty()) {
+            return new RecentCartResponse(totalItemTypes, totalItemTypes, Collections.emptyList());
+        }
+
+        Set<UUID> missingImageProductIds = recentItems.stream()
+                .filter(item -> item.getProduct() != null && item.getProductVariant() != null &&
+                        (item.getProductVariant().getImageUrl() == null || item.getProductVariant().getImageUrl().isBlank()))
+                .map(item -> item.getProduct().getId())
+                .collect(Collectors.toSet());
+
+        Map<UUID, String> fallbackCoverMap = new HashMap<>();
+        if (!missingImageProductIds.isEmpty()) {
+            List<ProductImage> coverImages = productImageRepository.findByProductIdInAndDisplayOrder(missingImageProductIds, 0);
+            for (ProductImage pi : coverImages) {
+                fallbackCoverMap.put(pi.getProduct().getId(), pi.getImageUrl());
+            }
+        }
+
+        List<RecentCartItemResponse> itemResponses = new ArrayList<>(recentItems.size());
+        for (CartItem item : recentItems) {
+            Product product = item.getProduct();
+            ProductVariant variant = item.getProductVariant();
+
+            BigDecimal price = (variant != null && variant.getPrice() != null)
+                    ? variant.getPrice().setScale(2, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+            String imageUrl = (variant != null && variant.getImageUrl() != null && !variant.getImageUrl().isBlank())
+                    ? variant.getImageUrl()
+                    : ((product != null) ? fallbackCoverMap.get(product.getId()) : null);
+
+            itemResponses.add(new RecentCartItemResponse(
+                    item.getId(),
+                    (product != null) ? product.getId() : null,
+                    (product != null) ? product.getName() : "Unknown Product",
+                    (product != null) ? product.getSlug() : null,
+                    (variant != null) ? variant.getId() : null,
+                    (variant != null) ? variant.getVariantName() : null,
+                    price,
+                    item.getQuantity(),
+                    imageUrl
+            ));
+        }
+
+        int remainingCount = Math.max(0, totalItemTypes - itemResponses.size());
+        return new RecentCartResponse(totalItemTypes, remainingCount, itemResponses);
     }
 
     @Override
@@ -469,6 +538,39 @@ public class CartServiceImpl implements CartService {
         log.info("Successfully removed cart item {} for user {}", itemId, userId);
     }
 
+    @Override
+    @Transactional
+    public void deleteCartItems(UUID userId, DeleteCartItemsRequest request) {
+        log.info("Removing multiple cart items for user {}", userId);
+
+        if (request == null || request.cartItemIds() == null || request.cartItemIds().isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_DATA);
+        }
+
+        List<UUID> uniqueItemIds = request.cartItemIds().stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (uniqueItemIds.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_DATA);
+        }
+        if (uniqueItemIds.size() > 50) {
+            throw new BusinessException(ErrorCode.CART_LIMIT_EXCEEDED);
+        }
+
+        Cart cart = cartRepository.findByUserId(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.CART_ITEM_NOT_FOUND));
+
+        int deletedCount = cartItemRepository.deleteItemsByCartIdAndIdIn(cart.getId(), uniqueItemIds);
+        if (deletedCount != uniqueItemIds.size()) {
+            log.warn("Bulk delete cart items mismatch for user {}: requested {}, deleted {}",
+                    userId, uniqueItemIds.size(), deletedCount);
+            throw new BusinessException(ErrorCode.CART_ITEM_NOT_FOUND);
+        }
+
+        log.info("Successfully removed {} cart items for user {}", deletedCount, userId);
+    }
+
     private CartItemResponse buildCartItemResponse(CartItem item, Product product, ProductVariant variant) {
         String resolvedImageUrl = (variant.getImageUrl() != null && !variant.getImageUrl().isBlank())
                 ? variant.getImageUrl()
@@ -535,518 +637,30 @@ public class CartServiceImpl implements CartService {
             throw new BusinessException(ErrorCode.CART_ITEM_NOT_FOUND);
         }
 
-        // 2. Validate live status & stock for all selected items (BR-11C, BR-12B)
-        for (CartItem item : items) {
-            Product product = item.getProduct();
-            ProductVariant variant = item.getProductVariant();
-            Shop shop = (product != null) ? product.getShop() : null;
+        // 2. Validate 5-Tier Gatekeeper, Anti-Self-Buying, Live Price & Stock
+        orderPricingEngine.validateCartItemsGatekeeper(userId, items);
 
-            if (shop == null || shop.getStatus() == ShopStatus.BANNED || shop.getStatus() == ShopStatus.SUSPENDED) {
-                throw new BusinessException(ErrorCode.SHOP_NOT_ACTIVE);
-            }
-            if (shop.getStatus() == ShopStatus.PAUSED) {
-                throw new BusinessException(ErrorCode.SHOP_IS_PAUSED);
-            }
-            if (product == null || product.isDeleted() || product.isSuspended()
-                    || product.getVisibilityStatus() != ProductVisibilityStatus.PUBLISHED
-                    || product.getApprovalStatus() != ProductApprovalStatus.APPROVED) {
-                throw new BusinessException(ErrorCode.PRODUCT_NOT_APPROVED);
-            }
-            if (variant == null || variant.isDeleted() || variant.getStatus() == ProductVariantStatus.INACTIVE) {
-                throw new BusinessException(ErrorCode.NO_ACTIVE_VARIANT);
-            }
-            if (item.getQuantity() <= 0) {
-                throw new BusinessException(ErrorCode.INVALID_QUANTITY);
-            }
-            if (variant.getStockQuantity() < item.getQuantity()) {
-                throw new BusinessException(ErrorCode.INSUFFICIENT_STOCK);
-            }
-        }
-
-        // 3. Fallback image resolution
-        Set<UUID> missingImageProductIds = items.stream()
-                .filter(item -> item.getProduct() != null && item.getProductVariant() != null &&
-                        (item.getProductVariant().getImageUrl() == null || item.getProductVariant().getImageUrl().isBlank()))
-                .map(item -> item.getProduct().getId())
-                .collect(Collectors.toSet());
-
-        Map<UUID, String> fallbackCoverMap = new HashMap<>();
-        if (!missingImageProductIds.isEmpty()) {
-            List<ProductImage> coverImages = productImageRepository.findByProductIdInAndDisplayOrder(missingImageProductIds, 0);
-            for (ProductImage pi : coverImages) {
-                fallbackCoverMap.put(pi.getProduct().getId(), pi.getImageUrl());
-            }
-        }
-
-        List<String> warnings = new ArrayList<>();
-        LocalDateTime now = LocalDateTime.now();
-
-        // 4. Group items by Shop (preserving order)
-        Map<UUID, List<CartItem>> itemsByShopId = new LinkedHashMap<>();
-        Map<UUID, Shop> shopMap = new LinkedHashMap<>();
-        for (CartItem item : items) {
-            UUID sId = item.getProduct().getShop().getId();
-            itemsByShopId.computeIfAbsent(sId, k -> new ArrayList<>()).add(item);
-            shopMap.putIfAbsent(sId, item.getProduct().getShop());
-        }
-
-        // 5. Fetch Shipping Options for all involved shops in batch (Zero N+1)
-        Map<UUID, BigDecimal> shopShippingFeeMap = new HashMap<>();
-        List<ShippingOption> shippingOptions = shippingOptionRepository.findByShopIdIn(shopMap.keySet());
-        for (ShippingOption so : shippingOptions) {
-            if (so.getShop() != null && so.isActive() && so.getShippingFee() != null) {
-                shopShippingFeeMap.put(so.getShop().getId(), so.getShippingFee().setScale(2, RoundingMode.HALF_UP));
-            }
-        }
-
-        // 6. Fetch & Categorize Shop Vouchers (PRODUCT vs SHIPPING_FEE)
-        Map<UUID, Voucher> shopProductVoucherMap = new HashMap<>();
-        Map<UUID, Voucher> shopShippingVoucherMap = new HashMap<>();
-        if (request.shopVoucherIds() != null && !request.shopVoucherIds().isEmpty()) {
-            List<UUID> uniqueShopVoucherIds = request.shopVoucherIds().stream()
-                    .filter(Objects::nonNull)
-                    .distinct()
-                    .toList();
-            if (!uniqueShopVoucherIds.isEmpty()) {
-                List<Voucher> shopVouchers = voucherRepository.findAllWithShopByIdIn(uniqueShopVoucherIds);
-                for (Voucher sv : shopVouchers) {
-                    if (sv.getType() == VoucherType.SHOP && sv.getShop() != null) {
-                        if (sv.getAppliesTo() == VoucherAppliesTo.PRODUCT) {
-                            if (shopProductVoucherMap.containsKey(sv.getShop().getId())) {
-                                warnings.add("Shop " + sv.getShop().getName() + " chỉ áp dụng tối đa 1 voucher sản phẩm. Đã bỏ qua mã " + sv.getCode());
-                            } else {
-                                shopProductVoucherMap.put(sv.getShop().getId(), sv);
-                            }
-                        } else if (sv.getAppliesTo() == VoucherAppliesTo.SHIPPING_FEE) {
-                            if (shopShippingVoucherMap.containsKey(sv.getShop().getId())) {
-                                warnings.add("Shop " + sv.getShop().getName() + " chỉ áp dụng tối đa 1 voucher vận chuyển. Đã bỏ qua mã " + sv.getCode());
-                            } else {
-                                shopShippingVoucherMap.put(sv.getShop().getId(), sv);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 7. First pass on Shops: Calculate shopSubtotal, shippingFee, and Shop Vouchers (Product & Shipping)
-        BigDecimal totalProductAmount = BigDecimal.ZERO;
-        BigDecimal totalShippingFee = BigDecimal.ZERO;
-        BigDecimal totalShopProductDiscount = BigDecimal.ZERO;
-        BigDecimal totalShopShippingDiscount = BigDecimal.ZERO;
-
-        Map<UUID, BigDecimal> shopSubtotalMap = new LinkedHashMap<>();
-        Map<UUID, BigDecimal> shopProductDiscountMap = new LinkedHashMap<>();
-        Map<UUID, BigDecimal> shopBaseProductAmountMap = new LinkedHashMap<>();
-        Map<UUID, BigDecimal> shopShippingDiscountMap = new LinkedHashMap<>();
-        Map<UUID, BigDecimal> shopBaseShippingFeeMap = new LinkedHashMap<>();
-        Map<UUID, List<AppliedVoucherPreviewResponse>> shopAppliedVouchersMap = new LinkedHashMap<>();
-        Map<UUID, List<CartItemPreviewResponse>> rawItemPreviewsMap = new LinkedHashMap<>();
-
-        for (Map.Entry<UUID, List<CartItem>> entry : itemsByShopId.entrySet()) {
-            UUID shopId = entry.getKey();
-            Shop shop = shopMap.get(shopId);
-            List<CartItem> shopItems = entry.getValue();
-
-            BigDecimal shopSubtotal = BigDecimal.ZERO;
-            List<CartItemPreviewResponse> rawItems = new ArrayList<>();
-
-            for (CartItem item : shopItems) {
-                Product product = item.getProduct();
-                ProductVariant variant = item.getProductVariant();
-
-                BigDecimal livePrice = (variant.getPrice() != null)
-                        ? variant.getPrice().setScale(2, RoundingMode.HALF_UP)
-                        : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-                int quantity = item.getQuantity();
-                BigDecimal originalSubtotal = livePrice.multiply(BigDecimal.valueOf(quantity)).setScale(2, RoundingMode.HALF_UP);
-                shopSubtotal = shopSubtotal.add(originalSubtotal);
-
-                String imageUrl = (variant.getImageUrl() != null && !variant.getImageUrl().isBlank())
-                        ? variant.getImageUrl()
-                        : fallbackCoverMap.get(product.getId());
-
-                rawItems.add(new CartItemPreviewResponse(
-                        item.getId(),
-                        variant.getId(),
-                        product.getName(),
-                        variant.getVariantName(),
-                        imageUrl,
-                        livePrice,
-                        quantity,
-                        originalSubtotal,
-                        BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
-                        livePrice,
-                        originalSubtotal
-                ));
-            }
-
-            shopSubtotalMap.put(shopId, shopSubtotal);
-            rawItemPreviewsMap.put(shopId, rawItems);
-            totalProductAmount = totalProductAmount.add(shopSubtotal);
-
-            BigDecimal shopShippingFee = shopShippingFeeMap.getOrDefault(shopId, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
-            totalShippingFee = totalShippingFee.add(shopShippingFee);
-
-            List<AppliedVoucherPreviewResponse> appliedVouchers = new ArrayList<>();
-
-            // 7a. Evaluate Shop Product Voucher
-            BigDecimal shopProductDiscount = BigDecimal.ZERO;
-            Voucher shopProductVoucher = shopProductVoucherMap.get(shopId);
-            if (shopProductVoucher != null) {
-                boolean isTimeValid = (shopProductVoucher.getStartDate() == null || !shopProductVoucher.getStartDate().isAfter(now))
-                        && (shopProductVoucher.getEndDate() == null || !shopProductVoucher.getEndDate().isBefore(now));
-                boolean isUsageValid = shopProductVoucher.getUsageLimit() == null
-                        || ((shopProductVoucher.getUsedCount() != null ? shopProductVoucher.getUsedCount() : 0)
-                        + (shopProductVoucher.getReservedCount() != null ? shopProductVoucher.getReservedCount() : 0)) < shopProductVoucher.getUsageLimit();
-                BigDecimal minOrder = shopProductVoucher.getMinOrderAmount() != null ? shopProductVoucher.getMinOrderAmount() : BigDecimal.ZERO;
-
-                if (!isTimeValid || !isUsageValid) {
-                    warnings.add("Voucher của shop " + shop.getName() + " không còn hiệu lực");
-                } else if (shopSubtotal.compareTo(minOrder) < 0) {
-                    long roundedUpsell = minOrder.subtract(shopSubtotal).setScale(0, RoundingMode.HALF_UP).longValue();
-                    String formattedUpsell = String.format(Locale.GERMAN, "%,d", roundedUpsell);
-                    warnings.add("Voucher " + shopProductVoucher.getCode() + " yêu cầu đơn từ shop " + shop.getName() + " tối thiểu thêm " + formattedUpsell + "₫");
-                } else {
-                    if (shopProductVoucher.getDiscountType() == DiscountType.FIXED_AMOUNT) {
-                        shopProductDiscount = shopProductVoucher.getDiscountValue().min(shopSubtotal);
-                    } else { // PERCENTAGE
-                        BigDecimal raw = shopSubtotal.multiply(shopProductVoucher.getDiscountValue())
-                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                        if (shopProductVoucher.getMaxDiscountAmount() != null) {
-                            raw = raw.min(shopProductVoucher.getMaxDiscountAmount());
-                        }
-                        shopProductDiscount = raw.min(shopSubtotal);
-                    }
-                    shopProductDiscount = shopProductDiscount.setScale(2, RoundingMode.HALF_UP);
-                    appliedVouchers.add(new AppliedVoucherPreviewResponse(
-                            shopProductVoucher.getId(),
-                            shopProductVoucher.getCode(),
-                            shopProductVoucher.getName(),
-                            shopProductDiscount
-                    ));
-                }
-            }
-
-            // 7b. Evaluate Shop Shipping Voucher (Trợ giá ship của Shop)
-            BigDecimal shopShippingDiscount = BigDecimal.ZERO;
-            Voucher shopShippingVoucher = shopShippingVoucherMap.get(shopId);
-            if (shopShippingVoucher != null) {
-                boolean isTimeValid = (shopShippingVoucher.getStartDate() == null || !shopShippingVoucher.getStartDate().isAfter(now))
-                        && (shopShippingVoucher.getEndDate() == null || !shopShippingVoucher.getEndDate().isBefore(now));
-                boolean isUsageValid = shopShippingVoucher.getUsageLimit() == null
-                        || ((shopShippingVoucher.getUsedCount() != null ? shopShippingVoucher.getUsedCount() : 0)
-                        + (shopShippingVoucher.getReservedCount() != null ? shopShippingVoucher.getReservedCount() : 0)) < shopShippingVoucher.getUsageLimit();
-                BigDecimal minOrder = shopShippingVoucher.getMinOrderAmount() != null ? shopShippingVoucher.getMinOrderAmount() : BigDecimal.ZERO;
-
-                if (!isTimeValid || !isUsageValid) {
-                    warnings.add("Voucher vận chuyển của shop " + shop.getName() + " không còn hiệu lực");
-                } else if (shopSubtotal.compareTo(minOrder) < 0) {
-                    long roundedUpsell = minOrder.subtract(shopSubtotal).setScale(0, RoundingMode.HALF_UP).longValue();
-                    String formattedUpsell = String.format(Locale.GERMAN, "%,d", roundedUpsell);
-                    warnings.add("Voucher " + shopShippingVoucher.getCode() + " yêu cầu đơn từ shop " + shop.getName() + " tối thiểu thêm " + formattedUpsell + "₫");
-                } else {
-                    if (shopShippingVoucher.getDiscountType() == DiscountType.FIXED_AMOUNT) {
-                        shopShippingDiscount = shopShippingVoucher.getDiscountValue().min(shopShippingFee);
-                    } else { // PERCENTAGE
-                        BigDecimal raw = shopShippingFee.multiply(shopShippingVoucher.getDiscountValue())
-                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                        if (shopShippingVoucher.getMaxDiscountAmount() != null) {
-                            raw = raw.min(shopShippingVoucher.getMaxDiscountAmount());
-                        }
-                        shopShippingDiscount = raw.min(shopShippingFee);
-                    }
-                    shopShippingDiscount = shopShippingDiscount.setScale(2, RoundingMode.HALF_UP);
-                    appliedVouchers.add(new AppliedVoucherPreviewResponse(
-                            shopShippingVoucher.getId(),
-                            shopShippingVoucher.getCode(),
-                            shopShippingVoucher.getName(),
-                            shopShippingDiscount
-                    ));
-                }
-            }
-
-            shopProductDiscountMap.put(shopId, shopProductDiscount);
-            BigDecimal shopBaseProductAmount = shopSubtotal.subtract(shopProductDiscount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-            shopBaseProductAmountMap.put(shopId, shopBaseProductAmount);
-            totalShopProductDiscount = totalShopProductDiscount.add(shopProductDiscount);
-
-            shopShippingDiscountMap.put(shopId, shopShippingDiscount);
-            BigDecimal shopBaseShippingFee = shopShippingFee.subtract(shopShippingDiscount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-            shopBaseShippingFeeMap.put(shopId, shopBaseShippingFee);
-            totalShopShippingDiscount = totalShopShippingDiscount.add(shopShippingDiscount);
-
-            shopAppliedVouchersMap.put(shopId, appliedVouchers);
-        }
-
-        // 8. Evaluate Platform Vouchers (Tier 1: Sàn -> Shop)
-        // 8a. Platform Product Voucher
-        BigDecimal totalPlatformProductDiscount = BigDecimal.ZERO;
-        BigDecimal totalBaseProductAmount = totalProductAmount.subtract(totalShopProductDiscount).max(BigDecimal.ZERO);
-
-        if (request.platformVoucherId() != null) {
-            Optional<Voucher> platVoucherOpt = voucherRepository.findWithShopById(request.platformVoucherId());
-            if (platVoucherOpt.isEmpty()) {
-                warnings.add("Voucher toàn sàn không tồn tại");
-            } else {
-                Voucher pv = platVoucherOpt.get();
-                boolean isTypeValid = pv.getType() == VoucherType.PLATFORM;
-                boolean isTimeValid = (pv.getStartDate() == null || !pv.getStartDate().isAfter(now))
-                        && (pv.getEndDate() == null || !pv.getEndDate().isBefore(now));
-                boolean isUsageValid = pv.getUsageLimit() == null
-                        || ((pv.getUsedCount() != null ? pv.getUsedCount() : 0)
-                        + (pv.getReservedCount() != null ? pv.getReservedCount() : 0)) < pv.getUsageLimit();
-                boolean isProductVoucher = pv.getAppliesTo() == VoucherAppliesTo.PRODUCT;
-
-                BigDecimal minOrder = pv.getMinOrderAmount() != null ? pv.getMinOrderAmount() : BigDecimal.ZERO;
-
-                if (!isTypeValid || !isTimeValid || !isUsageValid || !isProductVoucher) {
-                    warnings.add("Voucher toàn sàn " + pv.getCode() + " không còn hiệu lực");
-                } else if (totalBaseProductAmount.compareTo(minOrder) < 0) {
-                    long roundedUpsell = minOrder.subtract(totalBaseProductAmount).setScale(0, RoundingMode.HALF_UP).longValue();
-                    String formattedUpsell = String.format(Locale.GERMAN, "%,d", roundedUpsell);
-                    warnings.add("Voucher toàn sàn " + pv.getCode() + " yêu cầu giá trị đơn tối thiểu thêm " + formattedUpsell + "₫");
-                } else {
-                    if (pv.getDiscountType() == DiscountType.FIXED_AMOUNT) {
-                        totalPlatformProductDiscount = pv.getDiscountValue().min(totalBaseProductAmount);
-                    } else { // PERCENTAGE
-                        BigDecimal raw = totalBaseProductAmount.multiply(pv.getDiscountValue())
-                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                        if (pv.getMaxDiscountAmount() != null) {
-                            raw = raw.min(pv.getMaxDiscountAmount());
-                        }
-                        totalPlatformProductDiscount = raw.min(totalBaseProductAmount);
-                    }
-                    totalPlatformProductDiscount = totalPlatformProductDiscount.setScale(2, RoundingMode.HALF_UP);
-                }
-            }
-        }
-
-        // 8b. Platform FreeShip Voucher
-        BigDecimal totalPlatformShippingDiscount = BigDecimal.ZERO;
-        BigDecimal totalBaseShippingFee = totalShippingFee.subtract(totalShopShippingDiscount).max(BigDecimal.ZERO);
-
-        if (request.platformShippingVoucherId() != null) {
-            Optional<Voucher> platShipVoucherOpt = voucherRepository.findWithShopById(request.platformShippingVoucherId());
-            if (platShipVoucherOpt.isEmpty()) {
-                warnings.add("Voucher vận chuyển toàn sàn không tồn tại");
-            } else {
-                Voucher psv = platShipVoucherOpt.get();
-                boolean isTypeValid = psv.getType() == VoucherType.PLATFORM;
-                boolean isTimeValid = (psv.getStartDate() == null || !psv.getStartDate().isAfter(now))
-                        && (psv.getEndDate() == null || !psv.getEndDate().isBefore(now));
-                boolean isUsageValid = psv.getUsageLimit() == null
-                        || ((psv.getUsedCount() != null ? psv.getUsedCount() : 0)
-                        + (psv.getReservedCount() != null ? psv.getReservedCount() : 0)) < psv.getUsageLimit();
-                boolean isShippingVoucher = psv.getAppliesTo() == VoucherAppliesTo.SHIPPING_FEE;
-
-                BigDecimal minOrder = psv.getMinOrderAmount() != null ? psv.getMinOrderAmount() : BigDecimal.ZERO;
-
-                if (!isTypeValid || !isTimeValid || !isUsageValid || !isShippingVoucher) {
-                    warnings.add("Voucher vận chuyển toàn sàn " + psv.getCode() + " không còn hiệu lực");
-                } else if (totalProductAmount.compareTo(minOrder) < 0) {
-                    long roundedUpsell = minOrder.subtract(totalProductAmount).setScale(0, RoundingMode.HALF_UP).longValue();
-                    String formattedUpsell = String.format(Locale.GERMAN, "%,d", roundedUpsell);
-                    warnings.add("Voucher FreeShip " + psv.getCode() + " yêu cầu tổng tiền hàng tối thiểu thêm " + formattedUpsell + "₫");
-                } else {
-                    if (psv.getDiscountType() == DiscountType.FIXED_AMOUNT) {
-                        totalPlatformShippingDiscount = psv.getDiscountValue().min(totalBaseShippingFee);
-                    } else { // PERCENTAGE
-                        BigDecimal raw = totalBaseShippingFee.multiply(psv.getDiscountValue())
-                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                        if (psv.getMaxDiscountAmount() != null) {
-                            raw = raw.min(psv.getMaxDiscountAmount());
-                        }
-                        totalPlatformShippingDiscount = raw.min(totalBaseShippingFee);
-                    }
-                    totalPlatformShippingDiscount = totalPlatformShippingDiscount.setScale(2, RoundingMode.HALF_UP);
-                }
-            }
-        }
-
-        // 9. Allocate Platform Discounts Pro-Rata to Shops (Tier 1)
-        Map<UUID, BigDecimal> allocatedPlatformProductDiscountMap = new HashMap<>();
-        Map<UUID, BigDecimal> allocatedPlatformShippingDiscountMap = new HashMap<>();
-
-        // 9a. Pro-Rata Platform Product Discount to Shops
-        if (totalPlatformProductDiscount.compareTo(BigDecimal.ZERO) > 0 && totalBaseProductAmount.compareTo(BigDecimal.ZERO) > 0) {
-            UUID maxShopId = null;
-            BigDecimal maxBase = BigDecimal.ZERO;
-            BigDecimal allocatedSum = BigDecimal.ZERO;
-
-            for (Map.Entry<UUID, BigDecimal> entry : shopBaseProductAmountMap.entrySet()) {
-                UUID sId = entry.getKey();
-                BigDecimal base = entry.getValue();
-                if (base.compareTo(maxBase) > 0) {
-                    maxBase = base;
-                    maxShopId = sId;
-                }
-                BigDecimal alloc = totalPlatformProductDiscount.multiply(base)
-                        .divide(totalBaseProductAmount, 2, RoundingMode.HALF_UP)
-                        .min(base);
-                allocatedPlatformProductDiscountMap.put(sId, alloc);
-                allocatedSum = allocatedSum.add(alloc);
-            }
-
-            BigDecimal diff = totalPlatformProductDiscount.subtract(allocatedSum);
-            if (diff.compareTo(BigDecimal.ZERO) != 0 && maxShopId != null) {
-                BigDecimal current = allocatedPlatformProductDiscountMap.get(maxShopId);
-                allocatedPlatformProductDiscountMap.put(maxShopId, current.add(diff).max(BigDecimal.ZERO));
-            }
-        }
-
-        // 9b. Pro-Rata Platform Shipping Discount to Shops
-        if (totalPlatformShippingDiscount.compareTo(BigDecimal.ZERO) > 0 && totalBaseShippingFee.compareTo(BigDecimal.ZERO) > 0) {
-            UUID maxShopShipId = null;
-            BigDecimal maxBaseShip = BigDecimal.ZERO;
-            BigDecimal allocatedSumShip = BigDecimal.ZERO;
-
-            for (Map.Entry<UUID, BigDecimal> entry : shopBaseShippingFeeMap.entrySet()) {
-                UUID sId = entry.getKey();
-                BigDecimal baseShip = entry.getValue();
-                if (baseShip.compareTo(maxBaseShip) > 0) {
-                    maxBaseShip = baseShip;
-                    maxShopShipId = sId;
-                }
-                BigDecimal alloc = totalPlatformShippingDiscount.multiply(baseShip)
-                        .divide(totalBaseShippingFee, 2, RoundingMode.HALF_UP)
-                        .min(baseShip);
-                allocatedPlatformShippingDiscountMap.put(sId, alloc);
-                allocatedSumShip = allocatedSumShip.add(alloc);
-            }
-
-            BigDecimal diffShip = totalPlatformShippingDiscount.subtract(allocatedSumShip);
-            if (diffShip.compareTo(BigDecimal.ZERO) != 0 && maxShopShipId != null) {
-                BigDecimal current = allocatedPlatformShippingDiscountMap.get(maxShopShipId);
-                allocatedPlatformShippingDiscountMap.put(maxShopShipId, current.add(diffShip).max(BigDecimal.ZERO));
-            }
-        }
-
-        // 10. Tier 2 Pro-Rata (Shop -> Items) & Build ShopCartPreviewGroupResponse
-        List<ShopCartPreviewGroupResponse> shopGroups = new ArrayList<>();
-
-        for (Map.Entry<UUID, List<CartItem>> entry : itemsByShopId.entrySet()) {
-            UUID shopId = entry.getKey();
-            Shop shop = shopMap.get(shopId);
-            BigDecimal shopSubtotal = shopSubtotalMap.get(shopId);
-            BigDecimal shopShippingFee = shopShippingFeeMap.getOrDefault(shopId, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
-
-            BigDecimal shopProdDisc = shopProductDiscountMap.getOrDefault(shopId, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
-            BigDecimal shopShipDisc = shopShippingDiscountMap.getOrDefault(shopId, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
-            BigDecimal allocPlatProdDisc = allocatedPlatformProductDiscountMap.getOrDefault(shopId, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
-            BigDecimal allocPlatShipDisc = allocatedPlatformShippingDiscountMap.getOrDefault(shopId, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
-
-            BigDecimal totalItemDiscountForShop = shopProdDisc.add(allocPlatProdDisc).min(shopSubtotal);
-            List<CartItemPreviewResponse> rawItems = rawItemPreviewsMap.get(shopId);
-            List<CartItemPreviewResponse> finalItems = new ArrayList<>();
-
-            if (totalItemDiscountForShop.compareTo(BigDecimal.ZERO) > 0 && shopSubtotal.compareTo(BigDecimal.ZERO) > 0) {
-                int maxItemIndex = 0;
-                BigDecimal maxItemSubtotal = BigDecimal.ZERO;
-                for (int i = 0; i < rawItems.size(); i++) {
-                    CartItemPreviewResponse ip = rawItems.get(i);
-                    if (ip.originalSubtotal().compareTo(maxItemSubtotal) > 0) {
-                        maxItemSubtotal = ip.originalSubtotal();
-                        maxItemIndex = i;
-                    }
-                }
-
-                List<BigDecimal> itemDiscounts = new ArrayList<>();
-                BigDecimal itemAllocSum = BigDecimal.ZERO;
-
-                for (CartItemPreviewResponse ip : rawItems) {
-                    BigDecimal disc = totalItemDiscountForShop.multiply(ip.originalSubtotal())
-                            .divide(shopSubtotal, 2, RoundingMode.HALF_UP)
-                            .min(ip.originalSubtotal());
-                    itemDiscounts.add(disc);
-                    itemAllocSum = itemAllocSum.add(disc);
-                }
-
-                BigDecimal discDiff = totalItemDiscountForShop.subtract(itemAllocSum);
-                if (discDiff.compareTo(BigDecimal.ZERO) != 0) {
-                    BigDecimal adj = itemDiscounts.get(maxItemIndex).add(discDiff)
-                            .max(BigDecimal.ZERO).min(rawItems.get(maxItemIndex).originalSubtotal());
-                    itemDiscounts.set(maxItemIndex, adj);
-                }
-
-                for (int i = 0; i < rawItems.size(); i++) {
-                    CartItemPreviewResponse ip = rawItems.get(i);
-                    BigDecimal disc = itemDiscounts.get(i);
-                    BigDecimal finalSub = ip.originalSubtotal().subtract(disc).max(BigDecimal.ZERO);
-                    int itemQty = Math.max(1, ip.quantity());
-                    BigDecimal discountedUnit = finalSub.divide(BigDecimal.valueOf(itemQty), 2, RoundingMode.HALF_UP);
-
-                    finalItems.add(new CartItemPreviewResponse(
-                            ip.cartItemId(),
-                            ip.productVariantId(),
-                            ip.productName(),
-                            ip.variantName(),
-                            ip.imageUrl(),
-                            ip.originalPrice(),
-                            ip.quantity(),
-                            ip.originalSubtotal(),
-                            disc,
-                            discountedUnit,
-                            finalSub
-                    ));
-                }
-            } else {
-                finalItems = rawItems;
-            }
-
-            BigDecimal finalShippingFeeForShop = shopShippingFee.subtract(shopShipDisc).subtract(allocPlatShipDisc).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal shopProductFinal = shopSubtotal.subtract(totalItemDiscountForShop).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal shopFinalAmount = shopProductFinal.add(finalShippingFeeForShop).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal totalShopDiscountForShop = shopProdDisc.add(shopShipDisc).setScale(2, RoundingMode.HALF_UP);
-
-            List<AppliedVoucherPreviewResponse> appliedVouchers = shopAppliedVouchersMap.getOrDefault(shopId, Collections.emptyList());
-            AppliedVoucherPreviewResponse firstApplied = appliedVouchers.isEmpty() ? null : appliedVouchers.get(0);
-
-            shopGroups.add(new ShopCartPreviewGroupResponse(
-                    shopId,
-                    shop.getName(),
-                    shopSubtotal,
-                    shopShippingFee,
-                    shopProdDisc,
-                    shopShipDisc,
-                    allocPlatProdDisc,
-                    allocPlatShipDisc,
-                    finalShippingFeeForShop,
-                    totalShopDiscountForShop,
-                    shopFinalAmount,
-                    firstApplied,
-                    appliedVouchers,
-                    finalItems
-            ));
-        }
-
-        // 11. Aggregate Grand Totals
-        BigDecimal totalShopDiscountAmount = totalShopProductDiscount.add(totalShopShippingDiscount).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal totalPlatformDiscountAmount = totalPlatformProductDiscount.add(totalPlatformShippingDiscount).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal totalSavedAmount = totalShopDiscountAmount.add(totalPlatformDiscountAmount).setScale(2, RoundingMode.HALF_UP);
-
-        BigDecimal finalProductAmount = totalProductAmount.subtract(totalShopProductDiscount).subtract(totalPlatformProductDiscount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal finalShippingFee = totalShippingFee.subtract(totalShopShippingDiscount).subtract(totalPlatformShippingDiscount).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal finalTotalAmount = finalProductAmount.add(finalShippingFee).setScale(2, RoundingMode.HALF_UP);
-
-        int totalSelectedItems = items.stream().mapToInt(CartItem::getQuantity).sum();
-
-        log.info("Cart preview completed for user {}: totalProduct={}, totalShip={}, totalShopDisc={}, totalPlatDisc={}, finalProduct={}, finalShip={}, finalTotal={}",
-                userId, totalProductAmount, totalShippingFee, totalShopDiscountAmount, totalPlatformDiscountAmount, finalProductAmount, finalShippingFee, finalTotalAmount);
+        // 3. Calculate pricing, shipping & vouchers via shared OrderPricingEngine (Zero DB Lock)
+        PricingCalculationResult calc = orderPricingEngine.calculate(
+                userId,
+                items,
+                request.shopVoucherIds(),
+                request.platformVoucherId(),
+                request.platformShippingVoucherId()
+        );
 
         return new CartPreviewResponse(
-                totalProductAmount,
-                totalShippingFee,
-                totalShopDiscountAmount,
-                totalPlatformDiscountAmount,
-                totalSavedAmount,
-                finalProductAmount,
-                finalShippingFee,
-                finalTotalAmount,
-                totalSelectedItems,
-                shopGroups,
-                warnings
+                calc.totalProductAmount(),
+                calc.totalShippingFee(),
+                calc.totalShopDiscountAmount(),
+                calc.totalPlatformDiscountAmount(),
+                calc.totalSavedAmount(),
+                calc.finalProductAmount(),
+                calc.finalShippingFee(),
+                calc.finalTotalAmount(),
+                calc.totalSelectedItems(),
+                calc.shops(),
+                calc.warnings()
         );
     }
 }
-

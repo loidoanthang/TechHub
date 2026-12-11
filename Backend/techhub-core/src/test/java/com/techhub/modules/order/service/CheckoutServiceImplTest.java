@@ -64,6 +64,8 @@ import com.techhub.modules.voucher.entity.Voucher;
 import com.techhub.modules.voucher.repository.VoucherRedemptionRepository;
 import com.techhub.modules.voucher.repository.VoucherRepository;
 import com.techhub.modules.order.service.CheckoutService;
+import com.techhub.modules.cart.service.OrderPricingEngine;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Unit Tests cho CheckoutService (POST /api/checkout/preview - 24 Test Cases)")
@@ -131,6 +133,13 @@ class CheckoutServiceImplTest {
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
+        OrderPricingEngine orderPricingEngine = new OrderPricingEngine(
+                productImageRepository,
+                shippingOptionRepository,
+                voucherRepository,
+                voucherRedemptionRepository
+        );
+        ReflectionTestUtils.setField(checkoutService, "orderPricingEngine", orderPricingEngine);
 
         buyer = new User();
         buyer.setId(userId);

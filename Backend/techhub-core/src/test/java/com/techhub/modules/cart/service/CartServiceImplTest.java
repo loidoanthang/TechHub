@@ -3,12 +3,15 @@ package com.techhub.modules.cart.service;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.cart.dto.request.AddToCartRequest;
+import com.techhub.modules.cart.dto.request.DeleteCartItemsRequest;
 import com.techhub.modules.cart.dto.request.UpdateCartItemRequest;
 import com.techhub.modules.cart.dto.response.CartCountResponse;
 import com.techhub.modules.cart.dto.response.CartItemResponse;
 import com.techhub.modules.cart.dto.response.CartResponse;
+import com.techhub.modules.cart.dto.response.RecentCartResponse;
 import com.techhub.modules.cart.dto.response.ShopCartGroupResponse;
 import com.techhub.modules.cart.service.impl.CartServiceImpl;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -761,6 +764,109 @@ class CartServiceImplTest {
 
         verifyNoInteractions(cartRepository);
         verifyNoInteractions(cartItemRepository);
+    }
+
+    // ==========================================
+    // UNIT TESTS CHO GET /api/cart/recent
+    // ==========================================
+
+    @Test
+    @DisplayName("TC-01: getRecentCartItems_NullUserId_ReturnsEmpty")
+    void getRecentCartItems_NullUserId_ReturnsEmpty() {
+        RecentCartResponse response = cartService.getRecentCartItems(null);
+
+        assertNotNull(response);
+        assertEquals(0, response.totalItemTypes());
+        assertEquals(0, response.remainingCount());
+        assertTrue(response.items().isEmpty());
+
+        verifyNoInteractions(cartItemRepository, productImageRepository);
+    }
+
+    @Test
+    @DisplayName("TC-02: getRecentCartItems_EmptyCart_ReturnsEmpty")
+    void getRecentCartItems_EmptyCart_ReturnsEmpty() {
+        when(cartItemRepository.countByUserId(userId)).thenReturn(0);
+
+        RecentCartResponse response = cartService.getRecentCartItems(userId);
+
+        assertNotNull(response);
+        assertEquals(0, response.totalItemTypes());
+        assertEquals(0, response.remainingCount());
+        assertTrue(response.items().isEmpty());
+
+        verify(cartItemRepository, times(1)).countByUserId(userId);
+        verify(cartItemRepository, never()).findRecentByUserId(any(), any());
+        verifyNoInteractions(cartRepository, productImageRepository);
+    }
+
+    @Test
+    @DisplayName("TC-03: getRecentCartItems_ThreeItems_ReturnsAllThreeAndZeroRemaining")
+    void getRecentCartItems_ThreeItems_ReturnsAllThreeAndZeroRemaining() {
+        Product product = createValidProduct(UUID.randomUUID(), "TechHub Store", ShopStatus.ACTIVE, UserStatus.ACTIVE);
+        List<CartItem> recentItems = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            ProductVariant variant = createValidVariant(product, BigDecimal.valueOf(100000L * (i + 1)), 10, "img-" + i + ".jpg");
+            recentItems.add(createCartItem(cart, product, variant, i + 1));
+        }
+
+        when(cartItemRepository.countByUserId(userId)).thenReturn(3);
+        when(cartItemRepository.findRecentByUserId(userId, PageRequest.of(0, 5))).thenReturn(recentItems);
+
+        RecentCartResponse response = cartService.getRecentCartItems(userId);
+
+        assertEquals(3, response.totalItemTypes());
+        assertEquals(0, response.remainingCount());
+        assertEquals(3, response.items().size());
+        verifyNoInteractions(productImageRepository);
+    }
+
+    @Test
+    @DisplayName("TC-04: getRecentCartItems_EightItems_ReturnsFiveAndThreeRemaining")
+    void getRecentCartItems_EightItems_ReturnsFiveAndThreeRemaining() {
+        Product product = createValidProduct(UUID.randomUUID(), "TechHub Store", ShopStatus.ACTIVE, UserStatus.ACTIVE);
+        List<CartItem> recentFive = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            ProductVariant variant = createValidVariant(product, BigDecimal.valueOf(50000L * (i + 1)), 10, "img-" + i + ".jpg");
+            recentFive.add(createCartItem(cart, product, variant, 1));
+        }
+
+        when(cartItemRepository.countByUserId(userId)).thenReturn(8);
+        when(cartItemRepository.findRecentByUserId(userId, PageRequest.of(0, 5))).thenReturn(recentFive);
+
+        RecentCartResponse response = cartService.getRecentCartItems(userId);
+
+        assertEquals(8, response.totalItemTypes());
+        assertEquals(3, response.remainingCount());
+        assertEquals(5, response.items().size());
+        verifyNoInteractions(cartRepository, productImageRepository);
+    }
+
+    @Test
+    @DisplayName("TC-05: getRecentCartItems_FallbackCoverImageAndPriceScale")
+    void getRecentCartItems_FallbackCoverImageAndPriceScale() {
+        Product product = createValidProduct(UUID.randomUUID(), "TechHub Store", ShopStatus.ACTIVE, UserStatus.ACTIVE);
+        ProductVariant variant = createValidVariant(product, new BigDecimal("185000.456"), 5, null);
+        CartItem item = createCartItem(cart, product, variant, 2);
+
+        ProductImage cover = ProductImage.builder()
+                .id(UUID.randomUUID())
+                .product(product)
+                .imageUrl("https://cdn.techhub.vn/cover.jpg")
+                .displayOrder(0)
+                .build();
+
+        when(cartItemRepository.countByUserId(userId)).thenReturn(1);
+        when(cartItemRepository.findRecentByUserId(userId, PageRequest.of(0, 5))).thenReturn(List.of(item));
+        when(productImageRepository.findByProductIdInAndDisplayOrder(Set.of(product.getId()), 0))
+                .thenReturn(List.of(cover));
+
+        RecentCartResponse response = cartService.getRecentCartItems(userId);
+
+        assertEquals(1, response.items().size());
+        assertEquals("https://cdn.techhub.vn/cover.jpg", response.items().get(0).imageUrl());
+        assertEquals(new BigDecimal("185000.46"), response.items().get(0).price());
+        assertEquals(2, response.items().get(0).quantity());
     }
 
     // ==========================================
@@ -1719,6 +1825,96 @@ class CartServiceImplTest {
                 () -> cartService.deleteCartItem(userId, otherUserItemId));
         assertEquals(ErrorCode.CART_ITEM_NOT_FOUND, ex.getErrorCode());
         verify(cartItemRepository, never()).delete(any(CartItem.class));
+    }
+
+    // ==========================================
+    // UNIT TESTS CHO DELETE /api/cart/items (BULK DELETE)
+    // ==========================================
+
+    @Test
+    @DisplayName("TC-01: deleteCartItems_Success_HappyPath")
+    void deleteCartItems_Success_HappyPath() {
+        UUID id1 = UUID.randomUUID();
+        UUID id2 = UUID.randomUUID();
+        DeleteCartItemsRequest request = new DeleteCartItemsRequest(List.of(id1, id2));
+
+        when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.deleteItemsByCartIdAndIdIn(cart.getId(), List.of(id1, id2))).thenReturn(2);
+
+        assertDoesNotThrow(() -> cartService.deleteCartItems(userId, request));
+
+        verify(cartItemRepository, times(1)).deleteItemsByCartIdAndIdIn(cart.getId(), List.of(id1, id2));
+    }
+
+    @Test
+    @DisplayName("TC-02: deleteCartItems_Success_DeduplicatesIds")
+    void deleteCartItems_Success_DeduplicatesIds() {
+        UUID id1 = UUID.randomUUID();
+        DeleteCartItemsRequest request = new DeleteCartItemsRequest(List.of(id1, id1));
+
+        when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.deleteItemsByCartIdAndIdIn(cart.getId(), List.of(id1))).thenReturn(1);
+
+        assertDoesNotThrow(() -> cartService.deleteCartItems(userId, request));
+
+        verify(cartItemRepository, times(1)).deleteItemsByCartIdAndIdIn(cart.getId(), List.of(id1));
+    }
+
+    @Test
+    @DisplayName("TC-03: deleteCartItems_EmptyInput_ThrowsInvalidInputData")
+    void deleteCartItems_EmptyInput_ThrowsInvalidInputData() {
+        DeleteCartItemsRequest request = new DeleteCartItemsRequest(Collections.emptyList());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> cartService.deleteCartItems(userId, request));
+
+        assertEquals(ErrorCode.INVALID_INPUT_DATA, ex.getErrorCode());
+        verifyNoInteractions(cartRepository, cartItemRepository);
+    }
+
+    @Test
+    @DisplayName("TC-04: deleteCartItems_Exceeds50Items_ThrowsCartLimitExceeded")
+    void deleteCartItems_Exceeds50Items_ThrowsCartLimitExceeded() {
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < 51; i++) {
+            ids.add(UUID.randomUUID());
+        }
+        DeleteCartItemsRequest request = new DeleteCartItemsRequest(ids);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> cartService.deleteCartItems(userId, request));
+
+        assertEquals(ErrorCode.CART_LIMIT_EXCEEDED, ex.getErrorCode());
+        verifyNoInteractions(cartRepository, cartItemRepository);
+    }
+
+    @Test
+    @DisplayName("TC-05: deleteCartItems_CartNotFound_ThrowsCartItemNotFound")
+    void deleteCartItems_CartNotFound_ThrowsCartItemNotFound() {
+        DeleteCartItemsRequest request = new DeleteCartItemsRequest(List.of(UUID.randomUUID()));
+        when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> cartService.deleteCartItems(userId, request));
+
+        assertEquals(ErrorCode.CART_ITEM_NOT_FOUND, ex.getErrorCode());
+        verify(cartItemRepository, never()).deleteItemsByCartIdAndIdIn(any(), any());
+    }
+
+    @Test
+    @DisplayName("TC-06: deleteCartItems_PartialMismatchOrIdor_ThrowsCartItemNotFound")
+    void deleteCartItems_PartialMismatchOrIdor_ThrowsCartItemNotFound() {
+        UUID ownId = UUID.randomUUID();
+        UUID otherUserId = UUID.randomUUID();
+        DeleteCartItemsRequest request = new DeleteCartItemsRequest(List.of(ownId, otherUserId));
+
+        when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.deleteItemsByCartIdAndIdIn(cart.getId(), List.of(ownId, otherUserId))).thenReturn(1);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> cartService.deleteCartItems(userId, request));
+
+        assertEquals(ErrorCode.CART_ITEM_NOT_FOUND, ex.getErrorCode());
     }
 }
 
