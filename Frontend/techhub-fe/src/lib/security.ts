@@ -19,8 +19,8 @@ export function isSafeRelativeUrl(url: string | null | undefined): boolean {
   const trimmed = url.trim();
   if (!trimmed) return false;
 
-  // Preliminary raw check
-  if (!/^\/[^\/\\]/.test(trimmed)) {
+  // Preliminary raw check (allow "/" or "/<non-slash/backslash>...")
+  if (!/^\/(?:$|[^\/\\])/.test(trimmed)) {
     return false;
   }
 
@@ -33,7 +33,7 @@ export function isSafeRelativeUrl(url: string | null | undefined): boolean {
   }
 
   // Must still start with '/' and not followed by '/' or '\' after decode
-  if (!/^\/[^\/\\]/.test(decoded)) {
+  if (!/^\/(?:$|[^\/\\])/.test(decoded)) {
     return false;
   }
 
@@ -77,9 +77,41 @@ export function isSafeMediaUrl(url: string | null | undefined): boolean {
   }
 }
 
+const VNPAY_ALLOWED_SUFFIXES = [".vnpayment.vn", ".vnpay.vn"];
+const VNPAY_EXACT_HOSTS = new Set([
+  "vnpayment.vn",
+  "sandbox.vnpayment.vn",
+  "pay.vnpay.vn",
+  "vnpay.vn",
+]);
+
+function getConfiguredPaymentOrigins(): URL[] {
+  const raw = process.env.NEXT_PUBLIC_VNPAY_ORIGIN;
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .flatMap((entry) => {
+      try {
+        return [new URL(entry)];
+      } catch {
+        return [];
+      }
+    });
+}
+
+function isAllowlistedVnpayHost(hostname: string): boolean {
+  const normalized = hostname.toLowerCase();
+  if (VNPAY_EXACT_HOSTS.has(normalized)) {
+    return true;
+  }
+  return VNPAY_ALLOWED_SUFFIXES.some((suffix) => normalized.endsWith(suffix));
+}
+
 /**
- * Validates that an external redirect URL (e.g. payment gateway) uses https:
- * (or http: only when the current browser page itself is running over http:).
+ * Validates that an external payment redirect URL targets an allowlisted VNPay origin
+ * (or an explicitly configured payment origin) without embedded credentials.
  */
 export function isSafeExternalRedirectUrl(url: string | null | undefined): boolean {
   const trimmed = normalizeUrlInput(url);
@@ -87,16 +119,31 @@ export function isSafeExternalRedirectUrl(url: string | null | undefined): boole
 
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === "https:") return true;
+
+    // Reject URLs containing embedded userinfo credentials (e.g. https://user@host)
+    if (parsed.username || parsed.password) {
+      return false;
+    }
+
+    const configuredOrigins = getConfiguredPaymentOrigins();
     if (
-      parsed.protocol === "http:" &&
-      typeof window !== "undefined" &&
-      window.location.protocol === "http:"
+      configuredOrigins.some(
+        (originUrl) =>
+          parsed.protocol === originUrl.protocol &&
+          parsed.host.toLowerCase() === originUrl.host.toLowerCase()
+      )
     ) {
       return true;
     }
-    return false;
+
+    if (parsed.protocol !== "https:") {
+      return false;
+    }
+
+    return isAllowlistedVnpayHost(parsed.hostname);
   } catch {
     return false;
   }
 }
+
+export const isSafePaymentRedirectUrl = isSafeExternalRedirectUrl;

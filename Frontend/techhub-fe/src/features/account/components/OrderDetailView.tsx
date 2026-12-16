@@ -53,16 +53,11 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
   const reorderMutation = useReorderMutation();
   const router = useRouter();
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
   const [selectedReviewItem, setSelectedReviewItem] =
     useState<BuyerOrderItemResponse | null>(null);
-
-  const showToast = (msg: string) => {
-    toast.success(msg);
-  };
 
   const handleReorder = async () => {
     if (!order) return;
@@ -72,7 +67,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
       const data = res.data;
       if (data) {
         if (data.itemsAddedSuccessfully > 0) {
-          showToast(
+          toast.success(
             `Đã thêm ${data.itemsAddedSuccessfully} sản phẩm vào giỏ hàng.${
               data.unavailableItems.length > 0
                 ? ` (${data.unavailableItems.length} sản phẩm đã hết hàng)`
@@ -81,11 +76,11 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
           );
           router.push("/cart");
         } else {
-          showToast("Các sản phẩm trong đơn hàng hiện đã hết hàng.");
+          toast.warning("Các sản phẩm trong đơn hàng hiện đã hết hàng.");
         }
       }
     } catch {
-      showToast("Không thể mua lại đơn hàng. Vui lòng thử lại sau.");
+      toast.error("Không thể mua lại đơn hàng. Vui lòng thử lại sau.");
     } finally {
       setIsReordering(false);
     }
@@ -102,10 +97,10 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
     if (!order) return;
     try {
       await completeOrderMutation.mutateAsync(order.orderId);
-      showToast("Đã xác nhận nhận hàng thành công!");
+      toast.success("Đã xác nhận nhận hàng thành công!");
       refetch();
     } catch {
-      showToast("Không thể xác nhận nhận hàng.");
+      toast.error("Không thể xác nhận nhận hàng.");
     }
   };
 
@@ -121,7 +116,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
       }
     } catch (err: unknown) {
       const errObj = err as { response?: { data?: { message?: string } }; message?: string };
-      showToast(errObj?.response?.data?.message || errObj?.message || "Không thể tạo liên kết thanh toán lại.");
+      toast.error(errObj?.response?.data?.message || errObj?.message || "Không thể tạo liên kết thanh toán lại.");
     } finally {
       setIsRetryingPayment(false);
     }
@@ -615,7 +610,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
           isOpen={isCancelModalOpen}
           onClose={() => setIsCancelModalOpen(false)}
           onSuccess={(isDirect) => {
-            showToast(
+            toast.success(
               isDirect
                 ? "Đơn hàng đã được hủy."
                 : "Đã gửi yêu cầu hủy đơn tới cửa hàng."
@@ -636,7 +631,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
           isOpen={isReturnModalOpen}
           onClose={() => setIsReturnModalOpen(false)}
           onSuccess={() => {
-            showToast("Đã gửi yêu cầu trả hàng & hoàn tiền thành công.");
+            toast.success("Đã gửi yêu cầu trả hàng & hoàn tiền thành công.");
             refetch();
           }}
         />
@@ -649,7 +644,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
           isOpen={Boolean(selectedReviewItem)}
           onClose={() => setSelectedReviewItem(null)}
           onSuccess={(msg) => {
-            showToast(msg);
+            toast.success(msg);
             refetch();
           }}
         />

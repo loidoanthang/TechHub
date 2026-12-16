@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { uploadApi } from "@/lib/api/upload";
 import {
+  validateFileMagicBytes,
   validateImageFile,
   type PresignedUrlResponse,
   type UploadQueueItem,
@@ -109,6 +110,10 @@ export function useUploadQueue({
 
   const startUpload = useCallback(
     async (id: string, file: File) => {
+      const existingController = controllersRef.current.get(id);
+      if (existingController) {
+        existingController.abort();
+      }
       const controller = new AbortController();
       controllersRef.current.set(id, controller);
       patchItem(id, {
@@ -118,6 +123,16 @@ export function useUploadQueue({
       });
 
       try {
+        const magicError = await validateFileMagicBytes(file);
+        if (controller.signal.aborted) return;
+        if (magicError) {
+          patchItem(id, {
+            status: "error",
+            errorMessage: magicError,
+          });
+          return;
+        }
+
         const presigned = await presignRef.current(file);
         if (controller.signal.aborted) return;
 
@@ -154,7 +169,9 @@ export function useUploadQueue({
           errorMessage: getErrorMessage(error),
         });
       } finally {
-        controllersRef.current.delete(id);
+        if (controllersRef.current.get(id) === controller) {
+          controllersRef.current.delete(id);
+        }
       }
     },
     [applySlots, patchItem]
@@ -280,6 +297,12 @@ export function useUploadQueue({
     );
     if (hasActiveUpload) return;
 
+    controllersRef.current.forEach((controller) => controller.abort());
+    controllersRef.current.clear();
+    previewsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    previewsRef.current.clear();
+    filesRef.current.clear();
+
     applySlots(buildUrlSlots(value));
     lastEmittedRef.current = valueKey;
     // value is represented by its serialized form to avoid identity churn
@@ -299,11 +322,13 @@ export function useUploadQueue({
   useEffect(() => {
     const controllers = controllersRef.current;
     const previews = previewsRef.current;
+    const files = filesRef.current;
     return () => {
       controllers.forEach((controller) => controller.abort());
       controllers.clear();
       previews.forEach((url) => URL.revokeObjectURL(url));
       previews.clear();
+      files.clear();
     };
   }, []);
 

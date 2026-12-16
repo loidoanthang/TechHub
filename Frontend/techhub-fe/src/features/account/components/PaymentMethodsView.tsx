@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { AccountPageHeader } from "./AccountPageHeader";
 import { toast } from "@/lib/toast";
 import { isSafeExternalRedirectUrl } from "@/lib/security";
-import { useSearchParams } from "next/navigation";
 import {
   CreditCard,
   Plus,
@@ -25,31 +24,18 @@ import {
 import type { PaymentInfoResponse } from "@/types/paymentInfo";
 
 export function PaymentMethodsView() {
-  const searchParams = useSearchParams();
-  const linkStatus = searchParams.get("status");
-
   const { data: cards = [], isLoading, refetch } = usePaymentInfosQuery();
   const initiateMutation = useInitiateTokenLinkMutation();
   const setDefaultMutation = useSetDefaultPaymentInfoMutation();
   const deleteMutation = useDeletePaymentInfoMutation();
 
-  const [toastMessage, setToastMessage] = useState<string | null>(() => {
-    if (linkStatus === "success") return "Liên kết thẻ thanh toán VNPAY thành công!";
-    if (linkStatus === "failed") return "Liên kết thẻ thất bại hoặc đã bị hủy.";
-    return null;
-  });
-
   const [cardToDelete, setCardToDelete] = useState<PaymentInfoResponse | null>(null);
-
-  const showToast = (msg: string) => {
-    toast.success(msg);
-  };
 
   const isLimitReached = cards.length >= 5;
 
   const handleLinkNewCard = async () => {
     if (isLimitReached) {
-      showToast("Bạn đã đạt giới hạn tối đa 5 thẻ liên kết.");
+      toast.warning("Bạn đã đạt giới hạn tối đa 5 thẻ liên kết.");
       return;
     }
 
@@ -62,16 +48,16 @@ export function PaymentMethodsView() {
       }
     } catch (err: unknown) {
       const errObj = err as { response?: { data?: { message?: string } }; message?: string };
-      showToast(errObj?.response?.data?.message || errObj?.message || "Không thể khởi tạo liên kết thẻ.");
+      toast.error(errObj?.response?.data?.message || errObj?.message || "Không thể khởi tạo liên kết thẻ.");
     }
   };
 
   const handleSetDefault = async (cardId: string) => {
     try {
       await setDefaultMutation.mutateAsync(cardId);
-      showToast("Đã đặt làm thẻ thanh toán mặc định.");
+      toast.success("Đã đặt làm thẻ thanh toán mặc định.");
     } catch {
-      showToast("Không thể cập nhật thẻ mặc định. Vui lòng thử lại.");
+      toast.error("Không thể cập nhật thẻ mặc định. Vui lòng thử lại.");
     }
   };
 
@@ -79,11 +65,11 @@ export function PaymentMethodsView() {
     if (!cardToDelete) return;
     try {
       await deleteMutation.mutateAsync(cardToDelete.id);
-      showToast(`Đã hủy liên kết thẻ ${cardToDelete.cardMask || ""}.`);
+      toast.success(`Đã hủy liên kết thẻ ${cardToDelete.cardMask || ""}.`);
       setCardToDelete(null);
       refetch();
     } catch {
-      showToast("Không thể hủy liên kết thẻ. Vui lòng thử lại sau.");
+      toast.error("Không thể hủy liên kết thẻ. Vui lòng thử lại sau.");
     }
   };
 

@@ -400,6 +400,7 @@ export function SellerLayout({ children }: { children: React.ReactNode }) {
               <Link
                 href={ROUTES.SHOPS(shop.sellerName)}
                 target="_blank"
+                rel="noopener noreferrer"
                 className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-[#434656] hover:text-[#0045cc] bg-white border border-[#e2e8f0] px-3 py-1.5 rounded-xl hover:border-[#0045cc]/30 transition-all shadow-2xs"
               >
                 <span>Xem gian hàng</span>

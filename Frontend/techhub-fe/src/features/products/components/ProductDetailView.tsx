@@ -42,6 +42,7 @@ import {
   useRecordProductViewMutation,
 } from "@/features/products/hooks/useProductQueries";
 import { mapProductSummaryToProduct } from "@/features/products/utils/productMapper";
+import { getActiveFlatVariants } from "@/features/products/utils/variantUtils";
 import {
   useProductRatingSummaryQuery,
   useProductReviewsQuery,
@@ -63,7 +64,28 @@ interface ProductDetailViewProps {
 }
 
 export function ProductDetailView({ product }: ProductDetailViewProps) {
-  const [selectedImg, setSelectedImg] = useState(0);
+  const productVariants = product.variants || [];
+  const productImages =
+    product.images && product.images.length > 0 ? product.images : [];
+  const initialVariant =
+    (product.defaultVariantId
+      ? productVariants.find((v) => v.id === product.defaultVariantId)
+      : undefined) ||
+    productVariants.find((v) => v.stock > 0 && v.status !== "INACTIVE") ||
+    productVariants[0];
+
+  const initialVariantImgIdx = initialVariant?.imageUrl
+    ? productImages.indexOf(initialVariant.imageUrl)
+    : -1;
+
+  const [selectedImg, setSelectedImg] = useState(
+    initialVariantImgIdx >= 0 ? initialVariantImgIdx : 0
+  );
+  const [activeVariantImageUrl, setActiveVariantImageUrl] = useState<string | null>(
+    initialVariant?.imageUrl && initialVariantImgIdx === -1
+      ? initialVariant.imageUrl
+      : null
+  );
   const [quantity, setQuantity] = useState(1);
   const [selectedStarFilter, setSelectedStarFilter] = useState<number | null>(null);
   const [onlyMediaFilter, setOnlyMediaFilter] = useState<boolean>(false);
@@ -90,7 +112,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   const { isWishlisted, toggleWishlist, isPending: isWishlistPending } = useToggleWishlist(product.id);
 
   const ratingSummary = ratingSummaryRes?.data;
-  const avgRating = ratingSummary?.averageRating ?? product.rating ?? 5.0;
+  const avgRating = ratingSummary?.averageRating ?? product.rating ?? 0;
   const totalReviewsCount = ratingSummary?.totalReviews ?? product.reviewsCount ?? 0;
   const mediaReviewsCount = ratingSummary?.mediaReviewCount ?? 0;
 
@@ -247,7 +269,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       id: product.id,
       title: product.title,
       price: activeVariant?.price ?? fallbackPrice,
-      imageUrl: product.images[selectedImg] ?? null,
+      imageUrl: displayImageUrl,
       slug: product.slug || product.id,
     });
   }
@@ -275,18 +297,6 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     : product.merchant.status === "PAUSED";
 
   // Multi-Attribute Selection State
-  // Prioritize backend defaultVariantId, then first active in-stock variant, then first variant
-  const productVariants = product.variants || [];
-  const productImages =
-    product.images && product.images.length > 0
-      ? product.images
-      : [];
-  const initialVariant =
-    (product.defaultVariantId
-      ? productVariants.find((v) => v.id === product.defaultVariantId)
-      : undefined) ||
-    productVariants.find((v) => v.stock > 0 && v.status !== "INACTIVE") ||
-    productVariants[0];
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>(
     initialVariant?.attributes || {}
   );
@@ -329,70 +339,65 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     return productVariants.find((v) => v.id === selectedVariantId);
   }, [productVariants, attributeGroups.length, selectedAttributes, selectedVariantId]);
 
-  // Fallback variant if no exact match (or initial)
-  const fallbackPrice = productVariants[0]?.price ?? 0;
-  const fallbackStock = productVariants[0]?.stock ?? 0;
+  const fallbackPrice = productVariants[0]?.price ?? product.minPrice ?? 0;
+  const activeVariant: ProductVariant | undefined = matchedVariant || initialVariant;
+  const displayPrice = activeVariant?.price ?? fallbackPrice;
+  const displayOriginalPrice = activeVariant?.originalPrice ?? displayPrice;
+  const displaySku = activeVariant?.sku ?? (product.slug?.toUpperCase() || "N/A");
+  const displayImageUrl = activeVariantImageUrl || productImages[selectedImg] || null;
 
-  const activeVariant: ProductVariant = matchedVariant || initialVariant || {
-    id: product.id,
-    sku: product.slug?.toUpperCase() || "DEFAULT",
-    name: product.title || "Mặc định",
-    attributes: {},
-    price: fallbackPrice,
-    originalPrice: fallbackPrice,
-    stock: fallbackStock,
-    imageUrl: productImages[0],
-    status: "ACTIVE",
-  };
+  const activeFlatVariants = useMemo(
+    () => getActiveFlatVariants(productVariants),
+    [productVariants]
+  );
 
-  // Cross-Attribute validation algorithm: Check if an attribute value is available/in-stock
   const isOptionAvailable = (groupName: string, value: string) => {
-    // Check if there is at least one active variant with stock > 0 matching this choice
     const hypothetical = { ...selectedAttributes, [groupName]: value };
     return productVariants.some((v) => {
       if (!v.attributes || v.status === "INACTIVE") return false;
-      // Match current option
       if (v.attributes[groupName] !== value) return false;
-      // Match other selected options if possible
       const matchesOthers = Object.entries(hypothetical).every(
-        ([k, val]) => k === groupName || v.attributes[k] === val
+        ([k, val]) => v.attributes[k] === val
       );
       return matchesOthers && v.stock > 0;
     });
   };
 
-  const handleSelectAttribute = (groupName: string, value: string) => {
-    const nextAttributes = { ...selectedAttributes, [groupName]: value };
-    setSelectedAttributes(nextAttributes);
-
-    // If new combination has a variant with specific imageUrl, switch preview
-    const found = product.variants.find((v) => {
-      if (!v.attributes) return false;
-      return Object.entries(nextAttributes).every(
-        ([k, val]) => v.attributes[k] === val
-      );
-    });
-
-    if (found && found.imageUrl) {
-      const imgIdx = product.images.indexOf(found.imageUrl);
-      if (imgIdx !== -1) {
-        setSelectedImg(imgIdx);
-      }
+  const syncVariantImage = (variantImageUrl?: string) => {
+    if (!variantImageUrl) {
+      setActiveVariantImageUrl(null);
+      return;
     }
-    // Reset quantity if exceeds new stock
-    if (found && quantity > found.stock) {
-      setQuantity(Math.max(1, found.stock));
+    const imgIdx = productImages.indexOf(variantImageUrl);
+    if (imgIdx !== -1) {
+      setSelectedImg(imgIdx);
+      setActiveVariantImageUrl(null);
+    } else {
+      setActiveVariantImageUrl(variantImageUrl);
+    }
+  };
+
+  const handleSelectAttribute = (groupName: string, value: string) => {
+    const nextAttrs = { ...selectedAttributes, [groupName]: value };
+    setSelectedAttributes(nextAttrs);
+
+    const found = productVariants.find(
+      (v) =>
+        v.attributes &&
+        Object.entries(nextAttrs).every(([k, val]) => v.attributes[k] === val)
+    );
+    if (found) {
+      setSelectedVariantId(found.id);
+      syncVariantImage(found.imageUrl);
+      if (quantity > found.stock) {
+        setQuantity(Math.max(1, found.stock));
+      }
     }
   };
 
   const handleSelectFlatVariant = (variant: ProductVariant) => {
     setSelectedVariantId(variant.id);
-    if (variant.imageUrl) {
-      const imgIdx = product.images.indexOf(variant.imageUrl);
-      if (imgIdx !== -1) {
-        setSelectedImg(imgIdx);
-      }
-    }
+    syncVariantImage(variant.imageUrl);
     if (quantity > variant.stock) {
       setQuantity(Math.max(1, variant.stock));
     }
@@ -485,15 +490,19 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     }
   };
 
-  const discountPercent = activeVariant?.originalPrice
-    ? Math.round(
-        ((activeVariant.originalPrice - activeVariant.price) /
-          activeVariant.originalPrice) *
-          100
-      )
-    : 0;
+  const discountPercent =
+    activeVariant && activeVariant.originalPrice > activeVariant.price
+      ? Math.round(
+          ((activeVariant.originalPrice - activeVariant.price) /
+            activeVariant.originalPrice) *
+            100
+        )
+      : 0;
 
-  const isOutOfStock = !activeVariant || activeVariant.stock === 0;
+  const isOutOfStock =
+    !activeVariant ||
+    activeVariant.stock <= 0 ||
+    activeVariant.status === "INACTIVE";
 
   // Review Filter
   const filteredReviews = selectedStarFilter
@@ -563,21 +572,27 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
           <div className="lg:col-span-5 flex flex-col gap-4">
             {/* Main Canvas Frame */}
             <div className="relative w-full aspect-square rounded-2xl bg-slate-50/70 overflow-hidden flex items-center justify-center border border-slate-100">
-              {productImages.length > 0 && (
+              {activeVariantImageUrl ? (
                 <div className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full bg-slate-900/80 backdrop-blur-md text-white text-[11px] font-medium font-mono">
-                  Ảnh {selectedImg + 1} / {productImages.length}
+                  Ảnh phiên bản
                 </div>
+              ) : (
+                productImages.length > 0 && (
+                  <div className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full bg-slate-900/80 backdrop-blur-md text-white text-[11px] font-medium font-mono">
+                    Ảnh {selectedImg + 1} / {productImages.length}
+                  </div>
+                )
               )}
 
-              {productImages[selectedImg] ? (
+              {displayImageUrl ? (
                 <button
                   type="button"
-                  onClick={() => setPreviewMediaUrl(productImages[selectedImg])}
+                  onClick={() => setPreviewMediaUrl(displayImageUrl)}
                   aria-label="Phóng to ảnh sản phẩm"
                   className="relative w-full h-full cursor-zoom-in"
                 >
                   <Image
-                    src={productImages[selectedImg]}
+                    src={displayImageUrl}
                     alt={product.title}
                     fill
                     priority
@@ -600,9 +615,12 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                 {productImages.map((img, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setSelectedImg(idx)}
+                    onClick={() => {
+                      setSelectedImg(idx);
+                      setActiveVariantImageUrl(null);
+                    }}
                     className={`relative aspect-square rounded-xl overflow-hidden bg-slate-50/70 p-1 border-2 transition-all cursor-pointer ${
-                      selectedImg === idx
+                      !activeVariantImageUrl && selectedImg === idx
                         ? "border-[#0045cc] shadow-sm"
                         : "border-transparent hover:border-slate-300"
                     }`}
@@ -706,7 +724,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                 )}
                 <span className="text-slate-300">|</span>
                 <span className="font-mono text-slate-500">
-                  SKU: <strong className="text-[#0b1c30]">{activeVariant.sku}</strong>
+                  SKU: <strong className="text-[#0b1c30]">{displaySku}</strong>
                 </span>
               </div>
 
@@ -717,14 +735,14 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                     {new Intl.NumberFormat("vi-VN", {
                       style: "currency",
                       currency: "VND",
-                    }).format(activeVariant.price)}
+                    }).format(displayPrice)}
                   </span>
-                  {activeVariant.originalPrice > activeVariant.price && (
+                  {displayOriginalPrice > displayPrice && (
                     <span className="text-xs text-slate-400 line-through font-mono">
                       {new Intl.NumberFormat("vi-VN", {
                         style: "currency",
                         currency: "VND",
-                      }).format(activeVariant.originalPrice)}
+                      }).format(displayOriginalPrice)}
                     </span>
                   )}
                 </div>
@@ -736,7 +754,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
               </div>
 
               {/* Variant Selectors: Multi-Attribute chips or flat variantName fallback */}
-              {(attributeGroups.length > 0 || productVariants.length > 1) && (
+              {(attributeGroups.length > 0 || activeFlatVariants.length > 1) && (
                 <div className="mt-6 space-y-4">
                   {(() => {
                     const renderVariantChip = (
@@ -813,7 +831,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                             Phân loại:
                           </span>
                           <span className="text-xs font-semibold text-[#0045cc]">
-                            {activeVariant.name || activeVariant.sku}
+                            {activeVariant?.name || activeVariant?.sku}
                           </span>
                         </div>
 
@@ -822,12 +840,12 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                           aria-label="Phân loại"
                           className="flex items-center gap-2.5 flex-wrap"
                         >
-                          {productVariants.map((variant) =>
+                          {activeFlatVariants.map((variant) =>
                             renderVariantChip(
                               variant.id,
                               variant.name || variant.sku,
-                              activeVariant.id === variant.id,
-                              variant.stock > 0 && variant.status !== "INACTIVE",
+                              activeVariant?.id === variant.id,
+                              variant.stock > 0,
                               () => handleSelectFlatVariant(variant)
                             )
                           )}

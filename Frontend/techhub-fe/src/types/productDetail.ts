@@ -13,11 +13,14 @@ export interface ProductVariant {
 export interface AttributeOptionGroup {
   name: string; // e.g. "Color", "Switch / Edition"
   values: string[]; // e.g. ["Carbon Black", "Silver Gray"]
+  attributeId?: string | null;
 }
 
 export interface ProductSpec {
   label: string;
   value: string;
+  attributeId?: string | null;
+  isDynamicAttribute?: boolean;
 }
 
 export interface MerchantInfo {
@@ -75,6 +78,7 @@ export interface ProductDetailData {
   images: string[];
   variants: ProductVariant[];
   defaultVariantId?: string | null;
+  minPrice?: number;
   attributeGroups?: AttributeOptionGroup[];
   specs: ProductSpec[];
   merchant: MerchantInfo;

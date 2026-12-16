@@ -33,6 +33,65 @@ function useChart() {
   return context;
 }
 
+export function sanitizeCssIdentifier(value: string): string {
+  return value.replace(/[^a-zA-Z0-9_-]/g, "");
+}
+
+const SAFE_COLOR_PATTERNS = [
+  /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/,
+  /^[a-zA-Z]{1,32}$/,
+  /^var\(\s*--[a-zA-Z0-9_-]+\s*\)$/,
+  /^(?:rgba?|hsla?|oklch|oklab|lch|lab|hwb|color)\([a-zA-Z0-9\s.,%+\-/#()]+\)$/,
+];
+
+export function sanitizeCssColor(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (
+    /[;<>{}"'\\]/.test(trimmed) ||
+    /\/\*|\*\//.test(trimmed) ||
+    /(?:url|expression)\s*\(/i.test(trimmed)
+  ) {
+    return null;
+  }
+  return SAFE_COLOR_PATTERNS.some((pattern) => pattern.test(trimmed))
+    ? trimmed
+    : null;
+}
+
+export function buildChartStyleCss(id: string, config: ChartConfig): string {
+  const safeId = sanitizeCssIdentifier(id);
+  if (!safeId) return "";
+
+  const colorConfig = Object.entries(config).filter(
+    ([, itemConfig]) => itemConfig.theme || itemConfig.color
+  );
+  if (!colorConfig.length) return "";
+
+  const blocks = Object.entries(THEMES)
+    .map(([theme, prefix]) => {
+      const declarations = colorConfig
+        .map(([key, itemConfig]) => {
+          const safeKey = sanitizeCssIdentifier(key);
+          if (!safeKey) return null;
+          const rawColor =
+            itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
+            itemConfig.color;
+          const safeColor = rawColor ? sanitizeCssColor(rawColor) : null;
+          return safeColor ? `  --color-${safeKey}: ${safeColor};` : null;
+        })
+        .filter(Boolean)
+        .join("\n");
+
+      if (!declarations) return null;
+      return `\n${prefix} [data-chart=${safeId}] {\n${declarations}\n}\n`;
+    })
+    .filter(Boolean)
+    .join("");
+
+  return blocks;
+}
+
 export function ChartContainer({
   id,
   className,
@@ -47,7 +106,7 @@ export function ChartContainer({
   >["children"];
 }) {
   const uniqueId = React.useId();
-  const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  const chartId = `chart-${sanitizeCssIdentifier(id || uniqueId)}`;
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -69,35 +128,17 @@ export function ChartContainer({
   );
 }
 
-const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(
-    ([, config]) => config.theme || config.color
-  );
+export const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+  const css = buildChartStyleCss(id, config);
 
-  if (!colorConfig.length) {
+  if (!css) {
     return null;
   }
 
   return (
     <style
       dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
-      itemConfig.color;
-    return color ? `  --color-${key}: ${color};` : null;
-  })
-  .filter(Boolean)
-  .join("\n")}
-}
-`
-          )
-          .join(""),
+        __html: css,
       }}
     />
   );
@@ -105,8 +146,40 @@ ${colorConfig
 
 export const ChartTooltip = RechartsPrimitive.Tooltip;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function ChartTooltipContent(props: any) {
+interface ChartPayloadItem {
+  name?: string;
+  dataKey?: string | number;
+  value?: string | number;
+  color?: string;
+  payload?: Record<string, unknown> & { fill?: string };
+  [key: string]: unknown;
+}
+
+interface ChartTooltipContentProps extends React.ComponentProps<"div"> {
+  active?: boolean;
+  payload?: ChartPayloadItem[];
+  label?: string | number;
+  labelFormatter?: (
+    value: unknown,
+    payload: ChartPayloadItem[]
+  ) => React.ReactNode;
+  labelClassName?: string;
+  formatter?: (
+    value: string | number,
+    name: string,
+    item: ChartPayloadItem,
+    index: number,
+    payload: ChartPayloadItem["payload"]
+  ) => React.ReactNode;
+  color?: string;
+  hideLabel?: boolean;
+  hideIndicator?: boolean;
+  indicator?: "line" | "dot" | "dashed";
+  nameKey?: string;
+  labelKey?: string;
+}
+
+export function ChartTooltipContent(props: ChartTooltipContentProps) {
   const {
     active,
     payload,
@@ -176,8 +249,7 @@ export function ChartTooltipContent(props: any) {
     >
       {!nestLabel ? tooltipLabel : null}
       <div className="grid gap-1.5">
-        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-        {payload.map((item: any, index: number) => {
+        {payload.map((item: ChartPayloadItem, index: number) => {
           const key = `${nameKey || item.name || item.dataKey || "value"}`;
           const itemConfig = getPayloadConfigFromPayload(config, item, key);
           const indicatorColor = color || item.payload?.fill || item.color;
@@ -250,8 +322,14 @@ export function ChartTooltipContent(props: any) {
 
 export const ChartLegend = RechartsPrimitive.Legend;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function ChartLegendContent(props: any) {
+interface ChartLegendContentProps extends React.ComponentProps<"div"> {
+  payload?: ChartPayloadItem[];
+  verticalAlign?: "top" | "bottom" | "middle";
+  hideIcon?: boolean;
+  nameKey?: string;
+}
+
+export function ChartLegendContent(props: ChartLegendContentProps) {
   const {
     className,
     hideIcon = false,
@@ -273,8 +351,7 @@ export function ChartLegendContent(props: any) {
         className
       )}
     >
-      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-      {payload.map((item: any) => {
+      {payload.map((item: ChartPayloadItem) => {
         const key = `${nameKey || item.dataKey || "value"}`;
         const itemConfig = getPayloadConfigFromPayload(config, item, key);
 

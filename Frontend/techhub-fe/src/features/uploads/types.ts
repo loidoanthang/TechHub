@@ -102,3 +102,65 @@ export function validateImageFile(file: File, maxSize: number): string | null {
 
   return null;
 }
+
+function matchesMagicBytes(bytes: Uint8Array, mimeType: string): boolean {
+  switch (mimeType) {
+    case "image/jpeg":
+      return (
+        bytes.length >= 3 &&
+        bytes[0] === 0xff &&
+        bytes[1] === 0xd8 &&
+        bytes[2] === 0xff
+      );
+    case "image/png":
+      return (
+        bytes.length >= 8 &&
+        bytes[0] === 0x89 &&
+        bytes[1] === 0x50 &&
+        bytes[2] === 0x4e &&
+        bytes[3] === 0x47 &&
+        bytes[4] === 0x0d &&
+        bytes[5] === 0x0a &&
+        bytes[6] === 0x1a &&
+        bytes[7] === 0x0a
+      );
+    case "image/webp":
+      return (
+        bytes.length >= 12 &&
+        bytes[0] === 0x52 &&
+        bytes[1] === 0x49 &&
+        bytes[2] === 0x46 &&
+        bytes[3] === 0x46 &&
+        bytes[8] === 0x57 &&
+        bytes[9] === 0x45 &&
+        bytes[10] === 0x42 &&
+        bytes[11] === 0x50
+      );
+    default:
+      return false;
+  }
+}
+
+/**
+ * Validates the file header magic bytes against the normalized image MIME type.
+ * Returns an error message, or null when the signature is valid.
+ */
+export async function validateFileMagicBytes(
+  file: File
+): Promise<string | null> {
+  const normalizedType = normalizeMimeType(file);
+  if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(normalizedType)) {
+    return "Unsupported image format. Please select JPG, PNG, or WEBP.";
+  }
+
+  try {
+    const buffer = await file.slice(0, 12).arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    if (!matchesMagicBytes(bytes, normalizedType)) {
+      return "Invalid image file signature. File content does not match JPG, PNG, or WEBP.";
+    }
+    return null;
+  } catch {
+    return "Unable to read image file signature.";
+  }
+}

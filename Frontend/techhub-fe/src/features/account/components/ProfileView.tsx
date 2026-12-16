@@ -31,7 +31,6 @@ export function ProfileView() {
   const updateProfileMutation = useUpdateProfileMutation();
 
   const [isAvatarUploading, setIsAvatarUploading] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const hasInitializedRef = useRef(false);
 
   const {
@@ -68,10 +67,6 @@ export function ProfileView() {
     }
   }, [profile, reset, isDirty]);
 
-  const showToast = (msg: string) => {
-    toast.success("Cập nhật hồ sơ", { description: msg });
-  };
-
   const handleCancel = () => {
     if (profile) {
       reset({
@@ -101,7 +96,9 @@ export function ProfileView() {
         avatarUrl: res.data.avatarUrl || null,
       });
 
-      showToast("Đã lưu thông tin hồ sơ thành công.");
+      toast.success("Cập nhật hồ sơ", {
+        description: "Đã lưu thông tin hồ sơ thành công.",
+      });
     } catch (err: unknown) {
       if (err instanceof AxiosError && err.response) {
         const errorData = err.response.data as { message?: string } | undefined;
@@ -112,9 +109,11 @@ export function ProfileView() {
         ) {
           setError("phone", { type: "server", message: msg });
         }
-        showToast(msg);
+        toast.error("Cập nhật hồ sơ", { description: msg });
       } else {
-        showToast("Lỗi kết nối mạng. Vui lòng thử lại.");
+        toast.error("Cập nhật hồ sơ", {
+          description: "Lỗi kết nối mạng. Vui lòng thử lại.",
+        });
       }
     }
   };

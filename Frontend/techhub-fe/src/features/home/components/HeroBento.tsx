@@ -7,6 +7,7 @@ import { useTopSellingProductsQuery } from "@/features/products/hooks/useProduct
 
 interface HeroSpotlightItem {
   id: string;
+  slug: string;
   name: string;
   coverImageUrl: string;
   price: number;
@@ -22,6 +23,7 @@ export function HeroBento() {
     .slice(0, 3)
     .map((p) => ({
       id: p.id,
+      slug: p.slug,
       name: p.name,
       coverImageUrl: p.coverImageUrl,
       price: p.price,
@@ -79,7 +81,7 @@ export function HeroBento() {
           <div className="hidden sm:block lg:col-span-3 rounded-2xl bg-slate-200 animate-pulse min-h-[300px] sm:min-h-[360px]" />
         ) : leadItem ? (
           <Link
-            href={`/products/${leadItem.id}`}
+            href={`/products/${leadItem.slug || leadItem.id}`}
             className="hidden sm:flex lg:col-span-3 rounded-2xl relative overflow-hidden flex-col justify-between p-6 shadow-md group min-h-[300px] sm:min-h-[360px] bg-[#213145]"
           >
             {leadItem.coverImageUrl && (
@@ -121,7 +123,7 @@ export function HeroBento() {
             {stackedItems.map((item) => (
               <Link
                 key={item.id}
-                href={`/products/${item.id}`}
+                href={`/products/${item.slug || item.id}`}
                 className="flex-1 rounded-2xl relative overflow-hidden flex flex-col justify-end p-5 shadow-md group min-h-[170px] bg-[#213145]"
               >
                 {item.coverImageUrl && (

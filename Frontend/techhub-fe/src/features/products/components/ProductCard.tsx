@@ -22,7 +22,7 @@ export function ProductCard({ product }: ProductCardProps) {
     ? formatPrice(product.originalPrice)
     : null;
 
-  const productUrl = `/products/${product.slug}`;
+  const productUrl = `/products/${product.slug || product.id}`;
 
   return (
     <div
@@ -49,6 +49,22 @@ export function ProductCard({ product }: ProductCardProps) {
           <span className="absolute top-2 left-2 bg-[#a90900] text-white text-[11px] font-bold px-2 py-0.5 rounded-full z-10 pointer-events-none">
             -{product.discountPercentage}%
           </span>
+        )}
+
+        {/* Shop Paused & Stock Status Badges */}
+        {(product.isShopPaused || product.inStock === false) && (
+          <div className="absolute bottom-2 left-2 right-2 flex flex-wrap gap-1 z-10 pointer-events-none">
+            {product.isShopPaused && (
+              <span className="bg-amber-100/95 text-amber-800 border border-amber-200 text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                Gian hàng tạm nghỉ
+              </span>
+            )}
+            {product.inStock === false && (
+              <span className="bg-slate-900/85 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                Hết hàng
+              </span>
+            )}
+          </div>
         )}
 
         {/* Wishlist Floating Button */}

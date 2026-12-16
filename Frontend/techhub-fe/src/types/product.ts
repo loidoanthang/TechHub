@@ -50,6 +50,11 @@ export interface PublicProductDetailResponse {
   shopAvatarUrl?: string | null;
   isShopPaused: boolean;
   attributes?: Record<string, string | number | boolean | null>;
+  variantGroups?: Array<{
+    name: string;
+    attributeId?: string | null;
+    values?: string[];
+  }>;
   images: ProductImageResponse[];
   variants: ProductVariantResponse[];
   defaultVariantId?: string | null;
@@ -76,6 +81,7 @@ export interface Product {
   vendorName: string;
   vendorSlug?: string;
   isVerifiedVendor?: boolean;
+  isShopPaused?: boolean;
   imageUrl: string;
   tags?: string[];
   inStock?: boolean;

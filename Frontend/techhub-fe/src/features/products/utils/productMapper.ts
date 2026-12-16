@@ -20,6 +20,7 @@ export interface CreateCardFallbackProductOptions {
   vendorName: string;
   vendorSlug?: string;
   isVerifiedVendor: boolean;
+  isShopPaused?: boolean;
   imageUrl: string;
   inStock: boolean;
   rating?: number;
@@ -36,8 +37,9 @@ export function createCardFallbackProduct(opts: CreateCardFallbackProductOptions
     vendorName: opts.vendorName,
     vendorSlug: opts.vendorSlug,
     isVerifiedVendor: opts.isVerifiedVendor,
+    isShopPaused: opts.isShopPaused ?? false,
     imageUrl: opts.imageUrl,
-    rating: opts.rating ?? 5.0,
+    rating: opts.rating ?? 0,
     reviewsCount: opts.reviewsCount ?? 0,
     inStock: opts.inStock,
     soldCount: opts.soldCount,
@@ -52,7 +54,8 @@ export function mapProductSummaryToProduct(summary: ProductSummaryResponse): Pro
     price: Number(summary.price),
     vendorName: summary.shopName,
     vendorSlug: summary.sellerName,
-    isVerifiedVendor: !summary.isShopPaused,
+    isVerifiedVendor: Boolean(summary.shopName),
+    isShopPaused: Boolean(summary.isShopPaused),
     imageUrl: summary.coverImageUrl || "",
     inStock: Boolean(summary.inStock),
     soldCount: summary.soldCount,
@@ -67,7 +70,8 @@ export function mapRecentlyViewedToProduct(item: RecentlyViewedResponse): Produc
     title: item.productName,
     price: Number(item.minPrice),
     vendorName: shopName,
-    isVerifiedVendor: Boolean(shopName && !item.isShopPaused),
+    isVerifiedVendor: Boolean(shopName),
+    isShopPaused: Boolean(item.isShopPaused),
     imageUrl: item.coverImageUrl || "",
     inStock: Boolean(item.inStock),
   });
@@ -98,33 +102,57 @@ export function mapPublicDetailToProductDetailData(
     };
   });
 
-  // Extract attribute groups from variants
+  // Extract attribute groups from active variants (fallback to all if none active)
+  const activeVariantsForGroups = variants.filter((v) => v.status !== "INACTIVE");
+  const sourceVariantsForGroups =
+    activeVariantsForGroups.length > 0 ? activeVariantsForGroups : variants;
+
   const groupMap: Record<string, Set<string>> = {};
-  variants.forEach((v) => {
+  sourceVariantsForGroups.forEach((v) => {
     Object.entries(v.attributes).forEach(([k, val]) => {
       if (!groupMap[k]) groupMap[k] = new Set();
       groupMap[k].add(val);
     });
   });
 
+  const groupAttrIdByName = new Map<string, string>();
+  (detail.variantGroups || []).forEach((vg) => {
+    if (vg.attributeId) {
+      groupAttrIdByName.set(vg.name.trim().toLowerCase(), vg.attributeId);
+    }
+  });
+
   const attributeGroups: AttributeOptionGroup[] = Object.entries(groupMap).map(
     ([name, valuesSet]) => ({
       name,
       values: Array.from(valuesSet),
+      attributeId: groupAttrIdByName.get(name.trim().toLowerCase()) ?? null,
     })
   );
 
   // Extract specs
   const specs: ProductSpec[] = [];
   if (detail.brandName) {
-    specs.push({ label: "Thương hiệu", value: detail.brandName });
+    specs.push({
+      label: "Thương hiệu",
+      value: detail.brandName,
+      isDynamicAttribute: false,
+    });
   }
   if (detail.categoryName) {
-    specs.push({ label: "Danh mục", value: detail.categoryName });
+    specs.push({
+      label: "Danh mục",
+      value: detail.categoryName,
+      isDynamicAttribute: false,
+    });
   }
   if (detail.attributes) {
     Object.entries(detail.attributes).forEach(([k, val]) => {
-      specs.push({ label: k, value: String(val) });
+      specs.push({
+        label: k,
+        value: String(val),
+        isDynamicAttribute: true,
+      });
     });
   }
 
@@ -140,24 +168,13 @@ export function mapPublicDetailToProductDetailData(
     brandName: detail.brandName || undefined,
     categoryName: detail.categoryName || "Thiết bị",
     categorySlug: detail.categoryName ? detail.categoryName.toLowerCase().replace(/\s+/g, "-") : "all",
-    rating: 5.0,
+    rating: 0,
     reviewsCount: 0,
     soldCount: detail.soldCount ?? 0,
     images,
-    variants: variants.length > 0 ? variants : [
-      {
-        id: detail.id,
-        sku: "STD-DEFAULT",
-        name: "Standard Edition",
-        attributes: {},
-        price: Number(detail.minPrice || 0),
-        originalPrice: Number(detail.minPrice || 0),
-        stock: detail.totalStock || 10,
-        imageUrl: images[0],
-        status: "ACTIVE",
-      },
-    ],
+    variants,
     defaultVariantId: detail.defaultVariantId ?? null,
+    minPrice: Number(detail.minPrice || 0),
     attributeGroups,
     specs,
     merchant: {
@@ -181,10 +198,10 @@ export function mapPublicDetailToProductDetailData(
       inTheBox: [],
     },
     reviewStats: {
-      average: 5.0,
+      average: 0,
       totalReviews: 0,
       breakdown: [
-        { star: 5, percentage: 100 },
+        { star: 5, percentage: 0 },
         { star: 4, percentage: 0 },
         { star: 3, percentage: 0 },
         { star: 2, percentage: 0 },

@@ -1,5 +1,36 @@
 import type { NextConfig } from "next";
 
+function getOrigin(url: string | undefined, fallback: string): string {
+  try {
+    return new URL(url || fallback).origin;
+  } catch {
+    return fallback;
+  }
+}
+
+function buildContentSecurityPolicy(): string {
+  const isDev = process.env.NODE_ENV === "development";
+  const apiOrigin = getOrigin(process.env.NEXT_PUBLIC_API_URL, "http://localhost:8081");
+  const wsFallback = apiOrigin.replace(/^http/, "ws");
+  const wsOrigin = getOrigin(process.env.NEXT_PUBLIC_WS_URL, wsFallback);
+
+  const directives = [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://accounts.google.com https://apis.google.com`,
+    "style-src 'self' 'unsafe-inline' https://accounts.google.com https://fonts.googleapis.com",
+    `img-src 'self' data: blob: ${apiOrigin} https://images.unsplash.com https://lh3.googleusercontent.com https://pub-40c21cebd3a0459bb8ce9747748cb8aa.r2.dev https://*.r2.dev`,
+    "font-src 'self' data: https://fonts.gstatic.com",
+    `connect-src 'self' ${apiOrigin} ${wsOrigin} ws: wss: https://accounts.google.com https://www.googleapis.com https://*.r2.dev`,
+    "frame-src 'self' https://accounts.google.com",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+  ];
+
+  return directives.join("; ");
+}
+
 const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
@@ -67,6 +98,10 @@ const nextConfig: NextConfig = {
           {
             key: "Cross-Origin-Resource-Policy",
             value: "same-origin",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: buildContentSecurityPolicy(),
           },
         ],
       },
