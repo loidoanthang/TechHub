@@ -56,6 +56,7 @@ import com.techhub.modules.user.entity.User;
 import com.techhub.modules.user.repository.UserRepository;
 import com.techhub.modules.voucher.entity.Voucher;
 import com.techhub.modules.voucher.repository.VoucherRepository;
+import com.techhub.common.PurchaseEligibilityGatekeeper;
 import com.techhub.modules.cart.service.CartService;
 import com.techhub.modules.cart.service.OrderPricingEngine;
 import com.techhub.modules.cart.service.PricingCalculationResult;
@@ -71,6 +72,7 @@ public class CartServiceImpl implements CartService {
     private final ProductImageRepository productImageRepository;
     private final ProductVariantRepository productVariantRepository;
     private final OrderPricingEngine orderPricingEngine;
+    private final PurchaseEligibilityGatekeeper purchaseEligibilityGatekeeper;
 
     private static final UUID UNKNOWN_SHOP_ID = new UUID(0L, 0L);
     private static final int MAX_RECENT_CART_ITEMS = 5;
@@ -141,27 +143,19 @@ public class CartServiceImpl implements CartService {
             boolean isAvailable = true;
             String unavailableReason = null;
 
-            if (variant == null || variant.isDeleted() || variant.getStatus() == ProductVariantStatus.INACTIVE) {
+            Optional<ErrorCode> gatekeeperError = purchaseEligibilityGatekeeper.evaluate(userId, product, variant);
+            if (gatekeeperError.isPresent()) {
                 isAvailable = false;
-                unavailableReason = "VARIANT_UNAVAILABLE";
-            } else if (product == null || product.isDeleted() || product.isSuspended()
-                    || product.getVisibilityStatus() != ProductVisibilityStatus.PUBLISHED
-                    || product.getApprovalStatus() != ProductApprovalStatus.APPROVED) {
-                isAvailable = false;
-                unavailableReason = "PRODUCT_UNAVAILABLE";
-            } else if (category == null || category.getStatus() == CategoryStatus.INACTIVE) {
-                isAvailable = false;
-                unavailableReason = "CATEGORY_INACTIVE";
-            } else if (shop == null || shop.getStatus() == ShopStatus.BANNED || shop.getStatus() == ShopStatus.SUSPENDED
-                    || (sellerUser != null && (sellerUser.getStatus() == UserStatus.BANNED || sellerUser.getStatus() == UserStatus.DELETED))) {
-                isAvailable = false;
-                unavailableReason = "SHOP_NOT_ACTIVE";
-            } else if (shop.getStatus() == ShopStatus.PAUSED) {
-                isAvailable = false;
-                unavailableReason = "SHOP_IS_PAUSED";
-            } else if (price.compareTo(BigDecimal.ZERO) <= 0) {
-                isAvailable = false;
-                unavailableReason = "INVALID_PRICE";
+                unavailableReason = switch (gatekeeperError.get()) {
+                    case VARIANT_NOT_FOUND -> "VARIANT_UNAVAILABLE";
+                    case PRODUCT_NOT_FOUND, PRODUCT_NOT_APPROVED, PRODUCT_SUSPENDED -> "PRODUCT_UNAVAILABLE";
+                    case CATEGORY_INACTIVE -> "CATEGORY_INACTIVE";
+                    case SHOP_IS_PAUSED -> "SHOP_IS_PAUSED";
+                    case SHOP_NOT_ACTIVE, SHOP_NOT_FOUND, SELLER_NOT_FOUND -> "SHOP_NOT_ACTIVE";
+                    case INVALID_PRICE_RANGE -> "INVALID_PRICE";
+                    case CANNOT_ADD_OWN_PRODUCT -> "CANNOT_ADD_OWN_PRODUCT";
+                    default -> gatekeeperError.get().name();
+                };
             } else if (stock == 0) {
                 isAvailable = false;
                 unavailableReason = "OUT_OF_STOCK";
@@ -337,60 +331,8 @@ public class CartServiceImpl implements CartService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.VARIANT_NOT_FOUND));
 
         // 3. Gatekeeper 5-Tier Checks & Anti-Self-Buying (BR-11A, BR-11B, BR-07)
-        if (variant.getStatus() != ProductVariantStatus.ACTIVE) {
-            log.warn("Cannot add inactive variant {} to cart", variant.getId());
-            throw new BusinessException(ErrorCode.VARIANT_NOT_FOUND);
-        }
-
         Product product = variant.getProduct();
-        if (product == null || product.isDeleted() || product.getVisibilityStatus() != ProductVisibilityStatus.PUBLISHED) {
-            log.warn("Cannot add deleted or unlisted product to cart: {}", product != null ? product.getId() : null);
-            throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
-        }
-
-        if (product.getApprovalStatus() != ProductApprovalStatus.APPROVED) {
-            log.warn("Cannot add unapproved product to cart: {}", product.getId());
-            throw new BusinessException(ErrorCode.PRODUCT_NOT_APPROVED);
-        }
-
-        if (product.isSuspended()) {
-            log.warn("Cannot add suspended product to cart: {}", product.getId());
-            throw new BusinessException(ErrorCode.PRODUCT_SUSPENDED);
-        }
-
-        Shop shop = product.getShop();
-        if (shop == null) {
-            throw new BusinessException(ErrorCode.SHOP_NOT_FOUND);
-        }
-
-        Seller seller = shop.getSeller();
-        if (seller == null || seller.getUser() == null) {
-            throw new BusinessException(ErrorCode.SELLER_NOT_FOUND);
-        }
-
-        // Anti-Self-Buying: Shop owner cannot add their own products (BR-11B)
-        if (userId.equals(seller.getUser().getId())) {
-            log.warn("User {} attempted to add product {} from their own shop {}", userId, product.getId(), shop.getId());
-            throw new BusinessException(ErrorCode.CANNOT_ADD_OWN_PRODUCT);
-        }
-
-        // Shop status checks (BR-07)
-        if (shop.getStatus() == ShopStatus.PAUSED) {
-            log.warn("Cannot add product from paused shop: {}", shop.getId());
-            throw new BusinessException(ErrorCode.SHOP_IS_PAUSED);
-        }
-
-        if (shop.getStatus() != ShopStatus.ACTIVE || seller.getUser().getStatus() != UserStatus.ACTIVE) {
-            log.warn("Cannot add product from inactive shop {} or banned seller {}", shop.getId(), seller.getUser().getId());
-            throw new BusinessException(ErrorCode.SHOP_NOT_ACTIVE);
-        }
-
-        // Category status check (BR-11A)
-        Category category = product.getCategory();
-        if (category == null || category.getStatus() != CategoryStatus.ACTIVE) {
-            log.warn("Cannot add product from inactive category: {}", category != null ? category.getId() : null);
-            throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
-        }
+        purchaseEligibilityGatekeeper.validateOrThrow(userId, product, variant);
 
         // 4. Existing Item Check & Cart Capacity Check (BR-11B & BR-12)
         Optional<CartItem> existingItemOpt = cartItemRepository.findByCartIdAndProductVariantId(cart.getId(), variant.getId());
@@ -464,52 +406,8 @@ public class CartServiceImpl implements CartService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.CART_ITEM_NOT_FOUND));
 
         ProductVariant variant = item.getProductVariant();
-        if (variant == null || variant.isDeleted() || variant.getStatus() != ProductVariantStatus.ACTIVE) {
-            log.warn("Cannot update cart item with inactive/deleted variant: {}", variant != null ? variant.getId() : null);
-            throw new BusinessException(ErrorCode.VARIANT_NOT_FOUND);
-        }
-
         Product product = item.getProduct();
-        if (product == null || product.isDeleted() || product.getVisibilityStatus() != ProductVisibilityStatus.PUBLISHED) {
-            log.warn("Cannot update cart item with unlisted/deleted product: {}", product != null ? product.getId() : null);
-            throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
-        }
-
-        if (product.getApprovalStatus() != ProductApprovalStatus.APPROVED) {
-            log.warn("Cannot update cart item with unapproved product: {}", product.getId());
-            throw new BusinessException(ErrorCode.PRODUCT_NOT_APPROVED);
-        }
-
-        if (product.isSuspended()) {
-            log.warn("Cannot update cart item with suspended product: {}", product.getId());
-            throw new BusinessException(ErrorCode.PRODUCT_SUSPENDED);
-        }
-
-        Shop shop = product.getShop();
-        if (shop == null) {
-            throw new BusinessException(ErrorCode.SHOP_NOT_FOUND);
-        }
-
-        Seller seller = shop.getSeller();
-        if (seller == null || seller.getUser() == null) {
-            throw new BusinessException(ErrorCode.SELLER_NOT_FOUND);
-        }
-
-        if (shop.getStatus() == ShopStatus.PAUSED) {
-            log.warn("Cannot update cart item from paused shop: {}", shop.getId());
-            throw new BusinessException(ErrorCode.SHOP_IS_PAUSED);
-        }
-
-        if (shop.getStatus() != ShopStatus.ACTIVE || seller.getUser().getStatus() != UserStatus.ACTIVE) {
-            log.warn("Cannot update cart item from inactive shop: {}", shop.getId());
-            throw new BusinessException(ErrorCode.SHOP_NOT_ACTIVE);
-        }
-
-        Category category = product.getCategory();
-        if (category == null || category.getStatus() != CategoryStatus.ACTIVE) {
-            log.warn("Cannot update cart item with inactive category: {}", category != null ? category.getId() : null);
-            throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
-        }
+        purchaseEligibilityGatekeeper.validateOrThrow(userId, product, variant);
 
         // 2. Validate Live Stock (BR-11C)
         if (request.quantity() > variant.getStockQuantity()) {

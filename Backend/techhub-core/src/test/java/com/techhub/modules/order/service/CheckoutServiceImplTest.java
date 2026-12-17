@@ -1,5 +1,6 @@
 package com.techhub.modules.order.service;
 
+import com.techhub.common.PurchaseEligibilityGatekeeper;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.order.dto.request.CheckoutPreviewRequest;
@@ -113,6 +114,9 @@ class CheckoutServiceImplTest {
     @Mock
     private com.techhub.modules.policy.service.PlatformPolicyProvider platformPolicyProvider;
 
+    @org.mockito.Spy
+    private PurchaseEligibilityGatekeeper purchaseEligibilityGatekeeper = new PurchaseEligibilityGatekeeper();
+
     @InjectMocks
     private CheckoutServiceImpl checkoutService;
 
@@ -137,7 +141,8 @@ class CheckoutServiceImplTest {
                 productImageRepository,
                 shippingOptionRepository,
                 voucherRepository,
-                voucherRedemptionRepository
+                voucherRedemptionRepository,
+                purchaseEligibilityGatekeeper
         );
         ReflectionTestUtils.setField(checkoutService, "orderPricingEngine", orderPricingEngine);
 

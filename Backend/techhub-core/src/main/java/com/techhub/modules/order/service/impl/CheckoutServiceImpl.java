@@ -14,22 +14,18 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.techhub.common.PurchaseEligibilityGatekeeper;
 import com.techhub.common.VNPayUtils;
 import com.techhub.modules.payment.service.VNPayService;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
-import com.techhub.modules.cart.dto.response.AppliedVoucherPreviewResponse;
-import com.techhub.modules.cart.dto.response.CartItemPreviewResponse;
-import com.techhub.modules.cart.dto.response.ShopCartPreviewGroupResponse;
 import com.techhub.modules.order.dto.response.CheckoutPreviewResponse;
 import com.techhub.modules.order.dto.response.OrderSummaryResponse;
 import com.techhub.modules.order.dto.response.PlaceOrderResponse;
@@ -47,7 +43,6 @@ import com.techhub.modules.voucher.enums.DiscountType;
 import com.techhub.modules.voucher.enums.VoucherAppliesTo;
 import com.techhub.modules.voucher.enums.VoucherRedemptionStatus;
 import com.techhub.modules.voucher.enums.VoucherType;
-import com.techhub.modules.cart.entity.Cart;
 import com.techhub.modules.cart.entity.CartItem;
 import com.techhub.modules.cart.repository.CartItemRepository;
 import com.techhub.modules.order.entity.Order;
@@ -75,10 +70,6 @@ import com.techhub.modules.voucher.entity.Voucher;
 import com.techhub.modules.voucher.entity.VoucherRedemption;
 import com.techhub.modules.voucher.repository.VoucherRedemptionRepository;
 import com.techhub.modules.voucher.repository.VoucherRepository;
-import com.techhub.modules.order.service.CheckoutService;
-import com.techhub.modules.cart.service.OrderPricingEngine;
-import com.techhub.modules.cart.service.PricingCalculationResult;
-import com.techhub.modules.payment.service.VNPayService;
 import com.techhub.modules.policy.service.PlatformPolicyProvider;
 
 @Slf4j
@@ -105,6 +96,7 @@ public class CheckoutServiceImpl implements CheckoutService {
     private final NotificationDispatcher notificationDispatcher;
     private final PlatformPolicyProvider platformPolicyProvider;
     private final OrderPricingEngine orderPricingEngine;
+    private final PurchaseEligibilityGatekeeper purchaseEligibilityGatekeeper;
 
     @Override
     @Transactional(readOnly = true)
@@ -305,40 +297,7 @@ public class CheckoutServiceImpl implements CheckoutService {
         }
 
         for (CartItem item : items) {
-            Product product = item.getProduct();
-            ProductVariant variant = item.getProductVariant();
-            Shop shop = (product != null) ? product.getShop() : null;
-
-            // Anti-Wash Trading / Self-Buying Prevention (BR-11E)
-            if (shop != null && shop.getSeller() != null && shop.getSeller().getUser() != null) {
-                if (userId.equals(shop.getSeller().getUser().getId())) {
-                    log.warn("Buyer {} attempted to purchase own product from shop {}", userId, shop.getId());
-                    throw new BusinessException(ErrorCode.CANNOT_ADD_OWN_PRODUCT);
-                }
-            }
-
-            // Shop Status Check
-            if (shop == null || shop.getStatus() == ShopStatus.BANNED || shop.getStatus() == ShopStatus.SUSPENDED) {
-                throw new BusinessException(ErrorCode.SHOP_NOT_ACTIVE);
-            }
-            if (shop.getStatus() == ShopStatus.PAUSED) {
-                throw new BusinessException(ErrorCode.SHOP_IS_PAUSED);
-            }
-
-            // Product Status Check
-            if (product == null || product.isDeleted() || product.isSuspended()
-                    || product.getVisibilityStatus() != ProductVisibilityStatus.PUBLISHED
-                    || product.getApprovalStatus() != ProductApprovalStatus.APPROVED) {
-                throw new BusinessException(ErrorCode.PRODUCT_NOT_APPROVED);
-            }
-
-            // Variant Status Check
-            if (variant == null || variant.isDeleted() || variant.getStatus() != ProductVariantStatus.ACTIVE) {
-                throw new BusinessException(ErrorCode.NO_ACTIVE_VARIANT);
-            }
-            if (variant.getPrice() == null || variant.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new BusinessException(ErrorCode.INVALID_PRICE_RANGE);
-            }
+            purchaseEligibilityGatekeeper.validateOrThrow(userId, item.getProduct(), item.getProductVariant());
             if (item.getQuantity() <= 0 || item.getQuantity() > 999) {
                 throw new BusinessException(ErrorCode.INVALID_QUANTITY);
             }

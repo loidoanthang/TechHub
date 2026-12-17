@@ -1,5 +1,6 @@
 package com.techhub.modules.cart.service;
 
+import com.techhub.common.PurchaseEligibilityGatekeeper;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.cart.dto.response.AppliedVoucherPreviewResponse;
@@ -57,53 +58,15 @@ public class OrderPricingEngine {
     private final ShippingOptionRepository shippingOptionRepository;
     private final VoucherRepository voucherRepository;
     private final VoucherRedemptionRepository voucherRedemptionRepository;
+    private final PurchaseEligibilityGatekeeper purchaseEligibilityGatekeeper;
 
     public void validateCartItemsGatekeeper(UUID userId, List<CartItem> items) {
         for (CartItem item : items) {
             Product product = item.getProduct();
             ProductVariant variant = item.getProductVariant();
-            Shop shop = (product != null) ? product.getShop() : null;
 
-            // Anti-Self-Buying Prevention (BR-11B / BR-11E)
-            if (shop != null && shop.getSeller() != null && shop.getSeller().getUser() != null) {
-                Seller seller = shop.getSeller();
-                if (userId != null && userId.equals(seller.getUser().getId())) {
-                    log.warn("Buyer {} attempted to purchase own product from shop {}", userId, shop.getId());
-                    throw new BusinessException(ErrorCode.CANNOT_ADD_OWN_PRODUCT);
-                }
-                if (seller.getUser().getStatus() != UserStatus.ACTIVE) {
-                    throw new BusinessException(ErrorCode.SHOP_NOT_ACTIVE);
-                }
-            }
+            purchaseEligibilityGatekeeper.validateOrThrow(userId, product, variant);
 
-            // Shop Status Check
-            if (shop == null || shop.getStatus() == ShopStatus.BANNED || shop.getStatus() == ShopStatus.SUSPENDED) {
-                throw new BusinessException(ErrorCode.SHOP_NOT_ACTIVE);
-            }
-            if (shop.getStatus() == ShopStatus.PAUSED) {
-                throw new BusinessException(ErrorCode.SHOP_IS_PAUSED);
-            }
-
-            // Product Status Check
-            if (product == null || product.isDeleted() || product.isSuspended()
-                    || product.getVisibilityStatus() != ProductVisibilityStatus.PUBLISHED
-                    || product.getApprovalStatus() != ProductApprovalStatus.APPROVED) {
-                throw new BusinessException(ErrorCode.PRODUCT_NOT_APPROVED);
-            }
-
-            // Category Status Check (BR-11A)
-            Category category = product.getCategory();
-            if (category != null && category.getStatus() == CategoryStatus.INACTIVE) {
-                throw new BusinessException(ErrorCode.CATEGORY_INACTIVE);
-            }
-
-            // Variant Status, Live Price & Stock Check (BR-11G / BR-12B)
-            if (variant == null || variant.isDeleted() || variant.getStatus() != ProductVariantStatus.ACTIVE) {
-                throw new BusinessException(ErrorCode.NO_ACTIVE_VARIANT);
-            }
-            if (variant.getPrice() == null || variant.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new BusinessException(ErrorCode.INVALID_PRICE_RANGE);
-            }
             if (item.getQuantity() <= 0 || item.getQuantity() > 999) {
                 throw new BusinessException(ErrorCode.INVALID_QUANTITY);
             }

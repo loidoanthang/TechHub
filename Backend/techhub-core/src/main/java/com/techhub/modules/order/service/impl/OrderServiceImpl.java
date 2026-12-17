@@ -1,6 +1,7 @@
 package com.techhub.modules.order.service.impl;
 
 import com.techhub.common.PageResponse;
+import com.techhub.common.PurchaseEligibilityGatekeeper;
 import com.techhub.common.SlugUtils;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
@@ -119,6 +120,7 @@ public class OrderServiceImpl implements OrderService {
     private final CartRepository cartRepository;
     private final CartItemRepository cartItemRepository;
     private final NotificationDispatcher notificationDispatcher;
+    private final PurchaseEligibilityGatekeeper purchaseEligibilityGatekeeper;
 
     @Override
     @Transactional(readOnly = true)
@@ -1037,58 +1039,30 @@ public class OrderServiceImpl implements OrderService {
             Seller seller = shop != null ? shop.getSeller() : null;
             User sellerUser = seller != null ? seller.getUser() : null;
 
-            // 8.1 Variant Check
-            if (variant.isDeleted() || variant.getStatus() != ProductVariantStatus.ACTIVE) {
+            // 8.1 - 8.5 Centralized 5-Tier Eligibility Gatekeeper & Anti-Self-Buying
+            Optional<ErrorCode> gatekeeperError = purchaseEligibilityGatekeeper.evaluate(userId, product, variant);
+            if (gatekeeperError.isPresent()) {
+                String reasonCode = switch (gatekeeperError.get()) {
+                    case VARIANT_NOT_FOUND -> "VARIANT_UNAVAILABLE";
+                    case PRODUCT_NOT_FOUND, PRODUCT_NOT_APPROVED, PRODUCT_SUSPENDED -> "PRODUCT_UNAVAILABLE";
+                    case CATEGORY_INACTIVE -> "CATEGORY_INACTIVE";
+                    case SHOP_IS_PAUSED -> "SHOP_IS_PAUSED";
+                    case SHOP_NOT_ACTIVE, SHOP_NOT_FOUND, SELLER_NOT_FOUND -> "SHOP_NOT_ACTIVE";
+                    case CANNOT_ADD_OWN_PRODUCT -> "CANNOT_ADD_OWN_PRODUCT";
+                    default -> gatekeeperError.get().name();
+                };
+                String reasonMessage = switch (gatekeeperError.get()) {
+                    case VARIANT_NOT_FOUND -> "Biến thể sản phẩm đã bị xóa hoặc tạm ngưng bán";
+                    case PRODUCT_NOT_FOUND, PRODUCT_NOT_APPROVED, PRODUCT_SUSPENDED -> "Sản phẩm hiện không khả dụng để đặt mua";
+                    case CATEGORY_INACTIVE -> "Ngành hàng của sản phẩm hiện đang tạm khóa";
+                    case SHOP_IS_PAUSED -> "Gian hàng hiện đang tạm nghỉ";
+                    case SHOP_NOT_ACTIVE, SHOP_NOT_FOUND, SELLER_NOT_FOUND -> "Gian hàng hiện đang tạm ngưng hoạt động hoặc bị cấm";
+                    case CANNOT_ADD_OWN_PRODUCT -> "Không thể mua lại sản phẩm từ chính gian hàng của bạn";
+                    default -> gatekeeperError.get().getMessage();
+                };
                 unavailableItems.add(new ReorderUnavailableItemDto(
                         variantId, productName, variantName, sku, requestedQty,
-                        "VARIANT_UNAVAILABLE", "Biến thể sản phẩm đã bị xóa hoặc tạm ngưng bán"
-                ));
-                continue;
-            }
-
-            // 8.2 Product Check
-            if (product == null || product.isDeleted() || product.isSuspended()
-                    || product.getVisibilityStatus() != ProductVisibilityStatus.PUBLISHED
-                    || product.getApprovalStatus() != ProductApprovalStatus.APPROVED) {
-                unavailableItems.add(new ReorderUnavailableItemDto(
-                        variantId, productName, variantName, sku, requestedQty,
-                        "PRODUCT_UNAVAILABLE", "Sản phẩm hiện không khả dụng để đặt mua"
-                ));
-                continue;
-            }
-
-            // 8.3 Category Check
-            if (category == null || category.isDeleted() || category.getStatus() != CategoryStatus.ACTIVE) {
-                unavailableItems.add(new ReorderUnavailableItemDto(
-                        variantId, productName, variantName, sku, requestedQty,
-                        "CATEGORY_INACTIVE", "Ngành hàng của sản phẩm hiện đang tạm khóa"
-                ));
-                continue;
-            }
-
-            // 8.4 Shop Check (BR-07)
-            if (shop == null || shop.getStatus() == ShopStatus.BANNED || shop.getStatus() == ShopStatus.SUSPENDED
-                    || (sellerUser != null && (sellerUser.getStatus() == UserStatus.BANNED || sellerUser.getStatus() == UserStatus.DELETED))) {
-                unavailableItems.add(new ReorderUnavailableItemDto(
-                        variantId, productName, variantName, sku, requestedQty,
-                        "SHOP_NOT_ACTIVE", "Gian hàng hiện đang tạm ngưng hoạt động hoặc bị cấm"
-                ));
-                continue;
-            }
-
-            if (shop.getStatus() == ShopStatus.PAUSED) {
-                unavailableItems.add(new ReorderUnavailableItemDto(
-                        variantId, productName, variantName, sku, requestedQty,
-                        "SHOP_IS_PAUSED", "Gian hàng hiện đang tạm nghỉ"
-                ));
-                continue;
-            }
-
-            // 8.5 Anti-Self-Buying Guard (BR-11B)
-            if (sellerUser != null && userId.equals(sellerUser.getId())) {
-                unavailableItems.add(new ReorderUnavailableItemDto(
-                        variantId, productName, variantName, sku, requestedQty,
-                        "CANNOT_ADD_OWN_PRODUCT", "Không thể mua lại sản phẩm từ chính gian hàng của bạn"
+                        reasonCode, reasonMessage
                 ));
                 continue;
             }

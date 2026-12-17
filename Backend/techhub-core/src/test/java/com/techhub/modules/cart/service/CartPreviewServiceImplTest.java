@@ -1,5 +1,6 @@
 package com.techhub.modules.cart.service;
 
+import com.techhub.common.PurchaseEligibilityGatekeeper;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.cart.dto.request.CartPreviewRequest;
@@ -78,6 +79,9 @@ class CartPreviewServiceImplTest {
     @Mock
     private ShippingOptionRepository shippingOptionRepository;
 
+    @org.mockito.Spy
+    private PurchaseEligibilityGatekeeper purchaseEligibilityGatekeeper = new PurchaseEligibilityGatekeeper();
+
     @InjectMocks
     private CartServiceImpl cartService;
 
@@ -100,7 +104,8 @@ class CartPreviewServiceImplTest {
                 productImageRepository,
                 shippingOptionRepository,
                 voucherRepository,
-                voucherRedemptionRepository
+                voucherRedemptionRepository,
+                purchaseEligibilityGatekeeper
         );
         ReflectionTestUtils.setField(cartService, "orderPricingEngine", orderPricingEngine);
         lenient().when(shippingOptionRepository.findByShopIdIn(any())).thenReturn(Collections.emptyList());

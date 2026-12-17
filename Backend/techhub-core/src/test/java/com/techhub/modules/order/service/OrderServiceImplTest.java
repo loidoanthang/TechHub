@@ -1,6 +1,7 @@
 package com.techhub.modules.order.service;
 
 import com.techhub.common.PageResponse;
+import com.techhub.common.PurchaseEligibilityGatekeeper;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.order.dto.response.BuyerOrderResponse;
@@ -107,6 +108,9 @@ class OrderServiceImplTest {
 
     @Mock
     private com.techhub.modules.notification.service.NotificationDispatcher notificationDispatcher;
+
+    @org.mockito.Spy
+    private PurchaseEligibilityGatekeeper purchaseEligibilityGatekeeper = new PurchaseEligibilityGatekeeper();
 
     @InjectMocks
     private OrderServiceImpl orderService;

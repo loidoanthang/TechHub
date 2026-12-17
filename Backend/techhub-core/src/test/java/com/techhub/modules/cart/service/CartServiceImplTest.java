@@ -1,5 +1,6 @@
 package com.techhub.modules.cart.service;
 
+import com.techhub.common.PurchaseEligibilityGatekeeper;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.cart.dto.request.AddToCartRequest;
@@ -77,6 +78,9 @@ class CartServiceImplTest {
 
     @Mock
     private ShippingOptionRepository shippingOptionRepository;
+
+    @org.mockito.Spy
+    private PurchaseEligibilityGatekeeper purchaseEligibilityGatekeeper = new PurchaseEligibilityGatekeeper();
 
     @InjectMocks
     private CartServiceImpl cartService;
