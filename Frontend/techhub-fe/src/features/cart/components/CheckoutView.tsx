@@ -13,13 +13,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ProductThumbnail } from "@/components/shared";
 import {
   Store,
-  Trash2,
   Plus,
-  Minus,
   MapPin,
   Truck,
   CreditCard,
-  ShieldCheck,
   CheckCircle2,
   ArrowRight,
   Loader2,
@@ -67,7 +64,7 @@ export function CheckoutView() {
   const buyNowItemId = searchParams.get("buyNow");
   const { user, isAuthenticated } = useAuth();
   const isBuyerSuspended = user?.status === "SUSPENDED";
-  const { items, updateQuantity, removeItem, totalCount, refetchCart } = useCart();
+  const { items, totalCount, refetchCart } = useCart();
   const { data: addresses = [], isLoading: isLoadingAddresses } = useAddressesQuery();
 
   // Selection state
@@ -193,7 +190,10 @@ export function CheckoutView() {
   }, [items, hasInitializedSelection, isPlaced, router]);
 
   const formatPrice = (val: number) => {
-    return new Intl.NumberFormat("vi-VN").format(val) + "₫";
+    return new Intl.NumberFormat("vi-VN", {
+      style: "currency",
+      currency: "VND",
+    }).format(val);
   };
 
   const selectableItems = items.filter(
@@ -330,22 +330,36 @@ export function CheckoutView() {
   const totalSelectedItems =
     previewData?.totalSelectedItems ?? selectedItems.length;
 
-  // Query platform vouchers from Backend
+  const estimatedShopProductDiscount = useMemo(
+    () =>
+      Object.values(selectedShopVouchers)
+        .flat()
+        .filter((v) => v.appliesTo === "PRODUCT")
+        .reduce((sum, v) => sum + (v.estimatedDiscount ?? 0), 0),
+    [selectedShopVouchers]
+  );
+
+  const platformOrderAmount = Math.max(
+    0,
+    totalProductAmount - estimatedShopProductDiscount
+  );
+
+  // Query platform vouchers from Backend using post-shop-voucher subtotal
   const { data: platformVouchers = [], isLoading: isPlatformVouchersLoading } = usePlatformVouchersQuery({
-    orderAmount: totalProductAmount,
+    orderAmount: platformOrderAmount,
     shippingFee: totalShippingFee,
   });
 
-  // Query each selected shop's vouchers so one shared code input can resolve them.
+  // Query each selected shop's vouchers using the same cache shape as CartView.
   const shopVoucherQueries = useQueries({
     queries: activeShopIds.map((shopId) => {
       const orderAmount = selectedShopInfo.get(shopId)?.subtotal ?? 0;
       return {
         queryKey: SHOP_KEYS.vouchers(shopId, orderAmount),
-        queryFn: async () => {
-          const res = await shopApi.getShopVouchers(shopId, orderAmount);
-          return res.data ?? [];
-        },
+        queryFn: () => shopApi.getShopVouchers(shopId, orderAmount),
+        enabled: selectedIds.length > 0 && orderAmount > 0,
+        select: (res: { data?: CartShopVoucherResponse[] } | CartShopVoucherResponse[]) =>
+          Array.isArray(res) ? res : (res?.data ?? []),
         staleTime: 60 * 1000,
       };
     }),
@@ -353,11 +367,12 @@ export function CheckoutView() {
 
   const shopVoucherGroups: ShopVoucherGroup[] = activeShopIds.map((shopId, index) => {
     const info = selectedShopInfo.get(shopId);
+    const rawVouchers = shopVoucherQueries[index]?.data;
     return {
       shopId,
       shopName: info?.shopName ?? "Gian hàng TechHub",
       orderAmount: info?.subtotal ?? 0,
-      vouchers: shopVoucherQueries[index]?.data ?? [],
+      vouchers: Array.isArray(rawVouchers) ? rawVouchers : [],
     };
   });
 
@@ -403,7 +418,8 @@ export function CheckoutView() {
       shopVoucherGroups.forEach((group) => {
         const targetIds = saved.shopVoucherIds[group.shopId] ?? [];
         if (targetIds.length === 0) return;
-        const matched = group.vouchers.filter(
+        const vouchersList = Array.isArray(group.vouchers) ? group.vouchers : [];
+        const matched = vouchersList.filter(
           (v) => targetIds.includes(v.id) && v.isEligible !== false
         );
         if (matched.length > 0) {
@@ -644,28 +660,10 @@ export function CheckoutView() {
 
   return (
     <div className="w-full bg-[#f8f9ff] min-h-[calc(100vh-160px)]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-12 flex flex-col gap-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-28 lg:pb-12 flex flex-col gap-6">
         {/* Navigation Breadcrumb */}
         <div className="flex flex-col gap-2">
-          {/* Smart Mobile App Gatekeeper Banner for Checkout */}
-          <div className="sm:hidden p-3.5 rounded-2xl bg-gradient-to-r from-[#eff4ff] to-[#dce9ff] border border-[#0045cc]/20 flex items-center justify-between gap-3 shadow-xs mb-1">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-xl">📲</span>
-              <div className="flex flex-col truncate">
-                <span className="text-xs font-bold text-[#0b1c30] truncate">Đặt hàng nhanh hơn trên App</span>
-                <span className="text-[10px] text-[#434656] truncate">Thanh toán bảo mật & nhận voucher độc quyền</span>
-              </div>
-            </div>
-            <a
-              href="techhub://checkout"
-              className="px-3 py-1.5 rounded-xl bg-[#0045cc] text-white text-[11px] font-bold shrink-0 hover:bg-[#0d5bff] transition-colors"
-            >
-              Mở App
-            </a>
-          </div>
-
-          {/* Stepper synced with CartView */}
-          <nav aria-label="Tiến trình mua hàng" className="pt-2 mb-2">
+          <nav aria-label="Tiến trình mua hàng" className="mb-2">
             <ol className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm font-medium">
               <li className="flex items-center gap-2 text-[#0045cc] font-semibold">
                 <Link href="/cart" className="flex items-center gap-2 hover:underline">
@@ -706,7 +704,7 @@ export function CheckoutView() {
         </div>
 
         {items.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-[#c3c5d9]/30 shadow-sm p-12 flex flex-col items-center justify-center text-center">
+          <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-xs p-12 flex flex-col items-center justify-center text-center">
             <div className="w-16 h-16 rounded-full bg-[#eff4ff] text-[#0045cc] flex items-center justify-center mb-4">
               <Store className="w-8 h-8" />
             </div>
@@ -734,15 +732,10 @@ export function CheckoutView() {
               </div>
             )}
             <form onSubmit={handleCheckoutSubmit(onPlaceOrder)} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {formErrors.addressId && (
-          <div className="lg:col-span-12 rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-700 font-medium">
-            {formErrors.addressId.message}
-          </div>
-        )}
             {/* Left Column (8 cols): Cart Items + Shipping Address + Shipping Service + Payment */}
             <div className="lg:col-span-8 flex flex-col gap-5">
               {/* Selected Items Summary Header (Read-only) */}
-              <div className="bg-white rounded-xl p-4 sm:px-6 border border-[#c3c5d9]/30 shadow-sm flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white rounded-xl p-4 sm:px-6 border border-[#c3c5d9]/30 shadow-xs flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs sm:text-sm font-semibold text-[#0b1c30]">
                   Sản phẩm đã chọn mua ({selectedItems.length} sản phẩm)
                 </span>
@@ -764,18 +757,15 @@ export function CheckoutView() {
                 return (
                   <div
                     key={storeName}
-                    className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm overflow-hidden flex flex-col"
+                    className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-xs overflow-hidden flex flex-col"
                   >
                     {/* Store Header */}
-                    <div className="px-4 sm:px-6 py-3.5 border-b border-[#c3c5d9]/20 flex items-center justify-between gap-2 bg-white">
+                    <div className="px-4 sm:px-6 py-3.5 border-b border-[#c3c5d9]/20 flex items-center justify-between gap-2 bg-[#f8faff]">
                       <div className="flex items-center gap-2">
-                        <Store className="w-4 h-4 text-[#0045cc]" />
-                        <Link
-                          href={`/shops/${storeName}`}
-                          className="text-sm font-bold text-[#0b1c30] hover:text-[#0045cc] transition-colors hover:underline"
-                        >
+                        <Store className="w-4 h-4 text-[#0045cc] shrink-0" />
+                        <span className="text-sm font-bold text-[#0b1c30] truncate">
                           {storeName}
-                        </Link>
+                        </span>
                       </div>
                     </div>
 
@@ -831,12 +821,14 @@ export function CheckoutView() {
                                   {item.title}
                                 </h3>
                               )}
-                              <div className="text-xs text-[#737688]">
-                                Phân loại:{" "}
-                                <span className="text-[#434656] font-medium">
-                                  {item.specs}
-                                </span>
-                              </div>
+                              {item.specs && (
+                                <div className="text-xs text-[#737688]">
+                                  Phân loại:{" "}
+                                  <span className="text-[#434656] font-medium">
+                                    {item.specs}
+                                  </span>
+                                </div>
+                              )}
                               {isUnavailable && (
                                 <span className="inline-flex w-fit items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 text-[#ba1a1a] text-xs font-semibold border border-red-200 mt-0.5">
                                   {item.unavailableReason || "Sản phẩm tạm hết hàng"}
@@ -871,7 +863,7 @@ export function CheckoutView() {
               })}
 
               {/* Delivery Address Section (Connected to Real Backend API) */}
-              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-4 sm:p-6 flex flex-col gap-4">
+              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-xs p-4 sm:p-6 flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c3c5d9]/20 pb-3">
                   <div className="flex items-center gap-2 text-sm font-bold text-[#0b1c30]">
                     <MapPin className="w-4 h-4 text-[#0045cc]" />
@@ -928,7 +920,7 @@ export function CheckoutView() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-bold text-[#0b1c30] break-words">{addr.recipientName}</span>
                               {addr.isDefault && (
-                                <span className="bg-[#eff4ff] text-[#0045cc] text-[10px] font-bold px-2 py-0.5 rounded uppercase">
+                                <span className="bg-[#eff4ff] text-[#0045cc] text-xs font-bold px-2 py-0.5 rounded uppercase">
                                   Mặc định
                                 </span>
                               )}
@@ -945,10 +937,16 @@ export function CheckoutView() {
                     ))}
                   </div>
                 )}
+                {formErrors.addressId && (
+                  <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 font-medium flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{formErrors.addressId.message}</span>
+                  </div>
+                )}
               </div>
 
               {/* Shipping Method Section */}
-              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-4 sm:p-6 flex flex-col gap-4">
+              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-xs p-4 sm:p-6 flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c3c5d9]/20 pb-3">
                   <div className="flex items-center gap-2 text-sm font-bold text-[#0b1c30]">
                     <Truck className="w-4 h-4 text-[#0045cc]" />
@@ -999,18 +997,17 @@ export function CheckoutView() {
                           <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-bold text-[#0b1c30]">
-                                {/* Kiện {idx + 1}:  */}
-                                {shop.shopName || "Gian hàng"}
+                                {shop.shopName || "Gian hàng TechHub"}
                               </span>
-                              <span className="text-[10px] font-semibold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">
-                                tiêu chuẩn
+                              <span className="text-xs font-semibold bg-emerald-100 text-[#006b5b] px-1.5 py-0.5 rounded">
+                                Tiêu chuẩn
                               </span>
                             </div>
-                            <span className="text-[11px] text-[#737688]">
+                            <span className="text-xs text-[#737688]">
                               Giao từ 2 - 3 ngày làm việc • Đóng gói niêm phong chống sốc phần cứng
                             </span>
                             {shopProductDiscount > 0 && (
-                              <span className="text-[11px] font-medium text-emerald-600">
+                              <span className="text-xs font-medium text-[#006b5b]">
                                 Đã giảm {formatPrice(shopProductDiscount)} tiền hàng
                               </span>
                             )}
@@ -1020,10 +1017,10 @@ export function CheckoutView() {
                         <div className="flex sm:flex-col items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200/60">
                           {shopShippingDiscount > 0 ? (
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] line-through text-[#737688]">
+                              <span className="text-xs line-through text-[#737688]">
                                 {formatPrice(shopOrigFee)}
                               </span>
-                              <span className="text-xs font-mono font-bold text-emerald-600">
+                              <span className="text-xs font-mono font-bold text-[#006b5b]">
                                 {shopFinalFee === 0 ? "Miễn phí" : formatPrice(shopFinalFee)}
                               </span>
                             </div>
@@ -1032,7 +1029,7 @@ export function CheckoutView() {
                               {formatPrice(shopOrigFee)}
                             </span>
                           )}
-                          <span className="text-[10px] text-[#737688]">
+                          <span className="text-xs text-[#737688]">
                             {shopShippingDiscount > 0 ? "Đã giảm phí ship sàn" : "Phí vận chuyển kiện"}
                           </span>
                         </div>
@@ -1043,9 +1040,8 @@ export function CheckoutView() {
 
                 {/* Shipping Voucher Savings Highlight */}
                 {shippingDiscount > 0 && (
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                  <div className="flex items-center justify-between p-3 rounded-xl border border-emerald-200 text-xs text-emerald-800">
                     <span className="font-medium flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
                       Ưu đãi Voucher Freeship Sàn đã áp dụng
                     </span>
                     <span className="font-bold font-mono text-emerald-700">
@@ -1087,11 +1083,11 @@ export function CheckoutView() {
                           <div className="flex flex-col">
                             <span className="text-xs font-bold text-[#0b1c30] flex flex-wrap items-center gap-1.5">
                               Thẻ đã liên kết (1-Click Pay)
-                              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
+                              <span className="text-xs font-bold text-[#006b5b] bg-emerald-100 px-2 py-0.5 rounded">
                                 Thanh toán tức thì
                               </span>
                             </span>
-                            <span className="text-[11px] text-[#737688]">
+                            <span className="text-xs text-[#737688]">
                               Không cần quét QR hay redirect, xác nhận đơn ngay lập tức
                             </span>
                           </div>
@@ -1101,7 +1097,7 @@ export function CheckoutView() {
                       {/* Card Selection Chips when token method active */}
                       {paymentMethod === "token" && (
                         <div className="pt-2 border-t border-[#c3c5d9]/20 flex flex-col gap-2 pl-7">
-                          <span className="text-[11px] font-semibold text-[#434656]">Chọn thẻ thanh toán:</span>
+                          <span className="text-xs font-semibold text-[#434656]">Chọn thẻ thanh toán:</span>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {savedCards.map((card) => {
                               const isSelected = (selectedCardId || savedCards[0]?.id) === card.id;
@@ -1120,12 +1116,12 @@ export function CheckoutView() {
                                     <span className="text-xs font-mono font-bold text-[#0b1c30] truncate">
                                       {card.cardMask}
                                     </span>
-                                    <span className="text-[10px] text-[#737688] uppercase">
+                                    <span className="text-xs text-[#737688] uppercase">
                                       {card.bankCode} • {card.cardType || "Card"}
                                     </span>
                                   </div>
                                   {card.isDefault && (
-                                    <span className="text-[11px] font-bold text-[#0045cc] bg-[#eff4ff] px-1.5 py-0.5 rounded shrink-0">
+                                    <span className="text-xs font-bold text-[#0045cc] bg-[#eff4ff] px-1.5 py-0.5 rounded shrink-0">
                                       Mặc định
                                     </span>
                                   )}
@@ -1141,7 +1137,7 @@ export function CheckoutView() {
                   {/* Quick Link Card Option if less than 5 cards */}
                   {savedCards.length < 5 && (
                     <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-blue-50/50 border border-dashed border-blue-200">
-                      <span className="text-[11px] text-[#434656]">
+                      <span className="text-xs text-[#434656]">
                         {savedCards.length === 0 ? "Bạn chưa liên kết thẻ VNPAY?" : "Muốn thêm thẻ ngân hàng khác?"}
                       </span>
                       <button
@@ -1192,13 +1188,13 @@ export function CheckoutView() {
                         <span className="text-xs font-bold text-[#0b1c30]">
                           Cổng VNPay (Quét mã QR / Ứng dụng ngân hàng)
                         </span>
-                        <span className="text-[11px] text-[#737688]">
+                        <span className="text-xs text-[#737688]">
                           Chuyển hướng sang VNPay để quét QR hoặc chọn ngân hàng
                         </span>
                       </div>
                     </div>
                     {savedCards.length === 0 && (
-                      <span className="text-[10px] font-bold text-[#0045cc] bg-[#eff4ff] px-2 py-0.5 rounded">
+                      <span className="text-xs font-bold text-[#0045cc] bg-[#eff4ff] px-2 py-0.5 rounded">
                         Khuyên dùng
                       </span>
                     )}
@@ -1225,9 +1221,6 @@ export function CheckoutView() {
                         <span className="text-xs font-bold text-[#0b1c30]">
                           Thanh toán khi nhận hàng (COD)
                         </span>
-                        {/* <span className="text-[11px] text-[#737688]">
-                          Được kiểm tra tem niêm phong trước khi thanh toán
-                        </span> */}
                       </div>
                     </div>
                   </label>
@@ -1236,7 +1229,7 @@ export function CheckoutView() {
             </div>
 
             {/* Right Column (4 cols Sticky): Vouchers & Final Checkout Order Summary */}
-            <div className="lg:col-span-4 flex flex-col gap-4 lg:sticky lg:top-28">
+            <div className="lg:col-span-4 flex flex-col gap-4 lg:sticky lg:top-[132px]">
               {/* Unified voucher input: platform and shop codes share one field */}
               <UnifiedVoucherSection
                 platformVouchers={platformVouchers}
@@ -1267,60 +1260,58 @@ export function CheckoutView() {
               />
 
               {/* Order Summary Card */}
-              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-sm p-4 sm:p-6 flex flex-col gap-4">
-                <h3 className="font-bold text-base text-[#0b1c30] border-b border-[#c3c5d9]/20 pb-3">
+              <div className="bg-white rounded-xl border border-[#c3c5d9]/30 shadow-xs p-4 sm:p-6 space-y-4">
+                <h2 className="font-heading text-base font-bold text-[#0b1c30] border-b border-[#c3c5d9]/20 pb-3">
                   Tóm tắt đơn hàng
-                </h3>
+                </h2>
 
-                <div className="flex flex-col gap-2.5 text-xs">
+                <div className="space-y-3 text-sm">
                   <div className="flex items-center justify-between text-[#434656]">
-                    <span>Tạm tính ({totalSelectedItems} sản phẩm):</span>
-                    <span className="font-mono font-bold text-[#0b1c30]">
+                    <span>Tạm tính ({totalSelectedItems} sản phẩm)</span>
+                    <span className="font-mono font-semibold text-[#0b1c30]">
                       {formatPrice(totalProductAmount)}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between text-[#434656]">
-                    <span>Phí vận chuyển ({shopsToRender.length} kiện):</span>
-                    <span className="font-mono font-bold text-[#0b1c30]">
-                      {selectedItems.length > 0 ? formatPrice(totalShippingFee) : "0₫"}
+                    <span>Phí vận chuyển ({shopsToRender.length} kiện)</span>
+                    <span className="font-mono font-semibold text-[#0b1c30]">
+                      {selectedItems.length > 0 ? formatPrice(totalShippingFee) : formatPrice(0)}
                     </span>
                   </div>
                   {shippingDiscount > 0 && (
-                    <div className="flex items-center justify-between text-emerald-600">
-                      <span>Giảm giá vận chuyển:</span>
-                      <span className="font-mono font-bold">
+                    <div className="flex items-center justify-between text-[#006b5b]">
+                      <span>Giảm giá vận chuyển</span>
+                      <span className="font-mono font-semibold">
                         -{formatPrice(shippingDiscount)}
                       </span>
                     </div>
                   )}
                   {productDiscount > 0 && (
                     <div className="flex items-center justify-between text-[#006b5b]">
-                      <span>Giảm giá sản phẩm:</span>
-                      <span className="font-mono font-bold">
+                      <span>Giảm giá sản phẩm</span>
+                      <span className="font-mono font-semibold">
                         -{formatPrice(productDiscount)}
                       </span>
                     </div>
                   )}
                 </div>
 
-                <div className="h-px bg-[#e5eeff] w-full"></div>
-
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-[#434656]">
-                      Tổng tiền thanh toán:
+                <div className="pt-3 border-t border-[#c3c5d9]/20">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[#0b1c30]">
+                      Tổng cộng
                     </span>
-                  </div>
-                  <div className="flex items-center gap-2 font-heading text-2xl sm:text-3xl font-bold text-[#0045cc] tracking-tight">
-                    <span>{formatPrice(grandTotal)}</span>
-                    {isLoadingPreview && (
-                      <Loader2 className="w-4 h-4 animate-spin text-[#0045cc]" />
-                    )}
+                    <div className="flex items-center gap-2 font-bold text-xl text-[#0045cc] font-mono">
+                      {isLoadingPreview && (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#0045cc]" />
+                      )}
+                      <span>{formatPrice(grandTotal)}</span>
+                    </div>
                   </div>
                   {totalSavedAmount > 0 && (
-                    <div className="flex items-center justify-between text-xs text-[#006b5b] font-medium mt-1">
-                      <span>Tổng tiết kiệm:</span>
+                    <div className="flex items-center justify-between text-xs text-[#006b5b] font-medium mt-1.5">
+                      <span>Tổng tiết kiệm</span>
                       <span className="font-mono font-bold">
                         {formatPrice(totalSavedAmount)}
                       </span>
@@ -1328,19 +1319,78 @@ export function CheckoutView() {
                   )}
                 </div>
 
+                {submitError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 font-medium flex items-start gap-2"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
+                <div className="hidden lg:block pt-2 border-t border-[#c3c5d9]/20">
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || selectedItems.length === 0 || isBuyerSuspended}
+                    className="w-full py-3.5 px-4 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-sm font-bold transition-all shadow-md flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span>Đang xử lý đơn hàng...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{isBuyerSuspended ? "Tài khoản bị tạm ngưng mua sắm" : "Đặt hàng"}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+            {/* Mobile Sticky Bottom Bar */}
+            <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#dce1ff] px-4 py-3 shadow-lg flex flex-col gap-2">
+              {submitError && (
+                <div
+                  role="alert"
+                  className="rounded-lg bg-red-50 border border-red-200 px-3 py-1.5 text-xs text-red-700 font-medium flex items-center gap-1.5"
+                >
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{submitError}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs text-[#737688]">
+                    Tổng cộng ({totalSelectedItems} sản phẩm)
+                  </div>
+                  <div className="text-base font-bold text-[#0045cc] font-mono flex items-center gap-1.5">
+                    <span>{formatPrice(grandTotal)}</span>
+                    {isLoadingPreview && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0045cc]" />
+                    )}
+                  </div>
+                  {totalSavedAmount > 0 && (
+                    <div className="text-xs text-[#006b5b] font-medium">
+                      Tiết kiệm {formatPrice(totalSavedAmount)}
+                    </div>
+                  )}
+                </div>
                 <button
                   type="submit"
                   disabled={isSubmitting || selectedItems.length === 0 || isBuyerSuspended}
-                  className="w-full py-3.5 px-4 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-sm font-bold transition-all shadow-md flex items-center justify-center gap-2 mt-2 active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 py-3 bg-[#0045cc] hover:bg-[#0d5bff] disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed shrink-0"
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>Đang xử lý đơn hàng...</span>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Đang xử lý...</span>
                     </>
                   ) : (
                     <>
-                      <span>{isBuyerSuspended ? "Tài khoản bị tạm ngưng mua sắm" : `Đặt hàng (${formatPrice(grandTotal)})`}</span>
+                      <span>{isBuyerSuspended ? "Bị tạm ngưng" : "Đặt hàng"}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}

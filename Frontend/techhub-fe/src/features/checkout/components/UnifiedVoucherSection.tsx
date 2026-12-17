@@ -51,13 +51,14 @@ export function UnifiedVoucherSection({
 }: UnifiedVoucherSectionProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  const estimatedShopProductDiscount = Object.values(selectedShopVouchers)
+    .flat()
+    .filter((voucher) => voucher.appliesTo === "PRODUCT")
+    .reduce((sum, voucher) => sum + (voucher.estimatedDiscount ?? 0), 0);
+  const platformBaseAmount = Math.max(0, totalProductAmount - estimatedShopProductDiscount);
+
+  // Shop vouchers are evaluated and displayed first, followed by platform vouchers on remaining subtotal.
   const options: UnifiedVoucherOption[] = [
-    ...(Array.isArray(platformVouchers) ? platformVouchers : []).map((voucher) => ({
-      ...voucher,
-      type: voucher.type ?? ("PLATFORM" as const),
-      scopeLabel: "Toàn sàn",
-      applyOrderAmount: totalProductAmount,
-    })),
     ...shopGroups.flatMap((group) =>
       (Array.isArray(group.vouchers) ? group.vouchers : []).map((voucher) => ({
         ...voucher,
@@ -67,14 +68,19 @@ export function UnifiedVoucherSection({
         applyOrderAmount: group.orderAmount,
       }))
     ),
+    ...(Array.isArray(platformVouchers) ? platformVouchers : []).map((voucher) => ({
+      ...voucher,
+      type: voucher.type ?? ("PLATFORM" as const),
+      scopeLabel: "Toàn sàn",
+      applyOrderAmount: platformBaseAmount,
+      isEligible:
+        voucher.isEligible === false
+          ? false
+          : platformBaseAmount >= voucher.minOrderAmount,
+    })),
   ];
 
   const selectedOptions: UnifiedVoucherOption[] = [
-    ...selectedPlatformVouchers.map((voucher) => ({
-      ...voucher,
-      scopeLabel: "Toàn sàn",
-      applyOrderAmount: totalProductAmount,
-    })),
     ...Object.entries(selectedShopVouchers).flatMap(([shopId, vouchers]) => {
       const group = shopGroups.find((item) => item.shopId === shopId);
       const scopeLabel = group?.shopName ?? "Voucher Shop";
@@ -86,6 +92,11 @@ export function UnifiedVoucherSection({
         applyOrderAmount,
       }));
     }),
+    ...selectedPlatformVouchers.map((voucher) => ({
+      ...voucher,
+      scopeLabel: "Toàn sàn",
+      applyOrderAmount: platformBaseAmount,
+    })),
   ];
 
   const syncSelectedVouchers = (nextSelected: UnifiedVoucherOption[]) => {
@@ -185,8 +196,8 @@ export function UnifiedVoucherSection({
         selectedVouchers={selectedOptions}
         onApplyVouchers={syncSelectedVouchers}
         orderAmount={totalProductAmount}
-        title="Chọn TechHub Voucher"
-        subtitle="Áp dụng voucher toàn sàn hoặc voucher của shop trong đơn"
+        title="Chọn Voucher"
+        subtitle=""
         emptyTitle="Chưa có mã giảm giá khả dụng"
         emptyHint="Hiện không có mã nào phù hợp cho đơn hàng này."
       />

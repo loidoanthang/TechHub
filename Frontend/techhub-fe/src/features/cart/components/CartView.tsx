@@ -89,9 +89,23 @@ export function CartView() {
     [items, selectedIds]
   );
 
+  const estimatedShopProductDiscount = useMemo(
+    () =>
+      Object.values(selectedShopVouchers)
+        .flat()
+        .filter((v) => v.appliesTo === "PRODUCT")
+        .reduce((sum, v) => sum + (v.estimatedDiscount ?? 0), 0),
+    [selectedShopVouchers]
+  );
+
+  const platformOrderAmount = Math.max(
+    0,
+    selectedProductSubtotal - estimatedShopProductDiscount
+  );
+
   const { data: platformVouchers = [] } = usePlatformVouchersQuery(
     selectedIds.length > 0
-      ? { orderAmount: selectedProductSubtotal }
+      ? { orderAmount: platformOrderAmount }
       : undefined
   );
 
@@ -235,7 +249,7 @@ export function CartView() {
     const map = new Map<string, { shopId: string; shopName: string; items: CartItem[] }>();
     for (const item of items) {
       const shopId = item.storeId || "default-shop";
-      const shopName = item.storeName || "TechHub Store";
+      const shopName = item.storeName || "Gian hàng TechHub";
       if (!map.has(shopId)) {
         map.set(shopId, { shopId, shopName, items: [] });
       }
@@ -335,14 +349,40 @@ export function CartView() {
     return shopIds.size * 30000;
   }, [selectedItems]);
 
+  // Map item-level discounted prices from backend preview by cartItemId
+  const previewItemMap = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        originalPrice: number;
+        itemDiscountAmount: number;
+        discountedUnitPrice: number;
+        finalItemSubtotal: number;
+      }
+    >();
+    previewData?.shops?.forEach((shop) => {
+      shop.items?.forEach((previewItem) => {
+        map.set(previewItem.cartItemId, previewItem);
+      });
+    });
+    return map;
+  }, [previewData]);
+
   const displaySubtotal = previewData?.totalProductAmount ?? fallbackSubtotal;
   const displayDiscount = previewData?.totalSavedAmount ?? 0;
-  const displayShipping =
-    previewData?.finalShippingFee ??
+  const displayRawShipping =
+    previewData?.totalShippingFee ??
     (selectedIds.length > 0 ? fallbackShippingFee : 0);
+  const displayShippingDiscount = previewData
+    ? Math.max(0, previewData.totalShippingFee - previewData.finalShippingFee)
+    : 0;
+  const displayProductDiscount = previewData
+    ? Math.max(0, previewData.totalProductAmount - previewData.finalProductAmount)
+    : 0;
+  const displayShopCount = previewData?.shops?.length ?? activeShopIds.length;
   const displayTotal =
     previewData?.finalTotalAmount ??
-    Math.max(0, displaySubtotal - displayDiscount + displayShipping);
+    Math.max(0, displaySubtotal - displayDiscount + displayRawShipping);
   const displaySelectedCount = previewData?.totalSelectedItems ?? selectedIds.length;
 
   return (
@@ -357,12 +397,12 @@ export function CartView() {
       </div>
 
       {isLoading && items.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#eff4ff] p-16 flex flex-col items-center justify-center gap-3">
+        <div className="bg-white rounded-xl border border-[#c3c5d9]/30 p-16 flex flex-col items-center justify-center gap-3 shadow-xs">
           <Loader2 className="w-8 h-8 text-[#0045cc] animate-spin" />
           <p className="text-sm text-[#737688]">Đang tải giỏ hàng...</p>
         </div>
       ) : items.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#eff4ff] p-12 sm:p-16 flex flex-col items-center justify-center text-center">
+        <div className="bg-white rounded-xl border border-[#c3c5d9]/30 p-12 sm:p-16 flex flex-col items-center justify-center text-center shadow-xs">
           <ShoppingBag className="w-14 h-14 text-[#737688] mb-4 stroke-1" />
           <h2 className="text-lg font-semibold text-[#0b1c30]">Giỏ hàng đang trống</h2>
           <p className="text-sm text-[#737688] mt-1 max-w-md">
@@ -381,7 +421,7 @@ export function CartView() {
           {/* Left column: Shop item groups */}
           <div className="lg:col-span-8 space-y-4">
             {/* Select all bar */}
-            <div className="bg-white rounded-2xl border border-[#eff4ff] px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="bg-white rounded-xl border border-[#c3c5d9]/30 px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
               <label className="flex items-center gap-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -423,7 +463,7 @@ export function CartView() {
               return (
                 <div
                   key={group.shopId}
-                  className="bg-white rounded-2xl border border-[#eff4ff] overflow-hidden shadow-xs"
+                  className="bg-white rounded-xl border border-[#c3c5d9]/30 overflow-hidden shadow-xs"
                 >
                   {/* Shop Header */}
                   <div className="px-4 sm:px-5 py-3.5 bg-[#f8faff] border-b border-[#eff4ff] flex items-center gap-3">
@@ -432,6 +472,7 @@ export function CartView() {
                       checked={isShopAllSelected}
                       disabled={shopAvailableIds.length === 0}
                       onChange={() => toggleSelectShop(group.items)}
+                      aria-label={`Chọn tất cả sản phẩm từ ${group.shopName}`}
                       className="w-4 h-4 rounded border-[#c5c7d3] text-[#0045cc] focus:ring-[#0045cc] cursor-pointer disabled:opacity-40"
                     />
                     <Store className="w-4 h-4 text-[#0045cc] shrink-0" />
@@ -450,6 +491,14 @@ export function CartView() {
                       const isMaxStock =
                         item.stockQuantity !== undefined &&
                         item.quantity >= item.stockQuantity;
+                      const previewItem = isChecked
+                        ? previewItemMap.get(item.id)
+                        : undefined;
+                      const unitPrice = previewItem?.discountedUnitPrice ?? item.price;
+                      const lineSubtotal =
+                        previewItem?.finalItemSubtotal ?? item.price * item.quantity;
+                      const hasItemDiscount =
+                        Boolean(previewItem) && (previewItem?.itemDiscountAmount ?? 0) > 0;
 
                       return (
                         <div
@@ -506,26 +555,44 @@ export function CartView() {
                                 </p>
                               )}
                               {isUnavailable && (
-                                <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-50 text-red-600">
+                                <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-600">
                                   <AlertTriangle className="w-3 h-3" />
                                   Hết hàng / Ngừng kinh doanh
                                 </span>
                               )}
-                              <div className="mt-2 font-mono text-sm font-bold text-[#0045cc] sm:hidden">
-                                {formatCurrency(item.price)}
+                              <div className="mt-2 flex flex-wrap items-baseline gap-2 sm:hidden">
+                                <span className="font-mono text-sm font-bold text-[#0045cc]">
+                                  {formatCurrency(unitPrice)}
+                                </span>
+                                {hasItemDiscount && previewItem && (
+                                  <span className="font-mono text-xs line-through text-[#737688]">
+                                    {formatCurrency(previewItem.originalPrice)}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
 
-                          {/* Giá, Số lượng, Xóa */}
+                          {/* Price, quantity, and remove action */}
                           <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 pl-7 sm:pl-0">
                             <div className="hidden sm:block text-right">
-                              <div className="font-mono text-sm font-bold text-[#0b1c30]">
-                                {formatCurrency(item.price)}
+                              <div className="flex items-baseline justify-end gap-1.5">
+                                {hasItemDiscount && previewItem && (
+                                  <span className="font-mono text-xs line-through text-[#737688]">
+                                    {formatCurrency(previewItem.originalPrice)}
+                                  </span>
+                                )}
+                                <span
+                                  className={`font-mono text-sm font-bold ${
+                                    hasItemDiscount ? "text-[#0045cc]" : "text-[#0b1c30]"
+                                  }`}
+                                >
+                                  {formatCurrency(unitPrice)}
+                                </span>
                               </div>
                               {item.quantity > 1 && (
                                 <div className="font-mono text-xs text-[#737688]">
-                                  Tổng: {formatCurrency(item.price * item.quantity)}
+                                  Tổng: {formatCurrency(lineSubtotal)}
                                 </div>
                               )}
                             </div>
@@ -574,8 +641,8 @@ export function CartView() {
             })}
           </div>
 
-          {/* Right column: Desktop sticky summary */}
-          <aside className="hidden lg:flex lg:flex-col lg:gap-4 lg:col-span-4 sticky top-[132px]">
+          {/* Right column: Vouchers and order summary */}
+          <aside className="flex flex-col gap-4 lg:col-span-4 lg:sticky lg:top-[132px]">
             {selectedIds.length > 0 && (
               <UnifiedVoucherSection
                 platformVouchers={platformVouchers}
@@ -605,53 +672,60 @@ export function CartView() {
                 }}
               />
             )}
-            <div className="bg-white rounded-2xl border border-[#eff4ff] p-6 shadow-xs space-y-5">
-              <h2 className="text-lg font-bold text-[#0b1c30] font-[family-name:var(--font-heading)]">
+            <div className="bg-white rounded-xl border border-[#c3c5d9]/30 p-4 sm:p-6 shadow-xs space-y-4">
+              <h2 className="text-base font-bold text-[#0b1c30] font-[family-name:var(--font-heading)] border-b border-[#c3c5d9]/20 pb-3">
                 Tóm tắt giỏ hàng
               </h2>
 
               <div className="space-y-3 text-sm">
                 <div className="flex items-center justify-between text-[#434656]">
-                  <span>Sản phẩm đã chọn</span>
-                  <span className="font-semibold text-[#0b1c30] font-mono">
-                    {displaySelectedCount}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-[#434656]">
-                  <span>Tạm tính tiền hàng</span>
+                  <span>Tạm tính ({displaySelectedCount} sản phẩm)</span>
                   <span className="font-semibold text-[#0b1c30] font-mono">
                     {formatCurrency(displaySubtotal)}
                   </span>
                 </div>
-                {displayDiscount > 0 && (
-                  <div className="flex items-center justify-between text-emerald-600">
-                    <span>Giảm giá (voucher)</span>
+                <div className="flex items-center justify-between text-[#434656]">
+                  <span>
+                    Phí vận chuyển{displayShopCount > 0 ? ` (${displayShopCount} kiện)` : ""}
+                  </span>
+                  <span className="font-semibold text-[#0b1c30] font-mono">
+                    {selectedIds.length === 0 || displayRawShipping === 0
+                      ? formatCurrency(0)
+                      : formatCurrency(displayRawShipping)}
+                  </span>
+                </div>
+                {displayShippingDiscount > 0 && (
+                  <div className="flex items-center justify-between text-[#006b5b]">
+                    <span>Giảm giá vận chuyển</span>
                     <span className="font-semibold font-mono">
-                      -{formatCurrency(displayDiscount)}
+                      -{formatCurrency(displayShippingDiscount)}
                     </span>
                   </div>
                 )}
-                <div className="flex items-center justify-between text-[#434656]">
-                  <span>Phí vận chuyển</span>
-                  <span className="font-semibold text-[#0b1c30] font-mono">
-                    {displayShipping === 0
-                      ? "Miễn phí"
-                      : formatCurrency(displayShipping)}
-                  </span>
-                </div>
+                {displayProductDiscount > 0 && (
+                  <div className="flex items-center justify-between text-[#006b5b]">
+                    <span>Giảm giá sản phẩm</span>
+                    <span className="font-semibold font-mono">
+                      -{formatCurrency(displayProductDiscount)}
+                    </span>
+                  </div>
+                )}
               </div>
 
-              <div className="pt-3 border-t border-[#eff4ff]">
-                <div className="flex items-center justify-between">
+              <div className="pt-3 border-t border-[#c3c5d9]/20">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-[#0b1c30]">
                     Tổng cộng
                   </span>
-                  <span className="font-bold text-xl text-[#0045cc] font-mono">
-                    {formatCurrency(displayTotal)}
-                  </span>
+                  <div className="flex items-center gap-2 font-bold text-xl text-[#0045cc] font-mono">
+                    {previewMutation.isPending && (
+                      <Loader2 className="w-4 h-4 animate-spin text-[#0045cc]" />
+                    )}
+                    <span>{formatCurrency(displayTotal)}</span>
+                  </div>
                 </div>
                 {displayDiscount > 0 && (
-                  <div className="flex items-center justify-between text-xs text-emerald-600 font-medium">
+                  <div className="flex items-center justify-between text-xs text-[#006b5b] font-medium mt-1.5">
                     <span>Tổng tiết kiệm</span>
                     <span className="font-mono font-bold">
                       {formatCurrency(displayDiscount)}
@@ -671,12 +745,12 @@ export function CartView() {
                 </div>
               )}
 
-              <div className="pt-2 border-t border-[#eff4ff] space-y-3">
+              <div className="hidden lg:block pt-2 border-t border-[#c3c5d9]/20 space-y-3">
                 <button
                   type="button"
                   disabled={selectedIds.length === 0}
                   onClick={handleProceedToCheckout}
-                  className="w-full flex items-center justify-center gap-2 py-3.5 px-4 bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold rounded-xl shadow-md transition-all cursor-pointer disabled:cursor-not-allowed"
+                  className="w-full flex items-center justify-center gap-2 py-3.5 px-4 bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-bold rounded-xl shadow-md transition-all cursor-pointer disabled:cursor-not-allowed"
                 >
                   <span>Tiến hành thanh toán ({selectedIds.length})</span>
                   <ArrowRight className="w-4 h-4" />
@@ -698,7 +772,7 @@ export function CartView() {
               {formatCurrency(displayTotal)}
             </div>
             {displayDiscount > 0 && (
-              <div className="text-[10px] text-emerald-600 font-medium">
+              <div className="text-xs text-[#006b5b] font-medium">
                 Tiết kiệm {formatCurrency(displayDiscount)}
               </div>
             )}
