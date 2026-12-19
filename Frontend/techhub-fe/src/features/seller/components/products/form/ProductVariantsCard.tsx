@@ -7,6 +7,7 @@ import { toast } from "@/lib/toast";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
 import {
   buildVariantMatrix,
+  computeOmittedCombinationKeys,
   countMatrixCombinations,
   extractOptionGroupsFromVariants,
   findExtraPersistedVariantsAfterGroupRemoval,
@@ -14,8 +15,21 @@ import {
   MAX_MATRIX_VARIANTS,
   MAX_OPTION_GROUPS,
   normalizeVariantAttributes,
+  serializeVariantAttributes,
   type VariantOptionGroup,
 } from "@/features/seller/utils/variantMatrix";
+
+function findDuplicateOptionValue(values: string[]): string | null {
+  const seen = new Set<string>();
+  for (const raw of values) {
+    const val = raw.trim();
+    if (!val) continue;
+    const lower = val.toLowerCase();
+    if (seen.has(lower)) return val;
+    seen.add(lower);
+  }
+  return null;
+}
 import {
   Plus,
   Trash2,
@@ -62,6 +76,9 @@ export function ProductVariantsCard({
   ]);
   const [groupInputErrors, setGroupInputErrors] = useState<Record<number, string>>({});
   const hasSyncedPersistedRef = useRef(false);
+  const hasDirtyOptionInputRef = useRef(false);
+  const omittedCombinationKeysRef = useRef<Set<string>>(new Set());
+  const prevVariantKeysRef = useRef<Set<string> | null>(null);
 
   // Sync mode and option groups once when persisted product detail loads in edit mode
   useEffect(() => {
@@ -79,12 +96,30 @@ export function ProductVariantsCard({
     if (extracted && extracted.length > 0) {
       setIsMultiVariant(true);
       setOptionGroups(extracted);
+      omittedCombinationKeysRef.current = computeOmittedCombinationKeys(extracted, variants);
     } else if (variants.length > 1) {
       setIsMultiVariant(true);
       handleUpgradeFlatToMatrix();
     } else {
       setIsMultiVariant(false);
     }
+  }, [variants]);
+
+  // Record a variant's attribute key as omitted only after it is actually removed from variants
+  useEffect(() => {
+    const currentKeys = new Set(
+      variants
+        .filter((v) => Boolean(v.attributes))
+        .map((v) => serializeVariantAttributes(v.attributes))
+    );
+    if (prevVariantKeysRef.current) {
+      for (const prevKey of prevVariantKeysRef.current) {
+        if (prevKey && !currentKeys.has(prevKey)) {
+          omittedCombinationKeysRef.current.add(prevKey);
+        }
+      }
+    }
+    prevVariantKeysRef.current = currentKeys;
   }, [variants]);
 
   // Bulk Apply inputs
@@ -171,7 +206,9 @@ export function ProductVariantsCard({
         }
         return { ...v, attributes: nextAttrs };
       });
-      const matrix = buildVariantMatrix(nextGroups, renamedVariants, generateCleanSku);
+      const matrix = buildVariantMatrix(nextGroups, renamedVariants, generateCleanSku, {
+        omittedKeys: omittedCombinationKeysRef.current,
+      });
       if (matrix.length > 0) {
         onChange(matrix);
       }
@@ -218,6 +255,9 @@ export function ProductVariantsCard({
     if (!targetGroup) return;
     const oldVal = targetGroup.values[valIdx]?.trim() || "";
     const trimmedNew = newVal.trim();
+    if (newVal !== targetGroup.values[valIdx]) {
+      hasDirtyOptionInputRef.current = true;
+    }
 
     const nextGroups = optionGroups.map((g, i) =>
       i === groupIdx
@@ -233,10 +273,12 @@ export function ProductVariantsCard({
       setGroupInputErrors((prev) => ({ ...prev, [groupIdx]: "" }));
     }
 
-    // Rename value in existing variants so persisted ids/SKUs/prices are preserved
+    // Rename value in existing variants so persisted ids/SKUs/prices are preserved,
+    // and immediately sync matrix when the new value is non-empty and unique.
+    let nextVariants = variants;
     if (oldVal && trimmedNew && oldVal !== trimmedNew && targetGroup.name.trim()) {
       const groupName = targetGroup.name.trim();
-      const renamedVariants = variants.map((v) => {
+      nextVariants = variants.map((v) => {
         const attrs = normalizeVariantAttributes(v.attributes);
         if (attrs[groupName] !== oldVal) return v;
         const nextAttrs = { ...attrs, [groupName]: trimmedNew };
@@ -246,29 +288,50 @@ export function ProductVariantsCard({
           variantName: Object.values(nextAttrs).join(" - "),
         };
       });
-      onChange(renamedVariants);
+    }
+
+    if (trimmedNew) {
+      const updatedGroup = nextGroups[groupIdx];
+      const duplicateVal = findDuplicateOptionValue(updatedGroup.values);
+      if (duplicateVal) {
+        setGroupInputErrors((prev) => ({
+          ...prev,
+          [groupIdx]: `Giá trị "${duplicateVal}" bị trùng trong nhóm ${updatedGroup.name}.`,
+        }));
+        return;
+      }
+
+      const matrix = buildVariantMatrix(nextGroups, nextVariants, generateCleanSku, {
+        omittedKeys: omittedCombinationKeysRef.current,
+      });
+      if (matrix.length > 0) {
+        hasDirtyOptionInputRef.current = false;
+        onChange(matrix);
+      }
+    } else if (nextVariants !== variants) {
+      onChange(nextVariants);
     }
   };
 
   const handleOptionValueBlur = (groupIdx: number) => {
+    if (!hasDirtyOptionInputRef.current) return;
+    hasDirtyOptionInputRef.current = false;
+
     const targetGroup = optionGroups[groupIdx];
     if (!targetGroup) return;
 
-    const nonEmpty = targetGroup.values.map((v) => v.trim()).filter(Boolean);
-    const seen = new Set<string>();
-    for (const val of nonEmpty) {
-      const lower = val.toLowerCase();
-      if (seen.has(lower)) {
-        setGroupInputErrors((prev) => ({
-          ...prev,
-          [groupIdx]: `Giá trị "${val}" bị trùng trong nhóm ${targetGroup.name}.`,
-        }));
-        return;
-      }
-      seen.add(lower);
+    const duplicateVal = findDuplicateOptionValue(targetGroup.values);
+    if (duplicateVal) {
+      setGroupInputErrors((prev) => ({
+        ...prev,
+        [groupIdx]: `Giá trị "${duplicateVal}" bị trùng trong nhóm ${targetGroup.name}.`,
+      }));
+      return;
     }
 
-    const matrix = buildVariantMatrix(optionGroups, variants, generateCleanSku);
+    const matrix = buildVariantMatrix(optionGroups, variants, generateCleanSku, {
+      omittedKeys: omittedCombinationKeysRef.current,
+    });
     if (matrix.length > 0) {
       onChange(matrix);
     }
@@ -287,7 +350,9 @@ export function ProductVariantsCard({
           : g
       );
       setOptionGroups(nextGroups);
-      const matrix = buildVariantMatrix(nextGroups, variants, generateCleanSku);
+      const matrix = buildVariantMatrix(nextGroups, variants, generateCleanSku, {
+        omittedKeys: omittedCombinationKeysRef.current,
+      });
       if (matrix.length > 0) {
         onChange(matrix);
       } else {
@@ -422,6 +487,8 @@ export function ProductVariantsCard({
     isMultiVariant && activeMatrixGroups.length > 0;
 
   const projectedCombinations = countMatrixCombinations(optionGroups);
+  const cappedProjectedCombinations = Math.min(projectedCombinations, MAX_MATRIX_VARIANTS);
+  const missingCombinationsCount = Math.max(0, cappedProjectedCombinations - variants.length);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
@@ -480,19 +547,41 @@ export function ProductVariantsCard({
                 <Grid2X2 className="w-4 h-4 text-[#0045cc]" />
                 <span>Nhóm phân loại (tối đa {MAX_OPTION_GROUPS} nhóm)</span>
               </div>
-              <span
-                className={`text-[11px] font-semibold ${
-                  projectedCombinations >= MAX_MATRIX_VARIANTS
-                    ? "text-[#ba1a1a]"
-                    : "text-slate-500"
-                }`}
-              >
-                Tổ hợp dự kiến:{" "}
-                <strong className="font-mono">
-                  {projectedCombinations}/{MAX_MATRIX_VARIANTS}
-                </strong>{" "}
-                biến thể
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  className={`text-[11px] font-semibold ${
+                    projectedCombinations >= MAX_MATRIX_VARIANTS
+                      ? "text-[#ba1a1a]"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Đang có{" "}
+                  <strong className="font-mono">
+                    {variants.length}/{cappedProjectedCombinations}
+                  </strong>{" "}
+                  tổ hợp (tối đa {MAX_MATRIX_VARIANTS})
+                </span>
+                {missingCombinationsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      omittedCombinationKeysRef.current.clear();
+                      const fullMatrix = buildVariantMatrix(
+                        optionGroups,
+                        variants,
+                        generateCleanSku
+                      );
+                      if (fullMatrix.length > 0) {
+                        onChange(fullMatrix);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0045cc] hover:bg-[#0038a8] text-white text-xs font-semibold shadow-xs ring-1 ring-[#0045cc]/20 transition-all cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Tạo tổ hợp còn thiếu (+{missingCombinationsCount})
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-3">

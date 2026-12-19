@@ -12,6 +12,19 @@ export interface VariantOptionGroup {
 }
 
 /**
+ * Produces a deterministic canonical key for a variant's attribute map.
+ */
+export function serializeVariantAttributes(
+  attributes: Record<string, unknown> | undefined | null
+): string {
+  const normalized = normalizeVariantAttributes(attributes);
+  return Object.keys(normalized)
+    .sort()
+    .map((k) => `${k}=${normalized[k]}`)
+    .join("|");
+}
+
+/**
  * Checks whether two normalized attribute maps have identical key-value pairs.
  */
 export function areAttributesEqual(
@@ -67,15 +80,11 @@ export function countMatrixCombinations(groups: VariantOptionGroup[]): number {
 }
 
 /**
- * Generates Cartesian product variants from option groups while preserving
- * persisted ids, SKUs, prices, stock quantities, and images for matching
- * or expanded-subset combinations.
+ * Normalizes option groups and builds Cartesian-product attribute combinations.
  */
-export function buildVariantMatrix(
-  groups: VariantOptionGroup[],
-  existingVariants: CreateProductVariantRequest[],
-  generateSku: (suffix?: string) => string
-): CreateProductVariantRequest[] {
+function buildMatrixCombinations(
+  groups: VariantOptionGroup[]
+): Array<Record<string, string>> {
   const active = groups
     .map((g) => ({
       name: g.name.trim(),
@@ -97,13 +106,58 @@ export function buildVariantMatrix(
     }
     combinations = next;
   }
+  return combinations;
+}
+
+/**
+ * Returns the set of canonical attribute keys present in the full matrix
+ * for `groups` that are missing from `currentVariants`.
+ */
+export function computeOmittedCombinationKeys(
+  groups: VariantOptionGroup[],
+  currentVariants: CreateProductVariantRequest[]
+): Set<string> {
+  const combinations = buildMatrixCombinations(groups);
+  if (combinations.length === 0) return new Set();
+
+  const presentKeys = new Set(
+    currentVariants.map((v) => serializeVariantAttributes(v.attributes))
+  );
+  const omitted = new Set<string>();
+  for (const combo of combinations) {
+    const key = serializeVariantAttributes(combo);
+    if (!presentKeys.has(key)) {
+      omitted.add(key);
+    }
+  }
+  return omitted;
+}
+
+/**
+ * Generates Cartesian product variants from option groups while preserving
+ * persisted ids, SKUs, prices, stock quantities, and images for matching
+ * or expanded-subset combinations.
+ */
+export function buildVariantMatrix(
+  groups: VariantOptionGroup[],
+  existingVariants: CreateProductVariantRequest[],
+  generateSku: (suffix?: string) => string,
+  options?: { omittedKeys?: Set<string> }
+): CreateProductVariantRequest[] {
+  const combinations = buildMatrixCombinations(groups);
+  if (combinations.length === 0) return [];
+
+  const omittedKeys = options?.omittedKeys;
+  const filteredCombinations = omittedKeys && omittedKeys.size > 0
+    ? combinations.filter((attrs) => !omittedKeys.has(serializeVariantAttributes(attrs)))
+    : combinations;
 
   const defaultPrice = existingVariants[0]?.price || 100000;
-  const defaultStock = existingVariants[0]?.stockQuantity ?? 10;
+  const defaultStock = existingVariants.length > 0 ? 0 : 10;
   const consumedIndices = new Set<number>();
 
   // First pass: exact attribute match
-  const results: Array<CreateProductVariantRequest | null> = combinations
+  const results: Array<CreateProductVariantRequest | null> = filteredCombinations
     .slice(0, MAX_MATRIX_VARIANTS)
     .map((attrs) => {
       const exactIdx = existingVariants.findIndex(
@@ -125,7 +179,7 @@ export function buildVariantMatrix(
   // Second pass: migrate unconsumed subset-matching variants (e.g. expanding 1 group -> 2 groups)
   return results.map((item, idx) => {
     if (item) return item;
-    const attrs = combinations[idx];
+    const attrs = filteredCombinations[idx];
     const derivedName = Object.values(attrs).join(" - ");
 
     const subsetIdx = existingVariants.findIndex((v, i) => {

@@ -42,7 +42,11 @@ import {
   useRecordProductViewMutation,
 } from "@/features/products/hooks/useProductQueries";
 import { mapProductSummaryToProduct } from "@/features/products/utils/productMapper";
-import { getActiveFlatVariants } from "@/features/products/utils/variantUtils";
+import {
+  getActiveFlatVariants,
+  isAttributeOptionAvailable,
+  selectAttributeOption,
+} from "@/features/products/utils/variantUtils";
 import {
   useProductRatingSummaryQuery,
   useProductReviewsQuery,
@@ -351,16 +355,24 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     [productVariants]
   );
 
-  const isOptionAvailable = (groupName: string, value: string) => {
-    const hypothetical = { ...selectedAttributes, [groupName]: value };
-    return productVariants.some((v) => {
-      if (!v.attributes || v.status === "INACTIVE") return false;
-      if (v.attributes[groupName] !== value) return false;
-      const matchesOthers = Object.entries(hypothetical).every(
-        ([k, val]) => v.attributes[k] === val
-      );
-      return matchesOthers && v.stock > 0;
-    });
+  const isOptionAvailable = (groupIdx: number, groupName: string, value: string) => {
+    if (groupIdx === 0) {
+      return isAttributeOptionAvailable(productVariants, groupName, value);
+    }
+    const precedingAttributes: Record<string, string> = {};
+    for (let i = 0; i < groupIdx; i++) {
+      const prevName = attributeGroups[i]?.name;
+      const prevVal = prevName ? selectedAttributes[prevName] : undefined;
+      if (prevName && prevVal) {
+        precedingAttributes[prevName] = prevVal;
+      }
+    }
+    return isAttributeOptionAvailable(
+      productVariants,
+      groupName,
+      value,
+      precedingAttributes
+    );
   };
 
   const syncVariantImage = (variantImageUrl?: string) => {
@@ -378,14 +390,14 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   };
 
   const handleSelectAttribute = (groupName: string, value: string) => {
-    const nextAttrs = { ...selectedAttributes, [groupName]: value };
+    const { attributes: nextAttrs, variant: found } = selectAttributeOption(
+      productVariants,
+      selectedAttributes,
+      groupName,
+      value
+    );
     setSelectedAttributes(nextAttrs);
 
-    const found = productVariants.find(
-      (v) =>
-        v.attributes &&
-        Object.entries(nextAttrs).every(([k, val]) => v.attributes[k] === val)
-    );
     if (found) {
       setSelectedVariantId(found.id);
       syncVariantImage(found.imageUrl);
@@ -790,7 +802,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                     );
 
                     if (attributeGroups.length > 0) {
-                      return attributeGroups.map((group) => {
+                      return attributeGroups.map((group, groupIdx) => {
                         const selectedVal = selectedAttributes[group.name];
 
                         return (
@@ -814,7 +826,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                                   val,
                                   val,
                                   selectedVal === val,
-                                  isOptionAvailable(group.name, val),
+                                  isOptionAvailable(groupIdx, group.name, val),
                                   () => handleSelectAttribute(group.name, val)
                                 )
                               )}

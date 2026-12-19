@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -52,7 +52,7 @@ import {
 import { ROUTES } from "@/lib/constants";
 import { isSafeExternalRedirectUrl } from "@/lib/security";
 import { isValidUuid as isUuid } from "@/lib/utils";
-import { isBuyerSuspendedError, getApiErrorMessage } from "@/lib/api/error";
+import { isApiError, isBuyerSuspendedError, getApiErrorMessage } from "@/lib/api/error";
 import type { PaymentMethod } from "@/types/enums";
 import type { PlaceOrderResponse, ShopOrderRequest } from "@/types/checkout";
 import type { CartPlatformVoucherResponse } from "@/types/voucher";
@@ -120,13 +120,16 @@ export function CheckoutView() {
   }, [savedCards, selectedCardId]);
 
   // Submission state
+  const idempotencyKeyRef = useRef<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<PlaceOrderResponse | null>(null);
   const [isPlaced, setIsPlaced] = useState(false);
 
   useEffect(() => {
-    if (isPlaced) {
+    const isCardLimitReached = savedCards.length >= 5;
+
+  if (isPlaced) {
       window.scrollTo(0, 0);
     }
   }, [isPlaced]);
@@ -276,6 +279,21 @@ export function CheckoutView() {
   const platformShippingVoucher =
     selectedPlatformVouchers.find((voucher) => voucher.appliesTo === "SHIPPING_FEE") ?? null;
   const validCartItemIds = selectedItems.map((i) => i.id).filter(isUuid);
+  const validCartItemIdsKey = validCartItemIds.join(",");
+  const selectedShopVoucherIdsKey = selectedShopVoucherIds.join(",");
+
+  // Reset idempotency key when order configuration changes so a modified checkout gets a new key.
+  useEffect(() => {
+    idempotencyKeyRef.current = null;
+  }, [
+    selectedAddressId,
+    paymentMethod,
+    selectedCardId,
+    validCartItemIdsKey,
+    selectedShopVoucherIdsKey,
+    platformProductVoucher?.id,
+    platformShippingVoucher?.id,
+  ]);
 
   // Group items by store for selected items only
   const selectedGroupedStores = selectedItems.reduce<Record<string, typeof selectedItems>>((acc, item) => {
@@ -552,6 +570,10 @@ export function CheckoutView() {
         };
       });
 
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = crypto.randomUUID();
+      }
+
       // Call Backend Checkout API
       const res = await checkoutApi.placeOrder({
         addressId: values.addressId,
@@ -561,10 +583,12 @@ export function CheckoutView() {
         shopOrders,
         platformVoucherId: platformProductVoucher?.id ?? null,
         platformShippingVoucherId: platformShippingVoucher?.id ?? null,
+        idempotencyKey: idempotencyKeyRef.current,
       });
 
       // VNPay Payment redirect
       if (mappedPaymentMethod === "VNPAY" && res.data.paymentUrl) {
+        idempotencyKeyRef.current = null;
         clearSelectedCartItemIds();
         if (!isSafeExternalRedirectUrl(res.data.paymentUrl)) {
           setSubmitError("Đơn hàng đã được tạo nhưng đường dẫn thanh toán không hợp lệ. Vui lòng thanh toán lại trong mục Đơn mua.");
@@ -575,11 +599,20 @@ export function CheckoutView() {
       }
 
       // 1-Click Token Pay or COD success -> Open Confirmation Modal
+      idempotencyKeyRef.current = null;
       setConfirmedOrder(res.data);
       clearSelectedCartItemIds();
       setIsPlaced(true);
       refetchCart();
     } catch (err: unknown) {
+      // Keep the idempotency key on network/timeout or 5xx errors so retries reuse it;
+      // reset on deterministic 4xx business errors so the next attempt generates a new key.
+      const isRetryableTransportError =
+        isApiError(err) && (!err.response || err.response.status >= 500);
+      if (!isRetryableTransportError) {
+        idempotencyKeyRef.current = null;
+      }
+
       const rawMsg = isBuyerSuspendedError(err)
         ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm. Bạn không thể đặt đơn mới vào lúc này."
         : getApiErrorMessage(err, "Đặt hàng thất bại. Vui lòng kiểm tra lại thông tin hoặc thử lại sau.");
@@ -597,6 +630,8 @@ export function CheckoutView() {
   };
 
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses[0];
+
+  const isCardLimitReached = savedCards.length >= 5;
 
   if (isPlaced) {
     const orderNumbers = confirmedOrder?.orders?.map((o) => o.orderNumber).join(", ") || "#TH-94812";
@@ -1134,38 +1169,58 @@ export function CheckoutView() {
                     </div>
                   )}
 
-                  {/* Quick Link Card Option if less than 5 cards */}
-                  {savedCards.length < 5 && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-blue-50/50 border border-dashed border-blue-200">
-                      <span className="text-xs text-[#434656]">
-                        {savedCards.length === 0 ? "Bạn chưa liên kết thẻ VNPAY?" : "Muốn thêm thẻ ngân hàng khác?"}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            const res = await initiateTokenMutation.mutateAsync();
-                            if (res.data?.redirectUrl && isSafeExternalRedirectUrl(res.data.redirectUrl)) {
-                              window.location.href = res.data.redirectUrl;
-                            } else if (res.data?.redirectUrl) {
-                              setSubmitError("Đường dẫn liên kết thẻ trả về không hợp lệ.");
-                            }
-                          } catch {
-                            setSubmitError("Không thể chuyển tới trang liên kết thẻ. Vui lòng thử lại sau.");
+                  {/* Quick Link Card Option (disabled with notice when 5-card limit is reached) */}
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl border ${
+                      isCardLimitReached
+                        ? "bg-slate-50 border-slate-200"
+                        : "bg-blue-50/50 border-dashed border-blue-200"
+                    }`}
+                  >
+                    <span className="text-xs text-[#434656]">
+                      {isCardLimitReached
+                        ? "Bạn đã đạt giới hạn tối đa 5 thẻ liên kết."
+                        : savedCards.length === 0
+                        ? "Bạn chưa liên kết thẻ VNPAY?"
+                        : "Muốn thêm thẻ ngân hàng khác?"}
+                    </span>
+                    <button
+                      type="button"
+                      title={
+                        isCardLimitReached
+                          ? "Đã đạt giới hạn tối đa 5 thẻ"
+                          : "Liên kết thẻ mới"
+                      }
+                      onClick={async () => {
+                        if (isCardLimitReached) return;
+                        try {
+                          const res = await initiateTokenMutation.mutateAsync();
+                          if (res.data?.redirectUrl && isSafeExternalRedirectUrl(res.data.redirectUrl)) {
+                            window.location.href = res.data.redirectUrl;
+                          } else if (res.data?.redirectUrl) {
+                            setSubmitError("Đường dẫn liên kết thẻ trả về không hợp lệ.");
                           }
-                        }}
-                        disabled={initiateTokenMutation.isPending}
-                        className="text-xs font-bold text-[#0045cc] hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                      >
-                        {initiateTokenMutation.isPending ? (
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                        ) : (
-                          <Plus className="w-3 h-3" />
-                        )}
-                        <span>Liên kết thẻ mới</span>
-                      </button>
-                    </div>
-                  )}
+                        } catch {
+                          setSubmitError("Không thể chuyển tới trang liên kết thẻ. Vui lòng thử lại sau.");
+                        }
+                      }}
+                      disabled={initiateTokenMutation.isPending || isCardLimitReached}
+                      className={`text-xs font-bold flex items-center gap-1 ${
+                        isCardLimitReached
+                          ? "text-slate-400 cursor-not-allowed"
+                          : "text-[#0045cc] hover:underline cursor-pointer disabled:opacity-50"
+                      }`}
+                    >
+                      {initiateTokenMutation.isPending ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Plus className="w-3 h-3" />
+                      )}
+                      <span>
+                        {isCardLimitReached ? "Đã đạt giới hạn" : "Liên kết thẻ mới"}
+                      </span>
+                    </button>
+                  </div>
 
                   {/* VNPay */}
                   <label

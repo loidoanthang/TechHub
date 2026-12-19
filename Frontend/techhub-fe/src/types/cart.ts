@@ -34,7 +34,7 @@ export interface ShopCartGroupResponse {
 }
 
 export interface CartResponse {
-  id: string;
+  id: string | null;
   totalItemTypes: number;
   totalQuantity: number;
   shops: ShopCartGroupResponse[];
