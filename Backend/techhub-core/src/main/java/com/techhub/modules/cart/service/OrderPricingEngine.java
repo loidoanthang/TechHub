@@ -84,6 +84,31 @@ public class OrderPricingEngine {
             UUID platformVoucherId,
             UUID platformShippingVoucherId
     ) {
+        return calculateCore(userId, items, shopVoucherIds, platformVoucherId, platformShippingVoucherId, false, null, null);
+    }
+
+    public PricingCalculationResult calculateStrict(
+            UUID userId,
+            List<CartItem> items,
+            List<UUID> shopVoucherIds,
+            UUID platformVoucherId,
+            UUID platformShippingVoucherId,
+            Map<UUID, Voucher> preloadedVoucherMap,
+            Map<UUID, Long> preloadedUserUsageMap
+    ) {
+        return calculateCore(userId, items, shopVoucherIds, platformVoucherId, platformShippingVoucherId, true, preloadedVoucherMap, preloadedUserUsageMap);
+    }
+
+    private PricingCalculationResult calculateCore(
+            UUID userId,
+            List<CartItem> items,
+            List<UUID> shopVoucherIds,
+            UUID platformVoucherId,
+            UUID platformShippingVoucherId,
+            boolean strictMode,
+            Map<UUID, Voucher> preloadedVoucherMap,
+            Map<UUID, Long> preloadedUserUsageMap
+    ) {
         // 1. Fallback Image Resolution
         Set<UUID> missingImageProductIds = items.stream()
                 .filter(item -> item.getProduct() != null && item.getProductVariant() != null &&
@@ -135,21 +160,40 @@ public class OrderPricingEngine {
             allCandidateVoucherIds.add(platformShippingVoucherId);
         }
 
-        Map<UUID, Long> userVoucherUsageMap = new HashMap<>();
-        if (!allCandidateVoucherIds.isEmpty()) {
-            List<Object[]> redemptions = voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(
-                    userId,
-                    allCandidateVoucherIds,
-                    List.of(VoucherRedemptionStatus.RESERVED, VoucherRedemptionStatus.REDEEMED)
-            );
-            for (Object[] row : redemptions) {
-                UUID vId = (UUID) row[0];
-                Long count = (row[1] instanceof Number n) ? n.longValue() : 0L;
-                userVoucherUsageMap.put(vId, count);
+        Map<UUID, Long> userVoucherUsageMap;
+        if (preloadedUserUsageMap != null) {
+            userVoucherUsageMap = preloadedUserUsageMap;
+        } else {
+            userVoucherUsageMap = new HashMap<>();
+            if (!allCandidateVoucherIds.isEmpty()) {
+                List<Object[]> redemptions = voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(
+                        userId,
+                        allCandidateVoucherIds,
+                        List.of(VoucherRedemptionStatus.RESERVED, VoucherRedemptionStatus.REDEEMED)
+                );
+                for (Object[] row : redemptions) {
+                    UUID vId = (UUID) row[0];
+                    Long count = (row[1] instanceof Number n) ? n.longValue() : 0L;
+                    userVoucherUsageMap.put(vId, count);
+                }
             }
         }
 
-        // 5. Fetch & Filter Shop Vouchers (BR-16E 7-Step Gatekeeper)
+        // 5. Batch Fetch ALL Candidate Vouchers in 1 Query (Shop + Platform - Zero N+1)
+        Map<UUID, Voucher> candidateVoucherMap;
+        if (preloadedVoucherMap != null) {
+            candidateVoucherMap = preloadedVoucherMap;
+        } else {
+            candidateVoucherMap = new HashMap<>();
+            if (!allCandidateVoucherIds.isEmpty()) {
+                List<Voucher> fetchedVouchers = voucherRepository.findAllWithShopByIdIn(new ArrayList<>(allCandidateVoucherIds));
+                for (Voucher v : fetchedVouchers) {
+                    candidateVoucherMap.put(v.getId(), v);
+                }
+            }
+        }
+
+        // Filter Shop Vouchers (BR-16E 7-Step Gatekeeper)
         Map<UUID, Voucher> shopProductVoucherMap = new HashMap<>();
         Map<UUID, Voucher> shopShippingVoucherMap = new HashMap<>();
         if (shopVoucherIds != null && !shopVoucherIds.isEmpty()) {
@@ -157,58 +201,40 @@ public class OrderPricingEngine {
                     .filter(Objects::nonNull)
                     .distinct()
                     .toList();
-            if (!uniqueShopVoucherIds.isEmpty()) {
-                List<Voucher> fetchedShopVouchers = voucherRepository.findAllWithShopByIdIn(uniqueShopVoucherIds);
-                Map<UUID, Voucher> shopVoucherById = fetchedShopVouchers.stream()
-                        .collect(Collectors.toMap(Voucher::getId, v -> v, (existing, replacement) -> existing));
+            for (UUID vId : uniqueShopVoucherIds) {
+                Voucher sv = candidateVoucherMap.get(vId);
+                if (sv == null) {
+                    if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
+                    warnings.add("Mã giảm giá cửa hàng không tồn tại");
+                    continue;
+                }
+                if (sv.getType() != VoucherType.SHOP || sv.getShop() == null) {
+                    if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_SHOP_MISMATCH);
+                    warnings.add("Mã giảm giá " + sv.getCode() + " không phải voucher dành cho cửa hàng");
+                    continue;
+                }
+                if (!itemsByShopId.containsKey(sv.getShop().getId())) {
+                    if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_SHOP_MISMATCH);
+                    warnings.add("Mã giảm giá " + sv.getCode() + " không thuộc gian hàng trong đơn");
+                    continue;
+                }
+                if (!isVoucherGatekeeperValid(sv, now, userVoucherUsageMap, warnings, strictMode)) {
+                    continue;
+                }
 
-                for (UUID vId : uniqueShopVoucherIds) {
-                    Voucher sv = shopVoucherById.get(vId);
-                    if (sv == null) {
-                        warnings.add("Mã giảm giá cửa hàng không tồn tại");
-                        continue;
+                if (sv.getAppliesTo() == VoucherAppliesTo.PRODUCT) {
+                    if (shopProductVoucherMap.containsKey(sv.getShop().getId())) {
+                        if (strictMode) throw new BusinessException(ErrorCode.INVALID_INPUT_DATA);
+                        warnings.add("Shop " + sv.getShop().getName() + " chỉ áp dụng tối đa 1 voucher sản phẩm. Đã bỏ qua mã " + sv.getCode());
+                    } else {
+                        shopProductVoucherMap.put(sv.getShop().getId(), sv);
                     }
-                    if (sv.getType() != VoucherType.SHOP || sv.getShop() == null) {
-                        warnings.add("Mã giảm giá " + sv.getCode() + " không phải voucher dành cho cửa hàng");
-                        continue;
-                    }
-                    if (!itemsByShopId.containsKey(sv.getShop().getId())) {
-                        warnings.add("Mã giảm giá " + sv.getCode() + " không thuộc gian hàng trong đơn");
-                        continue;
-                    }
-                    if (sv.getStartDate() != null && sv.getStartDate().isAfter(now)) {
-                        warnings.add("Mã giảm giá " + sv.getCode() + " chưa đến thời gian áp dụng (Bắt đầu từ " + sv.getStartDate().format(DATE_FORMATTER) + ")");
-                        continue;
-                    }
-                    if (sv.getEndDate() != null && sv.getEndDate().isBefore(now)) {
-                        warnings.add("Mã giảm giá " + sv.getCode() + " đã hết hạn sử dụng vào ngày " + sv.getEndDate().format(DATE_FORMATTER));
-                        continue;
-                    }
-                    int usedCount = sv.getUsedCount() != null ? sv.getUsedCount() : 0;
-                    int reservedCount = sv.getReservedCount() != null ? sv.getReservedCount() : 0;
-                    if (sv.getUsageLimit() != null && (usedCount + reservedCount) >= sv.getUsageLimit()) {
-                        warnings.add("Mã giảm giá " + sv.getCode() + " đã hết lượt sử dụng trên toàn hệ thống (Hết slot)");
-                        continue;
-                    }
-                    long buyerUsed = userVoucherUsageMap.getOrDefault(sv.getId(), 0L);
-                    int perUserLimit = sv.getUsageLimitPerUser() != null ? sv.getUsageLimitPerUser() : 1;
-                    if (buyerUsed >= perUserLimit) {
-                        warnings.add("Bạn đã sử dụng hết số lượt cho phép (" + perUserLimit + " lượt) của mã giảm giá " + sv.getCode());
-                        continue;
-                    }
-
-                    if (sv.getAppliesTo() == VoucherAppliesTo.PRODUCT) {
-                        if (shopProductVoucherMap.containsKey(sv.getShop().getId())) {
-                            warnings.add("Shop " + sv.getShop().getName() + " chỉ áp dụng tối đa 1 voucher sản phẩm. Đã bỏ qua mã " + sv.getCode());
-                        } else {
-                            shopProductVoucherMap.put(sv.getShop().getId(), sv);
-                        }
-                    } else if (sv.getAppliesTo() == VoucherAppliesTo.SHIPPING_FEE) {
-                        if (shopShippingVoucherMap.containsKey(sv.getShop().getId())) {
-                            warnings.add("Shop " + sv.getShop().getName() + " chỉ áp dụng tối đa 1 voucher vận chuyển. Đã bỏ qua mã " + sv.getCode());
-                        } else {
-                            shopShippingVoucherMap.put(sv.getShop().getId(), sv);
-                        }
+                } else if (sv.getAppliesTo() == VoucherAppliesTo.SHIPPING_FEE) {
+                    if (shopShippingVoucherMap.containsKey(sv.getShop().getId())) {
+                        if (strictMode) throw new BusinessException(ErrorCode.INVALID_INPUT_DATA);
+                        warnings.add("Shop " + sv.getShop().getName() + " chỉ áp dụng tối đa 1 voucher vận chuyển. Đã bỏ qua mã " + sv.getCode());
+                    } else {
+                        shopShippingVoucherMap.put(sv.getShop().getId(), sv);
                     }
                 }
             }
@@ -281,6 +307,7 @@ public class OrderPricingEngine {
             if (shopProductVoucher != null) {
                 BigDecimal minOrder = shopProductVoucher.getMinOrderAmount() != null ? shopProductVoucher.getMinOrderAmount() : BigDecimal.ZERO;
                 if (shopSubtotal.compareTo(minOrder) < 0) {
+                    if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_MIN_ORDER_NOT_MET);
                     long roundedUpsell = minOrder.subtract(shopSubtotal).setScale(0, RoundingMode.HALF_UP).longValue();
                     String formattedUpsell = String.format(Locale.GERMAN, "%,d", roundedUpsell);
                     warnings.add("Voucher " + shopProductVoucher.getCode() + " yêu cầu đơn từ shop " + shop.getName() + " tối thiểu thêm " + formattedUpsell + "₫");
@@ -301,6 +328,7 @@ public class OrderPricingEngine {
             if (shopShippingVoucher != null) {
                 BigDecimal minOrder = shopShippingVoucher.getMinOrderAmount() != null ? shopShippingVoucher.getMinOrderAmount() : BigDecimal.ZERO;
                 if (shopSubtotal.compareTo(minOrder) < 0) {
+                    if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_MIN_ORDER_NOT_MET);
                     long roundedUpsell = minOrder.subtract(shopSubtotal).setScale(0, RoundingMode.HALF_UP).longValue();
                     String formattedUpsell = String.format(Locale.GERMAN, "%,d", roundedUpsell);
                     warnings.add("Voucher " + shopShippingVoucher.getCode() + " yêu cầu đơn từ shop " + shop.getName() + " tối thiểu thêm " + formattedUpsell + "₫");
@@ -333,16 +361,18 @@ public class OrderPricingEngine {
         BigDecimal totalBaseProductAmount = totalProductAmount.subtract(totalShopProductDiscount).max(BigDecimal.ZERO);
 
         if (platformVoucherId != null) {
-            Optional<Voucher> platVoucherOpt = voucherRepository.findWithShopById(platformVoucherId);
-            if (platVoucherOpt.isEmpty()) {
+            Voucher pv = candidateVoucherMap.get(platformVoucherId);
+            if (pv == null) {
+                if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
                 warnings.add("Mã giảm giá toàn sàn không tồn tại");
             } else {
-                Voucher pv = platVoucherOpt.get();
                 if (pv.getType() != VoucherType.PLATFORM || pv.getShop() != null || pv.getAppliesTo() != VoucherAppliesTo.PRODUCT) {
+                    if (strictMode) throw new BusinessException(ErrorCode.INVALID_VOUCHER_TYPE);
                     warnings.add("Mã giảm giá toàn sàn " + pv.getCode() + " không phải voucher sản phẩm toàn sàn");
-                } else if (isVoucherGatekeeperValid(pv, now, userVoucherUsageMap, warnings)) {
+                } else if (isVoucherGatekeeperValid(pv, now, userVoucherUsageMap, warnings, strictMode)) {
                     BigDecimal minOrder = pv.getMinOrderAmount() != null ? pv.getMinOrderAmount() : BigDecimal.ZERO;
                     if (totalBaseProductAmount.compareTo(minOrder) < 0) {
+                        if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_MIN_ORDER_NOT_MET);
                         long roundedUpsell = minOrder.subtract(totalBaseProductAmount).setScale(0, RoundingMode.HALF_UP).longValue();
                         String formattedUpsell = String.format(Locale.GERMAN, "%,d", roundedUpsell);
                         warnings.add("Voucher toàn sàn " + pv.getCode() + " yêu cầu giá trị đơn tối thiểu thêm " + formattedUpsell + "₫");
@@ -357,16 +387,18 @@ public class OrderPricingEngine {
         BigDecimal totalBaseShippingFee = totalShippingFee.subtract(totalShopShippingDiscount).max(BigDecimal.ZERO);
 
         if (platformShippingVoucherId != null) {
-            Optional<Voucher> platShipVoucherOpt = voucherRepository.findWithShopById(platformShippingVoucherId);
-            if (platShipVoucherOpt.isEmpty()) {
+            Voucher psv = candidateVoucherMap.get(platformShippingVoucherId);
+            if (psv == null) {
+                if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_NOT_FOUND);
                 warnings.add("Mã vận chuyển toàn sàn không tồn tại");
             } else {
-                Voucher psv = platShipVoucherOpt.get();
                 if (psv.getType() != VoucherType.PLATFORM || psv.getShop() != null || psv.getAppliesTo() != VoucherAppliesTo.SHIPPING_FEE) {
+                    if (strictMode) throw new BusinessException(ErrorCode.INVALID_VOUCHER_TYPE);
                     warnings.add("Mã vận chuyển toàn sàn " + psv.getCode() + " không phải voucher vận chuyển toàn sàn");
-                } else if (isVoucherGatekeeperValid(psv, now, userVoucherUsageMap, warnings)) {
+                } else if (isVoucherGatekeeperValid(psv, now, userVoucherUsageMap, warnings, strictMode)) {
                     BigDecimal minOrder = psv.getMinOrderAmount() != null ? psv.getMinOrderAmount() : BigDecimal.ZERO;
                     if (totalProductAmount.compareTo(minOrder) < 0) {
+                        if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_MIN_ORDER_NOT_MET);
                         long roundedUpsell = minOrder.subtract(totalProductAmount).setScale(0, RoundingMode.HALF_UP).longValue();
                         String formattedUpsell = String.format(Locale.GERMAN, "%,d", roundedUpsell);
                         warnings.add("Voucher FreeShip " + psv.getCode() + " yêu cầu tổng tiền hàng tối thiểu thêm " + formattedUpsell + "₫");
@@ -461,24 +493,29 @@ public class OrderPricingEngine {
             Voucher v,
             LocalDateTime now,
             Map<UUID, Long> userVoucherUsageMap,
-            List<String> warnings
+            List<String> warnings,
+            boolean strictMode
     ) {
         if (v.getStartDate() != null && v.getStartDate().isAfter(now)) {
+            if (strictMode) throw new BusinessException(ErrorCode.INVALID_VOUCHER_DATES);
             warnings.add("Mã giảm giá " + v.getCode() + " chưa đến thời gian áp dụng (Bắt đầu từ " + v.getStartDate().format(DATE_FORMATTER) + ")");
             return false;
         }
         if (v.getEndDate() != null && v.getEndDate().isBefore(now)) {
+            if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_EXPIRED);
             warnings.add("Mã giảm giá " + v.getCode() + " đã hết hạn sử dụng vào ngày " + v.getEndDate().format(DATE_FORMATTER));
             return false;
         }
         int used = v.getUsedCount() != null ? v.getUsedCount() : 0;
         int reserved = v.getReservedCount() != null ? v.getReservedCount() : 0;
         if (v.getUsageLimit() != null && (used + reserved) >= v.getUsageLimit()) {
+            if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_OUT_OF_STOCK);
             warnings.add("Mã giảm giá " + v.getCode() + " đã hết lượt sử dụng trên toàn hệ thống (Hết slot)");
             return false;
         }
         int perUserLimit = v.getUsageLimitPerUser() != null ? v.getUsageLimitPerUser() : 1;
         if (userVoucherUsageMap.getOrDefault(v.getId(), 0L) >= perUserLimit) {
+            if (strictMode) throw new BusinessException(ErrorCode.VOUCHER_USAGE_LIMIT_EXCEEDED);
             warnings.add("Bạn đã sử dụng hết số lượt cho phép (" + perUserLimit + " lượt) của mã " + v.getCode());
             return false;
         }
@@ -533,7 +570,8 @@ public class OrderPricingEngine {
         BigDecimal diff = totalDiscount.subtract(allocatedSum);
         if (diff.compareTo(BigDecimal.ZERO) != 0 && maxShopId != null) {
             BigDecimal current = allocatedMap.get(maxShopId);
-            allocatedMap.put(maxShopId, current.add(diff).max(BigDecimal.ZERO));
+            BigDecimal maxShopBase = shopBaseMap.get(maxShopId);
+            allocatedMap.put(maxShopId, current.add(diff).max(BigDecimal.ZERO).min(maxShopBase));
         }
         return allocatedMap;
     }

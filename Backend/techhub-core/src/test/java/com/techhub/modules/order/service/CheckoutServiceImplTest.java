@@ -345,7 +345,7 @@ class CheckoutServiceImplTest {
         platVoucher.setDiscountValue(BigDecimal.valueOf(30000));
         platVoucher.setMinOrderAmount(BigDecimal.valueOf(200000));
 
-        when(voucherRepository.findWithShopById(platVoucher.getId())).thenReturn(Optional.of(platVoucher));
+        when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(platVoucher));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
 
         CheckoutPreviewRequest request = new CheckoutPreviewRequest(
@@ -374,7 +374,7 @@ class CheckoutServiceImplTest {
         freeShip.setDiscountValue(BigDecimal.valueOf(20000));
         freeShip.setMinOrderAmount(BigDecimal.ZERO);
 
-        when(voucherRepository.findWithShopById(freeShip.getId())).thenReturn(Optional.of(freeShip));
+        when(voucherRepository.findAllWithShopByIdIn(any())).thenReturn(List.of(freeShip));
         when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
 
         CheckoutPreviewRequest request = new CheckoutPreviewRequest(
@@ -1501,7 +1501,7 @@ class CheckoutServiceImplTest {
                 .paymentMethod(PaymentMethod.COD)
                 .status(PaymentStatus.PENDING)
                 .amount(BigDecimal.valueOf(530000))
-                .transactionId(idemKey)
+                .idempotencyKey(idemKey)
                 .createdAt(LocalDateTime.now())
                 .build();
 
@@ -1515,7 +1515,7 @@ class CheckoutServiceImplTest {
                 .items(List.of())
                 .build();
 
-        when(paymentRepository.findByTransactionId(idemKey)).thenReturn(Optional.of(existingPayment));
+        when(paymentRepository.findByIdempotencyKey(idemKey)).thenReturn(Optional.of(existingPayment));
         when(orderRepository.findByPaymentId(existingPayment.getId())).thenReturn(List.of(existingOrder));
 
         PlaceOrderRequest request = new PlaceOrderRequest(
@@ -1551,11 +1551,11 @@ class CheckoutServiceImplTest {
                 .paymentMethod(PaymentMethod.COD)
                 .status(PaymentStatus.PENDING)
                 .amount(BigDecimal.valueOf(530000))
-                .transactionId(idemKey)
+                .idempotencyKey(idemKey)
                 .createdAt(LocalDateTime.now())
                 .build();
 
-        when(paymentRepository.findByTransactionId(idemKey)).thenReturn(Optional.of(existingPayment));
+        when(paymentRepository.findByIdempotencyKey(idemKey)).thenReturn(Optional.of(existingPayment));
 
         PlaceOrderRequest request = new PlaceOrderRequest(
                 defaultAddress.getId(),

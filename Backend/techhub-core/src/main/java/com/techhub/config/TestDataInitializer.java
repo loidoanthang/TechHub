@@ -2182,7 +2182,6 @@ public class TestDataInitializer implements CommandLineRunner {
                 .finalSubtotal(totalProductAmount)
                 .commissionRateSnapshot(commissionRate)
                 .commissionAmount(commissionAmount)
-                .sellerEarnings(sellerEarnings)
                 .createdAt(orderTime)
                 .build();
         orderItemRepository.save(orderItem);

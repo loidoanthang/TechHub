@@ -361,8 +361,8 @@ class CartPreviewServiceImplTest {
 
         when(cartItemRepository.findByUserIdAndIdInWithDetails(userId, List.of(cartItem1.getId(), cartItem2.getId())))
                 .thenReturn(List.of(cartItem1, cartItem2));
-        when(voucherRepository.findWithShopById(platVoucher.getId()))
-                .thenReturn(Optional.of(platVoucher));
+        when(voucherRepository.findAllWithShopByIdIn(any()))
+                .thenReturn(List.of(platVoucher));
 
         CartPreviewRequest request = new CartPreviewRequest(
                 List.of(cartItem1.getId(), cartItem2.getId()),
@@ -387,10 +387,8 @@ class CartPreviewServiceImplTest {
 
         when(cartItemRepository.findByUserIdAndIdInWithDetails(userId, List.of(cartItem1.getId(), cartItem2.getId())))
                 .thenReturn(List.of(cartItem1, cartItem2));
-        when(voucherRepository.findAllWithShopByIdIn(List.of(shopVoucher.getId())))
-                .thenReturn(List.of(shopVoucher));
-        when(voucherRepository.findWithShopById(platVoucher.getId()))
-                .thenReturn(Optional.of(platVoucher));
+        when(voucherRepository.findAllWithShopByIdIn(any()))
+                .thenReturn(List.of(shopVoucher, platVoucher));
 
         CartPreviewRequest request = new CartPreviewRequest(
                 List.of(cartItem1.getId(), cartItem2.getId()),
@@ -467,8 +465,8 @@ class CartPreviewServiceImplTest {
 
         when(cartItemRepository.findByUserIdAndIdInWithDetails(userId, List.of(cartItem1.getId())))
                 .thenReturn(List.of(cartItem1));
-        when(voucherRepository.findWithShopById(platVoucher.getId()))
-                .thenReturn(Optional.of(platVoucher));
+        when(voucherRepository.findAllWithShopByIdIn(any()))
+                .thenReturn(List.of(platVoucher));
 
         CartPreviewRequest request = new CartPreviewRequest(
                 List.of(cartItem1.getId()),
@@ -611,9 +609,8 @@ class CartPreviewServiceImplTest {
         List<UUID> itemIds = allItems.stream().map(CartItem::getId).toList();
 
         when(cartItemRepository.findByUserIdAndIdInWithDetails(userId, itemIds)).thenReturn(allItems);
-        when(voucherRepository.findAllWithShopByIdIn(List.of(shop1Voucher.getId(), shop2Voucher.getId())))
-                .thenReturn(List.of(shop1Voucher, shop2Voucher));
-        when(voucherRepository.findWithShopById(platVoucher.getId())).thenReturn(Optional.of(platVoucher));
+        when(voucherRepository.findAllWithShopByIdIn(any()))
+                .thenReturn(List.of(shop1Voucher, shop2Voucher, platVoucher));
 
         CartPreviewRequest request = new CartPreviewRequest(
                 itemIds,
@@ -695,10 +692,8 @@ class CartPreviewServiceImplTest {
         Voucher platShipVoucher = createPlatformShippingVoucher("FREESHIP_PLAT", DiscountType.FIXED_AMOUNT,
                 new BigDecimal("20000.00"), new BigDecimal("1000000.00"), null);
 
-        when(voucherRepository.findAllWithShopByIdIn(List.of(shop1ShipVoucher.getId())))
-                .thenReturn(List.of(shop1ShipVoucher));
-        when(voucherRepository.findWithShopById(platShipVoucher.getId()))
-                .thenReturn(Optional.of(platShipVoucher));
+        when(voucherRepository.findAllWithShopByIdIn(any()))
+                .thenReturn(List.of(shop1ShipVoucher, platShipVoucher));
 
         CartPreviewRequest request = new CartPreviewRequest(
                 List.of(cartItem1.getId(), cartItem2.getId()),

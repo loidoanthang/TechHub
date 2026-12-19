@@ -28,6 +28,7 @@ import com.techhub.modules.user.entity.User;
         indexes = {
                 @Index(name = "idx_payments_user_id", columnList = "user_id"),
                 @Index(name = "idx_payments_transaction_id", columnList = "transaction_id"),
+                @Index(name = "idx_payments_idempotency_key", columnList = "idempotency_key"),
                 @Index(name = "idx_payments_status", columnList = "status")
         }
 )
@@ -47,6 +48,9 @@ public class Payment {
 
     @Column(name = "transaction_id", unique = true, length = 100)
     private String transactionId;
+
+    @Column(name = "idempotency_key", unique = true, length = 100)
+    private String idempotencyKey;
 
     @Column(name = "bank_code", length = 50)
     private String bankCode;

@@ -188,7 +188,6 @@ class OrderServiceImplTest {
         item.setFinalSubtotal(item.getDiscountedUnitPrice().multiply(BigDecimal.valueOf(qty)));
         item.setCommissionRateSnapshot(new BigDecimal("5.00"));
         item.setCommissionAmount(new BigDecimal("23500.00"));
-        item.setSellerEarnings(new BigDecimal("446500.00"));
         item.setCreatedAt(LocalDateTime.now().minusHours(2));
         return item;
     }

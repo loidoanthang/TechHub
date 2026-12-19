@@ -170,27 +170,20 @@ class CartServiceImplTest {
     }
 
     @Test
-    @DisplayName("TC-01: getCart_Success_EmptyCart_LazyInit - User chưa có giỏ hàng, tự động lazy init tạo giỏ hàng mới")
-    void getCart_Success_EmptyCart_LazyInit() {
+    @DisplayName("TC-01: getCart_Success_NoCart_ReturnsEmpty - User chưa có giỏ hàng trả về rỗng và không ghi DB")
+    void getCart_Success_NoCart_ReturnsEmpty() {
         when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
-        when(userRepository.findById(userId)).thenReturn(Optional.of(buyerUser));
-        when(cartRepository.save(any(Cart.class))).thenAnswer(invocation -> {
-            Cart saved = invocation.getArgument(0);
-            saved.setId(cartId);
-            return saved;
-        });
-        when(cartItemRepository.findByCartIdWithDetails(cartId)).thenReturn(Collections.emptyList());
 
         CartResponse response = cartService.getCartDetails(userId);
 
         assertNotNull(response);
-        assertEquals(cartId, response.id());
+        assertNull(response.id());
         assertEquals(0, response.totalItemTypes());
         assertEquals(0, response.totalQuantity());
         assertTrue(response.shops().isEmpty());
 
-        verify(cartRepository).save(any(Cart.class));
-        verify(cartItemRepository).findByCartIdWithDetails(cartId);
+        verify(cartRepository, never()).save(any(Cart.class));
+        verify(cartItemRepository, never()).findByCartIdWithDetails(any());
     }
 
     @Test
@@ -607,16 +600,6 @@ class CartServiceImplTest {
         CartItemResponse itemResp = response.shops().get(0).items().get(0);
         assertEquals(new BigDecimal("20.00"), itemResp.price());
         assertEquals(new BigDecimal("60.00"), itemResp.itemSubtotal());
-    }
-
-    @Test
-    @DisplayName("Extra: getCart_UserNotFound_ThrowsException - Khi lazy init nếu user không tồn tại ném USER_NOT_FOUND")
-    void getCart_UserNotFound_ThrowsException() {
-        when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
-        when(userRepository.findById(userId)).thenReturn(Optional.empty());
-
-        BusinessException ex = assertThrows(BusinessException.class, () -> cartService.getCartDetails(userId));
-        assertEquals(ErrorCode.USER_NOT_FOUND, ex.getErrorCode());
     }
 
     // ==========================================

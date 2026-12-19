@@ -69,9 +69,6 @@ public class OrderItem {
     @Column(name = "commission_amount", nullable = false, precision = 15, scale = 2)
     private BigDecimal commissionAmount;
 
-    @Column(name = "seller_earnings", nullable = false, precision = 15, scale = 2)
-    private BigDecimal sellerEarnings;
-
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

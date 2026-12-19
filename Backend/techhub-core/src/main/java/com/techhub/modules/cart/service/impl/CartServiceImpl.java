@@ -78,21 +78,17 @@ public class CartServiceImpl implements CartService {
     private static final int MAX_RECENT_CART_ITEMS = 5;
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public CartResponse getCartDetails(UUID userId) {
         log.info("Fetching cart details for user: {}", userId);
 
-        // 1. Get or create Cart (Lazy Initialization - BR-12)
-        Cart cart = cartRepository.findByUserId(userId)
-                .orElseGet(() -> {
-                    log.info("Lazy initializing new cart for user: {}", userId);
-                    User user = userRepository.findById(userId)
-                            .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-                    Cart newCart = Cart.builder()
-                            .user(user)
-                            .build();
-                    return cartRepository.save(newCart);
-                });
+        // 1. Fetch Cart read-only (return empty response if user has no cart yet)
+        Optional<Cart> cartOpt = cartRepository.findByUserId(userId);
+        if (cartOpt.isEmpty()) {
+            log.info("Cart not found for user: {}, returning empty cart response", userId);
+            return new CartResponse(null, 0, 0, Collections.emptyList());
+        }
+        Cart cart = cartOpt.get();
 
         // 2. Fetch all cart items with deep relations in 1 single query via @EntityGraph
         List<CartItem> items = cartItemRepository.findByCartIdWithDetails(cart.getId());
