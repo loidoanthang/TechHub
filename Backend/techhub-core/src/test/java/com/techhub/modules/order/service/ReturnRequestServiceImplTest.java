@@ -301,7 +301,7 @@ class ReturnRequestServiceImplTest {
     }
 
     @Test
-    @DisplayName("processReturnRequest - APPROVED (Online VNPAY Payment): Gọi VNPAY Refund thành công và lưu gatewayRefundId")
+    @DisplayName("processReturnRequest - APPROVED (Online VNPAY Payment): Ghi nhận MOCK_REFUND và cộng refundedAmount")
     void processReturnRequest_Approved_OnlineVNPay_Success() {
         UUID rrId = UUID.randomUUID();
         order.setStatus(OrderStatus.RETURN_REQUESTED);
@@ -321,21 +321,7 @@ class ReturnRequestServiceImplTest {
         when(returnRequestRepository.findByIdAndShopId(rrId, shop.getId())).thenReturn(Optional.of(rr));
         when(returnRequestRepository.save(any(ReturnRequest.class))).thenAnswer(i -> i.getArgument(0));
         when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
-
-        VNPayRefundResponse mockRefundResp = VNPayRefundResponse.builder()
-                .vnpResponseCode("00")
-                .vnpResponseId("VNP_RESP_100")
-                .vnpMessage("Success")
-                .build();
-
-        when(vnPayService.refundTransaction(
-                eq(payment.getId()),
-                eq(order.getTotalAmount()),
-                eq("02"),
-                anyString(),
-                anyString(),
-                anyString()
-        )).thenReturn(mockRefundResp);
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         ProcessReturnRequest request = new ProcessReturnRequest(ReturnRequestStatus.APPROVED, "Đồng ý nhận hàng và hoàn tiền");
 
@@ -344,19 +330,22 @@ class ReturnRequestServiceImplTest {
         assertNotNull(response);
         assertEquals(ReturnRequestStatus.APPROVED, response.status());
         assertEquals(OrderStatus.REFUNDED, order.getStatus());
+        assertEquals(order.getTotalAmount(), payment.getRefundedAmount());
+        verify(paymentRepository).save(payment);
         verify(refundTransactionRepository).save(argThat(tx ->
                 tx.getRefundMethod() == RefundMethod.GATEWAY_REFUND &&
                 tx.getStatus() == RefundStatus.SUCCESS &&
-                "VNP_RESP_100".equals(tx.getGatewayRefundId())
+                tx.getGatewayRefundId() != null &&
+                tx.getGatewayRefundId().startsWith("MOCK_REFUND_")
         ));
+        verifyNoInteractions(vnPayService);
     }
 
     @Test
-    @DisplayName("processReturnRequest - APPROVED (Online VNPAY Payment): VNPAY từ chối hoàn tiền thì ném REFUND_FAILED")
-    void processReturnRequest_Approved_OnlineVNPay_Failed() {
+    @DisplayName("processReturnRequest - Ném RETURN_REQUEST_ALREADY_PROCESSED nếu Order không còn ở RETURN_REQUESTED")
+    void processReturnRequest_OrderNotReturnRequested_ThrowsAlreadyProcessed() {
         UUID rrId = UUID.randomUUID();
-        order.setStatus(OrderStatus.RETURN_REQUESTED);
-        payment.setPaymentMethod(PaymentMethod.VNPAY);
+        order.setStatus(OrderStatus.COMPLETED);
 
         ReturnRequest rr = ReturnRequest.builder()
                 .id(rrId)
@@ -370,33 +359,13 @@ class ReturnRequestServiceImplTest {
         when(sellerRepository.findByUserId(userId)).thenReturn(Optional.of(seller));
         when(shopRepository.findBySellerId(seller.getId())).thenReturn(Optional.of(shop));
         when(returnRequestRepository.findByIdAndShopId(rrId, shop.getId())).thenReturn(Optional.of(rr));
-        when(returnRequestRepository.save(any(ReturnRequest.class))).thenAnswer(i -> i.getArgument(0));
         when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
-
-        VNPayRefundResponse mockRefundResp = VNPayRefundResponse.builder()
-                .vnpResponseCode("91")
-                .vnpResponseId("VNP_RESP_ERR")
-                .vnpMessage("Transaction not found")
-                .build();
-
-        when(vnPayService.refundTransaction(
-                eq(payment.getId()),
-                eq(order.getTotalAmount()),
-                eq("02"),
-                anyString(),
-                anyString(),
-                anyString()
-        )).thenReturn(mockRefundResp);
 
         ProcessReturnRequest request = new ProcessReturnRequest(ReturnRequestStatus.APPROVED, "Đồng ý nhận hàng");
 
-        assertThrows(BusinessException.class, () ->
+        BusinessException ex = assertThrows(BusinessException.class, () ->
                 returnRequestService.processReturnRequest(userId, rrId, request)
         );
-
-        verify(refundTransactionRepository).save(argThat(tx ->
-                tx.getRefundMethod() == RefundMethod.GATEWAY_REFUND &&
-                tx.getStatus() == RefundStatus.FAILED
-        ));
+        assertEquals(ErrorCode.RETURN_REQUEST_ALREADY_PROCESSED, ex.getErrorCode());
     }
 }

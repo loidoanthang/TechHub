@@ -36,12 +36,10 @@ import com.techhub.modules.order.entity.Order;
 import com.techhub.modules.order.entity.ReturnRequest;
 import com.techhub.modules.order.repository.OrderRepository;
 import com.techhub.modules.order.repository.ReturnRequestRepository;
-import com.techhub.modules.payment.dto.response.VNPayRefundResponse;
 import com.techhub.modules.payment.entity.Payment;
 import com.techhub.modules.payment.entity.RefundTransaction;
 import com.techhub.modules.payment.repository.PaymentRepository;
 import com.techhub.modules.payment.repository.RefundTransactionRepository;
-import com.techhub.modules.payment.service.VNPayService;
 import com.techhub.modules.seller.entity.Seller;
 import com.techhub.modules.seller.entity.SellerWalletTransaction;
 import com.techhub.modules.seller.repository.SellerRepository;
@@ -50,8 +48,6 @@ import com.techhub.modules.shop.entity.Shop;
 import com.techhub.modules.shop.repository.ShopRepository;
 import com.techhub.modules.user.entity.User;
 import com.techhub.modules.user.repository.UserRepository;
-import com.techhub.modules.order.service.ProductSalesRecorder;
-import com.techhub.modules.order.service.ReturnRequestService;
 
 @Slf4j
 @Service
@@ -67,7 +63,6 @@ public class ReturnRequestServiceImpl implements ReturnRequestService {
     private final RefundTransactionRepository refundTransactionRepository;
     private final PaymentRepository paymentRepository;
     private final SellerWalletTransactionRepository sellerWalletTransactionRepository;
-    private final VNPayService vnPayService;
     private final NotificationDispatcher notificationDispatcher;
     private final com.techhub.modules.policy.service.PlatformPolicyProvider platformPolicyProvider;
 
@@ -185,9 +180,6 @@ public class ReturnRequestServiceImpl implements ReturnRequestService {
                 order.setStatus(OrderStatus.COMPLETED);
                 order.setCompletedAt(now);
                 settleOrderToSellerWallet(order, now);
-            if (productSalesRecorder != null) {
-                productSalesRecorder.recordCompletedOrderSales(order.getId());
-            }
                 if (productSalesRecorder != null) {
                     productSalesRecorder.recordCompletedOrderSales(order.getId());
                 }
@@ -263,6 +255,12 @@ public class ReturnRequestServiceImpl implements ReturnRequestService {
         Order order = orderRepository.findByIdForUpdate(returnRequest.getOrder().getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
 
+        if (order.getStatus() != OrderStatus.RETURN_REQUESTED) {
+            log.warn("Order {} is no longer in RETURN_REQUESTED (current: {}). Rejecting duplicate/stale process.",
+                    order.getId(), order.getStatus());
+            throw new BusinessException(ErrorCode.RETURN_REQUEST_ALREADY_PROCESSED);
+        }
+
         LocalDateTime now = LocalDateTime.now();
 
         if (request.decision() == ReturnRequestStatus.APPROVED) {
@@ -330,14 +328,14 @@ public class ReturnRequestServiceImpl implements ReturnRequestService {
     }
 
     private void processRefundTransaction(Order order, ReturnRequest returnRequest, LocalDateTime now) {
-        Payment payment = order.getPayment();
-        if (payment == null) return;
+        Payment rawPayment = order.getPayment();
+        if (rawPayment == null) return;
 
         BigDecimal refundAmt = Objects.requireNonNullElse(order.getTotalAmount(), BigDecimal.ZERO);
 
-        if (payment.getPaymentMethod() == PaymentMethod.COD) {
+        if (rawPayment.getPaymentMethod() == PaymentMethod.COD) {
             RefundTransaction refundTx = RefundTransaction.builder()
-                    .payment(payment)
+                    .payment(rawPayment)
                     .order(order)
                     .returnRequest(returnRequest)
                     .amount(refundAmt)
@@ -351,71 +349,27 @@ public class ReturnRequestServiceImpl implements ReturnRequestService {
             refundTransactionRepository.save(refundTx);
             log.info("Recorded BANK_TRANSFER_MANUAL refund transaction for COD order {}: amount={}", order.getId(), refundAmt);
         } else {
-            String refundType = (refundAmt.compareTo(payment.getAmount()) >= 0) ? "02" : "03";
-            String reason = "Hoan tien don hang " + order.getOrderNumber() + " yeu cau tra hang " + returnRequest.getId();
-            String createBy = (order.getShop() != null && order.getShop().getSeller() != null)
-                    ? "seller_" + order.getShop().getSeller().getId()
-                    : "system";
+            Payment payment = paymentRepository.findByIdForUpdate(rawPayment.getId())
+                    .orElse(rawPayment);
+            BigDecimal currentRefunded = Objects.requireNonNullElse(payment.getRefundedAmount(), BigDecimal.ZERO);
+            payment.setRefundedAmount(currentRefunded.add(refundAmt));
+            payment.setUpdatedAt(now);
+            paymentRepository.save(payment);
 
-            VNPayRefundResponse refundResponse;
-            try {
-                refundResponse = vnPayService.refundTransaction(
-                        payment.getId(),
-                        refundAmt,
-                        refundType,
-                        reason,
-                        createBy,
-                        "127.0.0.1"
-                );
-            } catch (Exception e) {
-                log.error("Failed to execute VNPay refund for order {}: {}", order.getId(), e.getMessage());
-                RefundTransaction failedTx = RefundTransaction.builder()
-                        .payment(payment)
-                        .order(order)
-                        .returnRequest(returnRequest)
-                        .amount(refundAmt)
-                        .refundMethod(RefundMethod.GATEWAY_REFUND)
-                        .status(RefundStatus.FAILED)
-                        .createdAt(now)
-                        .build();
-                refundTransactionRepository.save(failedTx);
-                throw e;
-            }
-
-            if (refundResponse != null && refundResponse.isSuccess()) {
-                String gatewayId = refundResponse.vnpResponseId() != null
-                        ? refundResponse.vnpResponseId()
-                        : "VNP_REFUND_" + System.currentTimeMillis();
-
-                RefundTransaction refundTx = RefundTransaction.builder()
-                        .payment(payment)
-                        .order(order)
-                        .returnRequest(returnRequest)
-                        .amount(refundAmt)
-                        .refundMethod(RefundMethod.GATEWAY_REFUND)
-                        .status(RefundStatus.SUCCESS)
-                        .gatewayRefundId(gatewayId)
-                        .createdAt(now)
-                        .build();
-                refundTransactionRepository.save(refundTx);
-                log.info("Recorded GATEWAY_REFUND transaction for Online order {}: amount={}, gatewayRefundId={}",
-                        order.getId(), refundAmt, gatewayId);
-            } else {
-                String errorMsg = refundResponse != null ? refundResponse.vnpMessage() : "Unknown VNPAY error";
-                String errCode = refundResponse != null ? refundResponse.vnpResponseCode() : "99";
-                RefundTransaction failedTx = RefundTransaction.builder()
-                        .payment(payment)
-                        .order(order)
-                        .returnRequest(returnRequest)
-                        .amount(refundAmt)
-                        .refundMethod(RefundMethod.GATEWAY_REFUND)
-                        .status(RefundStatus.FAILED)
-                        .gatewayRefundId(refundResponse != null ? refundResponse.vnpResponseId() : null)
-                        .createdAt(now)
-                        .build();
-                refundTransactionRepository.save(failedTx);
-                throw new BusinessException(ErrorCode.REFUND_FAILED, "Hoàn tiền qua VNPAY thất bại: " + errorMsg + " (Mã: " + errCode + ")");
-            }
+            String mockGatewayId = "MOCK_REFUND_" + UUID.randomUUID().toString().substring(0, 8);
+            RefundTransaction refundTx = RefundTransaction.builder()
+                    .payment(payment)
+                    .order(order)
+                    .returnRequest(returnRequest)
+                    .amount(refundAmt)
+                    .refundMethod(RefundMethod.GATEWAY_REFUND)
+                    .status(RefundStatus.SUCCESS)
+                    .gatewayRefundId(mockGatewayId)
+                    .createdAt(now)
+                    .build();
+            refundTransactionRepository.save(refundTx);
+            log.info("Recorded MOCK GATEWAY_REFUND transaction for Online order {}: amount={}, gatewayRefundId={}",
+                    order.getId(), refundAmt, mockGatewayId);
         }
     }
 

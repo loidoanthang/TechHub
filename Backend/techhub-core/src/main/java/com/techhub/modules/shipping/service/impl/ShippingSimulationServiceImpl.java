@@ -126,7 +126,8 @@ public class ShippingSimulationServiceImpl implements ShippingSimulationService 
                         boolean allSettled = siblingOrders.stream().allMatch(o ->
                                 o.getStatus() == OrderStatus.DELIVERED ||
                                 o.getStatus() == OrderStatus.COMPLETED ||
-                                o.getStatus() == OrderStatus.CANCELLED
+                                o.getStatus() == OrderStatus.CANCELLED ||
+                                o.getStatus() == OrderStatus.REFUNDED
                         );
                         if (allSettled) {
                             payment.setStatus(PaymentStatus.PAID);
