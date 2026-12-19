@@ -13,6 +13,7 @@ interface SellerProductMobileCardProps {
   onSubmitApproval: (product: SellerProductSummaryResponse) => void;
   onDeleteProduct: (product: SellerProductSummaryResponse) => void;
   isUpdatingVisibility?: boolean;
+  isReadOnly?: boolean;
 }
 
 export function SellerProductMobileCard({
@@ -21,6 +22,7 @@ export function SellerProductMobileCard({
   onSubmitApproval,
   onDeleteProduct,
   isUpdatingVisibility = false,
+  isReadOnly = false,
 }: SellerProductMobileCardProps) {
   const [imageError, setImageError] = useState(false);
 
@@ -134,14 +136,18 @@ export function SellerProductMobileCard({
           <span className="text-[11px] text-slate-500 font-medium">Mở bán:</span>
           <button
             type="button"
-            disabled={!publishCheck.canPublish || isUpdatingVisibility}
+            disabled={isReadOnly || !publishCheck.canPublish || isUpdatingVisibility}
             onClick={() =>
               onToggleVisibility(
                 product.id,
-                isPublished ? "UNPUBLISHED" : "PUBLISHED"
+                product.visibilityStatus
               )
             }
-            title={publishCheck.reason || (isPublished ? "Tạm ẩn sản phẩm" : "Mở bán sản phẩm")}
+            title={
+              isReadOnly
+                ? "Gian hàng đang bị đình chỉ"
+                : publishCheck.reason || (isPublished ? "Tạm ẩn sản phẩm" : "Mở bán sản phẩm")
+            }
             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed ${
               isPublished ? "bg-emerald-500" : "bg-slate-300"
             }`}
@@ -167,8 +173,9 @@ export function SellerProductMobileCard({
         {(product.approvalStatus === "DRAFT" || product.approvalStatus === "REJECTED") && (
           <button
             type="button"
+            disabled={isReadOnly}
             onClick={() => onSubmitApproval(product)}
-            className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0045cc] font-semibold text-xs flex items-center gap-1 transition-colors"
+            className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0045cc] font-semibold text-xs flex items-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Send className="w-3 h-3" />
             <span>Gửi duyệt</span>
@@ -181,15 +188,16 @@ export function SellerProductMobileCard({
           className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-1 transition-colors shadow-2xs"
         >
           <Edit className="w-3 h-3 text-slate-500" />
-          <span>Sửa</span>
+          <span>{isReadOnly ? "Xem" : "Sửa"}</span>
         </Link>
 
         {/* Delete Button */}
         <button
           type="button"
+          disabled={isReadOnly}
           onClick={() => onDeleteProduct(product)}
-          className="p-1.5 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-          title="Xóa sản phẩm"
+          className="p-1.5 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          title={isReadOnly ? "Gian hàng đang bị đình chỉ" : "Xóa sản phẩm"}
         >
           <Trash2 className="w-4 h-4" />
         </button>

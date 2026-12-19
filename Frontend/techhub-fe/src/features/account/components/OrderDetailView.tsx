@@ -28,6 +28,7 @@ import {
   useBuyerOrderDetailQuery,
   useCompleteOrderMutation,
   useReturnRequestQuery,
+  useCancelReturnRequestMutation,
   useReorderMutation,
   useRetryOrderPaymentMutation,
 } from "@/features/orders/hooks/useOrderQueries";
@@ -48,6 +49,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
   const { data: order, isLoading, error, refetch } = useBuyerOrderDetailQuery(orderId);
   const { data: returnRequest } = useReturnRequestQuery(orderId);
   const completeOrderMutation = useCompleteOrderMutation();
+  const cancelReturnRequestMutation = useCancelReturnRequestMutation();
   const retryOrderPaymentMutation = useRetryOrderPaymentMutation();
   const [isRetryingPayment, setIsRetryingPayment] = useState(false);
   const reorderMutation = useReorderMutation();
@@ -104,6 +106,18 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
     }
   };
 
+  const handleCancelReturnRequest = async () => {
+    if (!returnRequest) return;
+    try {
+      await cancelReturnRequestMutation.mutateAsync(returnRequest.id);
+      toast.success("Đã hủy yêu cầu trả hàng thành công.");
+      refetch();
+    } catch (err: unknown) {
+      const errObj = err as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(errObj?.response?.data?.message || errObj?.message || "Không thể hủy yêu cầu trả hàng.");
+    }
+  };
+
   const handleRetryPayment = async () => {
     if (!order) return;
     try {
@@ -153,8 +167,81 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
   const isPendingPayment = order.status === "PENDING_PAYMENT";
   const canCancelOrRequest =
     order.status === "PENDING_PAYMENT" ||
+    order.status === "PENDING_CONFIRMATION" ||
     order.status === "CONFIRMED" ||
     order.status === "PREPARING";
+
+  const RETURN_STATUS_UI: Record<
+    string,
+    {
+      containerClass: string;
+      iconClass: string;
+      titleClass: string;
+      badgeClass: string;
+      badgeLabel: string;
+      title: string;
+    }
+  > = {
+    PENDING: {
+      containerClass: "bg-amber-50 border-amber-200",
+      iconClass: "text-amber-600",
+      titleClass: "text-amber-900",
+      badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+      badgeLabel: "Chờ phản hồi",
+      title: "Yêu cầu trả hàng đang chờ shop phản hồi",
+    },
+    APPROVED: {
+      containerClass: "bg-emerald-50 border-emerald-200",
+      iconClass: "text-emerald-600",
+      titleClass: "text-emerald-900",
+      badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+      badgeLabel: "Đã chấp thuận",
+      title: "Yêu cầu trả hàng đã được shop chấp thuận",
+    },
+    IN_PROGRESS: {
+      containerClass: "bg-blue-50 border-blue-200",
+      iconClass: "text-blue-600",
+      titleClass: "text-blue-900",
+      badgeClass: "bg-blue-100 text-blue-800 border-blue-300",
+      badgeLabel: "Đang xử lý",
+      title: "Yêu cầu trả hàng đang được xử lý & hoàn tiền",
+    },
+    COMPLETED: {
+      containerClass: "bg-emerald-50 border-emerald-200",
+      iconClass: "text-emerald-600",
+      titleClass: "text-emerald-900",
+      badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+      badgeLabel: "Hoàn tất",
+      title: "Yêu cầu trả hàng / hoàn tiền đã hoàn tất",
+    },
+    REJECTED: {
+      containerClass: "bg-rose-50 border-rose-200",
+      iconClass: "text-rose-600",
+      titleClass: "text-rose-900",
+      badgeClass: "bg-rose-100 text-rose-800 border-rose-300",
+      badgeLabel: "Từ chối",
+      title: "Yêu cầu trả hàng / hoàn tiền đã bị từ chối",
+    },
+    CANCELLED: {
+      containerClass: "bg-slate-50 border-slate-200",
+      iconClass: "text-slate-600",
+      titleClass: "text-slate-800",
+      badgeClass: "bg-slate-200 text-slate-700 border-slate-300",
+      badgeLabel: "Đã hủy",
+      title: "Yêu cầu trả hàng đã được hủy",
+    },
+  };
+
+  const returnStatusKey = returnRequest ? String(returnRequest.status) : "";
+  const returnUi =
+    RETURN_STATUS_UI[returnStatusKey] ?? {
+      containerClass: "bg-amber-50 border-amber-200",
+      iconClass: "text-amber-600",
+      titleClass: "text-amber-900",
+      badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+      badgeLabel: returnRequest?.statusDescription || returnStatusKey,
+      title: returnRequest?.statusDescription || "Trạng thái yêu cầu trả hàng",
+    };
 
   const normalizedTimeline = buildNormalizedTimeline(order.timeline, order.status);
 
@@ -217,55 +304,54 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
       {/* Return / Refund request outcome banner */}
       {returnRequest && (
         <div
-          className={`rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-start gap-3 ${
-            returnRequest.status === "REJECTED"
-              ? "bg-rose-50 border-rose-200"
-              : returnRequest.status === "APPROVED"
-              ? "bg-emerald-50 border-emerald-200"
-              : "bg-amber-50 border-amber-200"
-          }`}
+          className={`rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${returnUi.containerClass}`}
         >
-          <RotateCcw
-            className={`w-5 h-5 shrink-0 mt-0.5 ${
-              returnRequest.status === "REJECTED"
-                ? "text-rose-600"
-                : returnRequest.status === "APPROVED"
-                ? "text-emerald-600"
-                : "text-amber-600"
-            }`}
-          />
-          <div className="min-w-0">
-            <p
-              className={`text-sm font-bold ${
-                returnRequest.status === "REJECTED"
-                  ? "text-rose-900"
-                  : returnRequest.status === "APPROVED"
-                  ? "text-emerald-900"
-                  : "text-amber-900"
-              }`}
-            >
-              {returnRequest.status === "REJECTED"
-                ? "Yêu cầu trả hàng / hoàn tiền đã bị từ chối"
-                : returnRequest.status === "APPROVED"
-                ? "Yêu cầu trả hàng đã được chấp thuận — tiền đang được hoàn"
-                : "Yêu cầu trả hàng đang chờ shop phản hồi"}
-            </p>
-            {returnRequest.reason && (
-              <p className="text-xs text-[#434656] mt-1 break-words">
-                Lý do bạn gửi: {returnRequest.reason}
-              </p>
-            )}
-            {returnRequest.sellerNote && (
-              <p className="text-xs text-[#434656] mt-1 break-words">
-                <strong>Phản hồi từ shop:</strong> {returnRequest.sellerNote}
-              </p>
-            )}
-            {returnRequest.respondedAt && (
-              <p className="text-[11px] text-[#737688] mt-1">
-                Shop phản hồi lúc {new Date(returnRequest.respondedAt).toLocaleString("vi-VN")}
-              </p>
-            )}
+          <div className="flex items-start gap-3 min-w-0">
+            <RotateCcw className={`w-5 h-5 shrink-0 mt-0.5 ${returnUi.iconClass}`} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className={`text-sm font-bold ${returnUi.titleClass}`}>
+                  {returnUi.title}
+                </p>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase ${returnUi.badgeClass}`}
+                >
+                  {returnUi.badgeLabel}
+                </span>
+              </div>
+              {returnRequest.reason && (
+                <p className="text-xs text-[#434656] mt-1 break-words">
+                  Lý do bạn gửi: {returnRequest.reason}
+                </p>
+              )}
+              {returnRequest.sellerNote && (
+                <p className="text-xs text-[#434656] mt-1 break-words">
+                  <strong>Phản hồi từ shop:</strong> {returnRequest.sellerNote}
+                </p>
+              )}
+              {returnRequest.respondedAt && (
+                <p className="text-[11px] text-[#737688] mt-1">
+                  Shop phản hồi lúc {new Date(returnRequest.respondedAt).toLocaleString("vi-VN")}
+                </p>
+              )}
+            </div>
           </div>
+
+          {returnStatusKey === "PENDING" && (
+            <button
+              type="button"
+              onClick={handleCancelReturnRequest}
+              disabled={cancelReturnRequestMutation.isPending}
+              className="px-3.5 py-2 rounded-xl border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 self-start"
+            >
+              {cancelReturnRequestMutation.isPending ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <XCircle className="w-3.5 h-3.5" />
+              )}
+              <span>Hủy yêu cầu trả hàng</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -477,8 +563,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
                   <div className="text-sm font-bold text-[#0b1c30] sm:text-right">
                     {formatPrice(subtotal)}
                   </div>
-                  {(order.status === "DELIVERED" ||
-                    order.status === "COMPLETED") && (
+                  {order.status === "COMPLETED" && (
                     item.hasReviewed ? (
                       <span className="px-3 py-1.5 rounded-xl bg-[#eff4ff] text-[#006b5b] text-xs font-semibold inline-flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5" />

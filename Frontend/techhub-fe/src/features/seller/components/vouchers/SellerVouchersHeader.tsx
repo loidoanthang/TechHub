@@ -16,17 +16,24 @@ import type { ShopVoucherResponse } from "@/types/sellerVoucher";
 interface SellerVouchersHeaderProps {
   vouchers: ShopVoucherResponse[];
   onOpenCreateModal: () => void;
+  isReadOnly?: boolean;
 }
 
 export function SellerVouchersHeader({
   vouchers,
   onOpenCreateModal,
+  isReadOnly = false,
 }: SellerVouchersHeaderProps) {
   // Compute Quick KPI Metrics
   const activeCount = vouchers.filter((v) => v.status === "ONGOING").length;
   const totalUsed = vouchers.reduce((acc, v) => acc + (v.usedCount || 0), 0);
-  const totalLimit = vouchers.reduce((acc, v) => acc + (v.usageLimit || 0), 0);
-  const remainingUsage = Math.max(0, totalLimit - totalUsed);
+  const hasUnlimitedVoucher = vouchers.some(
+    (v) => v.usageLimit === null || v.usageLimit === undefined
+  );
+  const remainingUsage = vouchers.reduce((acc, v) => {
+    if (v.usageLimit === null || v.usageLimit === undefined) return acc;
+    return acc + Math.max(0, v.usageLimit - (v.usedCount || 0));
+  }, 0);
 
   return (
     <div className="flex flex-col gap-5 w-full">
@@ -52,8 +59,10 @@ export function SellerVouchersHeader({
 
           <button
             type="button"
+            disabled={isReadOnly}
             onClick={onOpenCreateModal}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0045cc] hover:bg-[#0038a8] text-white text-xs font-bold transition-all shadow-sm hover:shadow-md shrink-0 cursor-pointer"
+            title={isReadOnly ? "Gian hàng đang bị đình chỉ, không thể tạo voucher mới" : undefined}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0045cc] hover:bg-[#0038a8] text-white text-xs font-bold transition-all shadow-sm hover:shadow-md shrink-0 cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4" />
             <span>Tạo Voucher Mới</span>
@@ -111,10 +120,20 @@ export function SellerVouchersHeader({
             </span>
             <div className="flex items-baseline gap-1.5">
               <span className="font-headline font-black text-2xl text-slate-900">
-                {remainingUsage > 0 ? remainingUsage : "Vô hạn"}
+                {hasUnlimitedVoucher ? "Vô hạn" : remainingUsage}
               </span>
-              <span className="text-[10px] text-blue-600 font-medium">
-                lượt sẵn sàng
+              <span
+                className={`text-[10px] font-medium ${
+                  !hasUnlimitedVoucher && remainingUsage === 0
+                    ? "text-rose-600"
+                    : "text-blue-600"
+                }`}
+              >
+                {hasUnlimitedVoucher
+                  ? "lượt sẵn sàng"
+                  : remainingUsage === 0
+                  ? "Hết lượt"
+                  : "lượt sẵn sàng"}
               </span>
             </div>
           </div>

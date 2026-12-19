@@ -14,7 +14,7 @@ import {
 } from "./TransactionFilterTabs";
 import { TransactionTable } from "./TransactionTable";
 import { WithdrawalModal } from "./WithdrawalModal";
-import { useSellerProfileQuery } from "../../hooks/useSellerQueries";
+import { useSellerProfileQuery, useSellerShopQuery } from "../../hooks/useSellerQueries";
 import { useSellerDashboardMetricsQuery } from "../../hooks/useSellerDashboard";
 import { useSellerWalletTransactionsQuery } from "../../hooks/useSellerWalletQueries";
 import {
@@ -38,6 +38,9 @@ export function SellerWalletView() {
   const [customEndDate, setCustomEndDate] = useState<string | undefined>();
   const [page, setPage] = useState(0);
   const pageSize = 20;
+
+  const { data: shop } = useSellerShopQuery();
+  const isSuspended = shop?.status === "SUSPENDED";
 
   // 1. Fetch Seller Profile for bank account info
   const { data: profile, isLoading: isProfileLoading } =
@@ -159,6 +162,12 @@ export function SellerWalletView() {
       </div>
 
       {/* 2. Bank Warning Banner */}
+      {isSuspended && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 font-medium">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>Gian hàng đang bị đình chỉ. Tính năng rút tiền tạm thời bị khóa; bạn chỉ có thể xem số dư và lịch sử giao dịch.</span>
+        </div>
+      )}
       {!isProfileLoading && (
         <BankWarningBanner isBankIncomplete={isBankIncomplete} />
       )}
@@ -185,7 +194,10 @@ export function SellerWalletView() {
         pendingPayoutAmount={pendingPayoutAmount}
         netRevenue={netRevenue}
         isBankIncomplete={isBankIncomplete}
-        onOpenWithdrawModal={() => setIsWithdrawModalOpen(true)}
+        isSuspended={isSuspended}
+        onOpenWithdrawModal={() => {
+          if (!isSuspended) setIsWithdrawModalOpen(true);
+        }}
         isLoading={isMetricsLoading}
       />
 

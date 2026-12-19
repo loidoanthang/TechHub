@@ -22,6 +22,7 @@ import { SelectDropdown } from "@/components/shared/SelectDropdown";
 import { StatusChip } from "@/components/shared";
 import { getAdminProductApprovalMeta } from "../../utils/adminStatusUtils";
 import { formatPrice, getThumbnailUrl } from "@/lib/utils";
+import { toast } from "@/lib/toast";
 import type { ProductApprovalStatus } from "@/types/enums";
 
 type FilterTab = "ALL" | ProductApprovalStatus | "SUSPENDED";
@@ -53,7 +54,6 @@ export function AdminProductsView() {
   const [selectedProductId, setSelectedProductId] = useState<string | null>(
     null
   );
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (keyword === debouncedKeyword) return;
@@ -85,8 +85,7 @@ export function AdminProductsView() {
   });
 
   const handleSuccess = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 4000);
+    toast.success(msg);
   };
 
   const products = data?.content || [];
@@ -101,14 +100,6 @@ export function AdminProductsView() {
           Kiểm duyệt Sản phẩm Toàn sàn
         </h1>
       </div>
-
-      {/* Toast Feedback */}
-      {toastMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
 
       {/* Filter Bar */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-2xs flex flex-col gap-3">

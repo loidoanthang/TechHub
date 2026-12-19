@@ -15,6 +15,7 @@ import {
   useSubmitProductApprovalMutation,
   useDeleteProductMutation,
 } from "../../hooks/useSellerProducts";
+import { useSellerShopQuery } from "../../hooks/useSellerQueries";
 import { SellerProductsHeader } from "./SellerProductsHeader";
 import { SellerProductsTabs } from "./SellerProductsTabs";
 import { SellerProductsTable } from "./SellerProductsTable";
@@ -24,6 +25,8 @@ import { toast } from "@/lib/toast";
 import { getApiErrorMessage } from "@/lib/api/error";
 
 export function SellerProductsView() {
+  const { data: shop } = useSellerShopQuery();
+  const isSuspended = shop?.status === "SUSPENDED";
   // 1. Filter States
   const [keyword, setKeyword] = useState<string>("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>(undefined);
@@ -118,6 +121,7 @@ export function SellerProductsView() {
   // Action: Toggle Visibility (PUBLISHED <-> UNPUBLISHED)
   const handleToggleVisibility = useCallback(
     async (productId: string, currentStatus: "PUBLISHED" | "UNPUBLISHED") => {
+      if (isSuspended) return;
       const nextStatus = currentStatus === "PUBLISHED" ? "UNPUBLISHED" : "PUBLISHED";
       setUpdatingProductId(productId);
 
@@ -139,7 +143,7 @@ export function SellerProductsView() {
         setUpdatingProductId(null);
       }
     },
-    [updateVisibilityMutation]
+    [isSuspended, updateVisibilityMutation]
   );
 
   // Action: Submit for approval
@@ -178,6 +182,14 @@ export function SellerProductsView() {
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto w-full">
+      {/* Suspended Read-Only Banner */}
+      {isSuspended && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 font-medium">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>Gian hàng đang bị đình chỉ. Bạn chỉ có thể xem danh sách sản phẩm; mọi thao tác tạo, sửa, xóa, gửi duyệt và bật/tắt mở bán đã bị khóa.</span>
+        </div>
+      )}
+
       {/* API Error Banner */}
       {error && (
         <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex flex-wrap items-center justify-between gap-2">
@@ -207,6 +219,7 @@ export function SellerProductsView() {
         onSortChange={handleSortChange}
         onResetFilters={handleResetFilters}
         totalElements={totalElements}
+        isReadOnly={isSuspended}
       />
 
       {/* Tabs matching SellerOrdersTabs standard */}
@@ -229,9 +242,14 @@ export function SellerProductsView() {
           setPage(0);
         }}
         onToggleVisibility={handleToggleVisibility}
-        onSubmitApproval={setSubmitApprovalTarget}
-        onDeleteProduct={setDeleteTarget}
+        onSubmitApproval={(p) => {
+          if (!isSuspended) setSubmitApprovalTarget(p);
+        }}
+        onDeleteProduct={(p) => {
+          if (!isSuspended) setDeleteTarget(p);
+        }}
         updatingProductId={updatingProductId}
+        isReadOnly={isSuspended}
       />
 
       {/* Modals */}

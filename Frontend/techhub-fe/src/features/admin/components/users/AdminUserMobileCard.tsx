@@ -73,30 +73,30 @@ export function AdminUserMobileCard({
       </div>
 
       {/* 3. Actions */}
-      <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100 text-xs">
-        {user.status !== "ACTIVE" && (
-          <button
-            type="button"
-            onClick={() => onUpdateStatus(user, "ACTIVE")}
-            className="px-2.5 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold inline-flex items-center gap-1"
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Mở khóa</span>
-          </button>
-        )}
+      {user.status !== "BANNED" && user.status !== "DELETED" && (
+        <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100 text-xs">
+          {user.status === "SUSPENDED" && (
+            <button
+              type="button"
+              onClick={() => onUpdateStatus(user, "ACTIVE")}
+              className="px-2.5 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold inline-flex items-center gap-1"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Mở khóa</span>
+            </button>
+          )}
 
-        {user.status !== "SUSPENDED" && (
-          <button
-            type="button"
-            onClick={() => onUpdateStatus(user, "SUSPENDED")}
-            className="px-2.5 py-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 text-xs font-semibold inline-flex items-center gap-1"
-          >
-            <ShieldAlert className="w-3.5 h-3.5" />
-            <span>Tạm khóa</span>
-          </button>
-        )}
+          {user.status === "ACTIVE" && (
+            <button
+              type="button"
+              onClick={() => onUpdateStatus(user, "SUSPENDED")}
+              className="px-2.5 py-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 text-xs font-semibold inline-flex items-center gap-1"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>Tạm khóa</span>
+            </button>
+          )}
 
-        {user.status !== "BANNED" && (
           <button
             type="button"
             onClick={() => onUpdateStatus(user, "BANNED")}
@@ -105,8 +105,8 @@ export function AdminUserMobileCard({
             <Ban className="w-3.5 h-3.5" />
             <span>Cấm</span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

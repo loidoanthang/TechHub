@@ -27,6 +27,7 @@ import {
   useSellerReviewsQuery,
   useRespondToReviewMutation,
 } from "@/features/seller/api/sellerReviewApi";
+import { useSellerShopQuery } from "@/features/seller/hooks/useSellerQueries";
 import { buyerReviewApi } from "@/features/account/api/buyerReviewApi";
 import type { SellerReviewResponse } from "@/types/review";
 import type { SellerResponseFormValues } from "@/features/seller/schemas/sellerReviewSchema";
@@ -38,6 +39,8 @@ import { toast } from "@/lib/toast";
 import { getApiErrorMessage } from "@/lib/api/error";
 
 export function SellerReviewsView() {
+  const { data: shop } = useSellerShopQuery();
+  const isSuspended = shop?.status === "SUSPENDED";
   const router = useRouter();
   const searchParams = useSearchParams();
   const targetReviewId = searchParams.get("reviewId") || undefined;
@@ -226,6 +229,13 @@ export function SellerReviewsView() {
           Quản lý Đánh giá & Phản hồi Khách hàng
         </h1>
       </div>
+
+      {isSuspended && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 font-medium">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>Gian hàng đang bị đình chỉ. Bạn chỉ có thể xem đánh giá ở chế độ chỉ đọc; tính năng phản hồi đã bị khóa.</span>
+        </div>
+      )}
 
       {/* 2. Filter Bar */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-2xs flex flex-col gap-3">
@@ -513,8 +523,12 @@ export function SellerReviewsView() {
                 <div className="flex justify-end pt-2 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => handleOpenRespondModal(rev)}
-                    className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    disabled={isSuspended}
+                    onClick={() => {
+                      if (!isSuspended) handleOpenRespondModal(rev);
+                    }}
+                    title={isSuspended ? "Gian hàng đang bị đình chỉ, không thể phản hồi đánh giá" : undefined}
+                    className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <MessageSquareQuote className="w-3.5 h-3.5" />
                     <span>Phản hồi khách hàng</span>

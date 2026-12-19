@@ -8,7 +8,6 @@ import React, {
   useCallback,
   useEffect,
 } from "react";
-import type { AxiosError } from "axios";
 import {
   useCartQuery,
   useCartCountQuery,
@@ -18,6 +17,8 @@ import {
 } from "../hooks/useCartQueries";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { isValidUuid as isUuid } from "@/lib/utils";
+import { toast } from "@/lib/toast";
+import { getApiErrorMessage, isBuyerSuspendedError } from "@/lib/api/error";
 import type { CartItem, CartResponse } from "@/types/cart";
 
 export interface AddToCartPayload {
@@ -191,17 +192,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           });
           return;
         } catch (err: unknown) {
-          const axiosErr = err as AxiosError<{
-            message?: string;
-            metadata?: { errorCode?: string };
-          }>;
-          const errorCode = axiosErr.response?.data?.metadata?.errorCode;
-          const msg = axiosErr.response?.data?.message || "";
-          const displayMsg =
-            errorCode === "BUYER_ACCOUNT_SUSPENDED" || msg.toLowerCase().includes("buyer")
-              ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
-              : msg || "Không thể thêm sản phẩm vào giỏ hàng.";
+          const displayMsg = isBuyerSuspendedError(err)
+            ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
+            : getApiErrorMessage(err, "Không thể thêm sản phẩm vào giỏ hàng.");
           setError(displayMsg);
+          toast.error(displayMsg);
           throw err;
         }
       }
@@ -233,17 +228,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           }
           return;
         } catch (err: unknown) {
-          const axiosErr = err as AxiosError<{
-            message?: string;
-            metadata?: { errorCode?: string };
-          }>;
-          const errorCode = axiosErr.response?.data?.metadata?.errorCode;
-          const msg =
-            errorCode === "BUYER_ACCOUNT_SUSPENDED"
-              ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
-              : axiosErr.response?.data?.message ||
-                "Không thể cập nhật số lượng sản phẩm.";
+          const msg = isBuyerSuspendedError(err)
+            ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
+            : getApiErrorMessage(err, "Không thể cập nhật số lượng sản phẩm.");
           setError(msg);
+          toast.error(msg);
+          return;
         }
       }
 
@@ -270,10 +260,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           await deleteCartItemMutation.mutateAsync(id);
           return;
         } catch (err: unknown) {
-          const axiosErr = err as AxiosError<{ message?: string }>;
-          const msg =
-            axiosErr.response?.data?.message || "Không thể xóa sản phẩm khỏi giỏ.";
+          const msg = isBuyerSuspendedError(err)
+            ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
+            : getApiErrorMessage(err, "Không thể xóa sản phẩm khỏi giỏ.");
           setError(msg);
+          toast.error(msg);
+          return;
         }
       }
 

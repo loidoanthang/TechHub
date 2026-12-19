@@ -63,6 +63,7 @@ export function SellerVouchersView() {
 
   const { data: pageData, isLoading, error, refetch } = useSellerVouchersQuery(queryParams);
   const { data: sellerShop } = useSellerShopQuery();
+  const isSuspended = sellerShop?.status === "SUSPENDED";
   const vouchers = pageData?.content || [];
   const totalElements = pageData?.totalElements || 0;
   const totalPages = pageData?.totalPages || 0;
@@ -99,20 +100,24 @@ export function SellerVouchersView() {
 
   // Handlers
   const handleOpenCreateModal = () => {
+    if (isSuspended) return;
     setEditingVoucher(null);
     setIsFormModalOpen(true);
   };
 
   const handleEditVoucher = (voucher: ShopVoucherResponse) => {
+    if (isSuspended) return;
     setEditingVoucher(voucher as ShopVoucherDetailResponse);
     setIsFormModalOpen(true);
   };
 
   const handleOpenEndModal = (voucher: ShopVoucherResponse) => {
+    if (isSuspended) return;
     setConfirmAction({ type: "end", voucher });
   };
 
   const handleOpenDeleteModal = (voucher: ShopVoucherResponse) => {
+    if (isSuspended) return;
     setConfirmAction({ type: "delete", voucher });
   };
 
@@ -139,10 +144,18 @@ export function SellerVouchersView() {
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto w-full pb-16">
+      {isSuspended && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 font-medium">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>Gian hàng đang bị đình chỉ. Bạn chỉ có thể xem danh sách voucher; mọi thao tác tạo, sửa, kết thúc và xóa voucher đã bị khóa.</span>
+        </div>
+      )}
+
       {/* 1. Header & KPI Cards */}
       <SellerVouchersHeader
         vouchers={allVouchers}
         onOpenCreateModal={handleOpenCreateModal}
+        isReadOnly={isSuspended}
       />
 
       {/* 2. Status Tabs & Filters */}
@@ -194,6 +207,7 @@ export function SellerVouchersView() {
         onDelete={handleOpenDeleteModal}
         onEndVoucher={handleOpenEndModal}
         onOpenCreateModal={handleOpenCreateModal}
+        isReadOnly={isSuspended}
       />
 
       {/* 4. Voucher Form Modal (Create & Edit) */}

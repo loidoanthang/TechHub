@@ -22,6 +22,7 @@ interface SellerProductsTableProps {
   onSubmitApproval: (product: SellerProductSummaryResponse) => void;
   onDeleteProduct: (product: SellerProductSummaryResponse) => void;
   updatingProductId?: string | null;
+  isReadOnly?: boolean;
 }
 
 export function SellerProductsTable({
@@ -37,6 +38,7 @@ export function SellerProductsTable({
   onSubmitApproval,
   onDeleteProduct,
   updatingProductId,
+  isReadOnly = false,
 }: SellerProductsTableProps) {
   if (isLoading) {
     return (
@@ -59,13 +61,15 @@ export function SellerProductsTable({
         <p className="text-xs text-slate-500 max-w-sm mt-1.5 leading-relaxed">
           Không có sản phẩm nào khớp với bộ lọc hiện tại của bạn. Thử thay đổi từ khóa tìm kiếm hoặc đăng bán sản phẩm mới.
         </p>
-        <Link
-          href={ROUTES.SELLER.NEW_PRODUCT}
-          className="mt-5 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0045cc] text-white text-xs font-semibold shadow-sm hover:bg-[#0038a8] transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          Đăng Bán Sản Phẩm Mới
-        </Link>
+        {!isReadOnly && (
+          <Link
+            href={ROUTES.SELLER.NEW_PRODUCT}
+            className="mt-5 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0045cc] text-white text-xs font-semibold shadow-sm hover:bg-[#0038a8] transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            Đăng Bán Sản Phẩm Mới
+          </Link>
+        )}
       </div>
     );
   }
@@ -85,6 +89,7 @@ export function SellerProductsTable({
             onSubmitApproval={onSubmitApproval}
             onDeleteProduct={onDeleteProduct}
             isUpdatingVisibility={updatingProductId === product.id}
+            isReadOnly={isReadOnly}
           />
         ))}
       </div>
@@ -111,6 +116,7 @@ export function SellerProductsTable({
                 onSubmitApproval={onSubmitApproval}
                 onDeleteProduct={onDeleteProduct}
                 isUpdatingVisibility={updatingProductId === product.id}
+                isReadOnly={isReadOnly}
               />
             ))}
           </tbody>

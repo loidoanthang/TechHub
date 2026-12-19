@@ -10,11 +10,7 @@ import {
   useDeleteConversationMutation,
   useMessageHistoryQuery,
 } from "../hooks/useChatQueries";
-import {
-  useAllConversationsSubscription,
-  useChatConnection,
-  useConversationSubscription,
-} from "../hooks/useChatWebSocket";
+import { useConversationSubscription } from "../hooks/useChatWebSocket";
 import { useChatRetrier, useChatSender } from "../hooks/useChatSend";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import type { MessageResponse } from "../types/chat";
@@ -27,14 +23,15 @@ import { cn } from "@/lib/utils";
  * conversation list + selected thread, reusing the widget's building blocks.
  */
 export function AccountMessagesPageView() {
-  useChatConnection(true);
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const currentUserId = user?.id ?? null;
+  // Storefront ChatRuntime owns STOMP connection, polling, and global subscriptions.
   const { data: conversationsPage, isLoading } = useConversationsQuery({
     type: "BUYER_SELLER",
     page: 0,
     size: 50,
+    refetchInterval: false,
   });
   const conversations = conversationsPage?.content ?? [];
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -44,10 +41,6 @@ export function AccountMessagesPageView() {
     isActive: true,
     currentUserId,
   });
-  useAllConversationsSubscription(
-    useMemo(() => conversations.map((c) => c.id), [conversations]),
-    { enabled: true, activeConversationId: activeId, currentUserId }
-  );
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const activeConversation = conversations.find((c) => c.id === activeId);
@@ -135,7 +128,13 @@ export function AccountMessagesPageView() {
                       type="button"
                       disabled={deleteMutation.isPending}
                       onClick={() => {
-                        deleteMutation.mutate(c.id);
+                        deleteMutation.mutate(c.id, {
+                          onSuccess: () => {
+                            if (activeId === c.id) {
+                              setActiveId(null);
+                            }
+                          },
+                        });
                         setConfirmDeleteId(null);
                       }}
                       className="px-2 py-1 rounded-lg bg-[#ba1a1a] text-white text-[11px] font-semibold cursor-pointer"
@@ -156,7 +155,7 @@ export function AccountMessagesPageView() {
                     aria-label="Xóa hội thoại"
                     disabled={deleteMutation.isPending}
                     onClick={() => setConfirmDeleteId(c.id)}
-                    className="mr-2 shrink-0 rounded-full p-1.5 text-slate-400 opacity-100 lg:opacity-0 transition hover:bg-red-50 hover:text-red-500 lg:group-hover:opacity-100 cursor-pointer"
+                    className="mr-2 shrink-0 rounded-full p-1.5 text-slate-400 opacity-100 lg:opacity-0 transition hover:bg-red-50 hover:text-red-500 lg:group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
                   >
                     ✕
                   </button>

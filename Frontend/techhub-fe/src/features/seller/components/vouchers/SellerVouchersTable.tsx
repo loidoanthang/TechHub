@@ -18,6 +18,7 @@ interface SellerVouchersTableProps {
   onDelete: (voucher: ShopVoucherResponse) => void;
   onEndVoucher: (voucher: ShopVoucherResponse) => void;
   onOpenCreateModal: () => void;
+  isReadOnly?: boolean;
 }
 
 export function SellerVouchersTable({
@@ -32,6 +33,7 @@ export function SellerVouchersTable({
   onDelete,
   onEndVoucher,
   onOpenCreateModal,
+  isReadOnly = false,
 }: SellerVouchersTableProps) {
   if (isLoading) {
     return (
@@ -54,14 +56,16 @@ export function SellerVouchersTable({
         <p className="text-xs text-slate-500 max-w-sm mt-1.5 leading-relaxed">
           Hiện tại chưa có mã voucher nào khớp với bộ lọc của bạn. Hãy tạo chương trình khuyến mãi đầu tiên để kích thích người mua!
         </p>
-        <button
-          type="button"
-          onClick={onOpenCreateModal}
-          className="mt-5 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0045cc] text-white text-xs font-semibold shadow-sm hover:bg-[#0038a8] transition-all cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Tạo Mã Giảm Giá Mới
-        </button>
+        {!isReadOnly && (
+          <button
+            type="button"
+            onClick={onOpenCreateModal}
+            className="mt-5 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0045cc] text-white text-xs font-semibold shadow-sm hover:bg-[#0038a8] transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Tạo Mã Giảm Giá Mới
+          </button>
+        )}
       </div>
     );
   }
@@ -80,6 +84,7 @@ export function SellerVouchersTable({
             onEdit={onEdit}
             onDelete={onDelete}
             onEndVoucher={onEndVoucher}
+            isReadOnly={isReadOnly}
           />
         ))}
       </div>
@@ -105,6 +110,7 @@ export function SellerVouchersTable({
                 onEdit={onEdit}
                 onDelete={onDelete}
                 onEndVoucher={onEndVoucher}
+                isReadOnly={isReadOnly}
               />
             ))}
           </tbody>

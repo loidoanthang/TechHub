@@ -24,6 +24,7 @@ interface SellerProductRowProps {
   onDeleteProduct: (product: SellerProductSummaryResponse) => void;
   isUpdatingVisibility?: boolean;
   isBottomRow?: boolean;
+  isReadOnly?: boolean;
 }
 
 export function SellerProductRow({
@@ -33,6 +34,7 @@ export function SellerProductRow({
   onDeleteProduct,
   isUpdatingVisibility = false,
   isBottomRow = false,
+  isReadOnly = false,
 }: SellerProductRowProps) {
   const [imageError, setImageError] = useState(false);
 
@@ -167,14 +169,18 @@ export function SellerProductRow({
       <td className="py-2.5 px-1 whitespace-nowrap text-center">
         <label
           className={`relative inline-flex items-center justify-center ${
-            publishCheck.canPublish ? "cursor-pointer" : "cursor-not-allowed opacity-60"
+            !isReadOnly && publishCheck.canPublish ? "cursor-pointer" : "cursor-not-allowed opacity-60"
           }`}
-          title={publishCheck.reason || (isPublished ? "Đang mở bán trên sàn" : "Đã tạm ẩn")}
+          title={
+            isReadOnly
+              ? "Gian hàng đang bị đình chỉ"
+              : publishCheck.reason || (isPublished ? "Đang mở bán trên sàn" : "Đã tạm ẩn")
+          }
         >
           <input
             type="checkbox"
             checked={isPublished}
-            disabled={!publishCheck.canPublish || isUpdatingVisibility}
+            disabled={isReadOnly || !publishCheck.canPublish || isUpdatingVisibility}
             onChange={() => onToggleVisibility(product.id, product.visibilityStatus)}
             className="sr-only peer"
           />
@@ -188,9 +194,11 @@ export function SellerProductRow({
           {/* Submit approval button for DRAFT or REJECTED */}
           {(product.approvalStatus === "DRAFT" || product.approvalStatus === "REJECTED") && (
             <button
+              type="button"
+              disabled={isReadOnly}
               onClick={() => onSubmitApproval(product)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-[#0045cc] bg-blue-50 hover:bg-blue-100 transition-colors shrink-0"
-              title="Gửi sản phẩm để Ban quản trị phê duyệt"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-[#0045cc] bg-blue-50 hover:bg-blue-100 transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+              title={isReadOnly ? "Gian hàng đang bị đình chỉ" : "Gửi sản phẩm để Ban quản trị phê duyệt"}
             >
               <Send className="w-3 h-3" />
               <span>Gửi duyệt</span>
@@ -201,17 +209,19 @@ export function SellerProductRow({
           <Link
             href={`/seller/products/${product.id}/edit`}
             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 hover:text-slate-900 transition-colors shrink-0"
-            title="Chỉnh sửa sản phẩm"
+            title={isReadOnly ? "Xem chi tiết sản phẩm" : "Chỉnh sửa sản phẩm"}
           >
             <Edit className="w-3 h-3 text-slate-500" />
-            <span>Sửa</span>
+            <span>{isReadOnly ? "Xem" : "Sửa"}</span>
           </Link>
 
           {/* Delete button */}
           <button
+            type="button"
+            disabled={isReadOnly}
             onClick={() => onDeleteProduct(product)}
-            className="w-6.5 h-6.5 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
-            title="Xóa sản phẩm"
+            className="w-6.5 h-6.5 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+            title={isReadOnly ? "Gian hàng đang bị đình chỉ" : "Xóa sản phẩm"}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>

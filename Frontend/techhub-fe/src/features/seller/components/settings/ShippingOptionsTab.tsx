@@ -22,6 +22,7 @@ import {
   type ShippingOptionFormValues,
 } from "../../schemas/settingsSchema";
 import {
+  useSellerShopQuery,
   useShippingOptionQuery,
   useUpdateShippingOptionMutation,
 } from "../../hooks/useSellerQueries";
@@ -35,6 +36,8 @@ const PRESET_FEES = [
 ];
 
 export function ShippingOptionsTab() {
+  const { data: shop } = useSellerShopQuery();
+  const isSuspended = shop?.status === "SUSPENDED";
   const { data: shippingOption, isLoading, isError, refetch } = useShippingOptionQuery();
   const updateShippingMutation = useUpdateShippingOptionMutation();
 
@@ -65,6 +68,7 @@ export function ShippingOptionsTab() {
   const watchedFee = watch("shippingFee");
 
   const onSubmit = async (values: ShippingOptionFormValues) => {
+    if (isSuspended) return;
     try {
       await updateShippingMutation.mutateAsync({
         shippingFee: values.shippingFee,
@@ -149,6 +153,13 @@ export function ShippingOptionsTab() {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
+          {isSuspended && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>Gian hàng đang bị đình chỉ. Bạn chỉ có thể xem cấu hình vận chuyển ở chế độ chỉ đọc.</span>
+            </div>
+          )}
+          <fieldset disabled={isSuspended} className="flex flex-col gap-5 disabled:opacity-75">
           {/* Mức phí vận chuyển tiêu chuẩn */}
           <div className="flex flex-col gap-2">
             <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
@@ -221,7 +232,7 @@ export function ShippingOptionsTab() {
             </span>
             <button
               type="submit"
-              disabled={updateShippingMutation.isPending || !isDirty}
+              disabled={isSuspended || updateShippingMutation.isPending || !isDirty}
               className="h-10 px-5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2"
             >
               {updateShippingMutation.isPending && (
@@ -230,6 +241,7 @@ export function ShippingOptionsTab() {
               <span>Lưu biểu phí vận chuyển</span>
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
 

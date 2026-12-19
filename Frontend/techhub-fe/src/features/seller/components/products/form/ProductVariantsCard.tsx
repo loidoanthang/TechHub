@@ -53,7 +53,7 @@ interface ProductVariantsCardProps {
   onRequestBatchDeleteVariants?: (
     targets: CreateProductVariantRequest[],
     label: string,
-    onAfterDelete: () => void
+    onAfterDelete: (deletedIds?: string[]) => void
   ) => void;
   isDeletingVariant?: boolean;
 }
@@ -144,9 +144,12 @@ export function ProductVariantsCard({
   const handleToggleMultiVariant = (enableMulti: boolean) => {
     if (!enableMulti) {
       const persisted = variants.filter((v) => Boolean(v.id));
-      const collapseToSingle = () => {
+      const collapseToSingle = (deletedIds?: string[]) => {
         setIsMultiVariant(false);
-        const first = variants[0] || {
+        const survivingVariants = deletedIds?.length
+          ? variants.filter((v) => !v.id || !deletedIds.includes(v.id))
+          : variants;
+        const first = survivingVariants[0] || {
           sku: generateCleanSku(),
           variantName: "Bản Tiêu Chuẩn",
           price: 100000,
@@ -180,9 +183,14 @@ export function ProductVariantsCard({
     }
   };
 
-  const syncMatrixFromGroups = (nextGroups: VariantOptionGroup[]) => {
+  const syncMatrixFromGroups = (
+    nextGroups: VariantOptionGroup[],
+    sourceVariants: CreateProductVariantRequest[] = variants
+  ) => {
     setOptionGroups(nextGroups);
-    const matrix = buildVariantMatrix(nextGroups, variants, generateCleanSku);
+    const matrix = buildVariantMatrix(nextGroups, sourceVariants, generateCleanSku, {
+      omittedKeys: omittedCombinationKeysRef.current,
+    });
     if (matrix.length > 0) {
       onChange(matrix);
     }
@@ -342,7 +350,10 @@ export function ProductVariantsCard({
     if (!targetGroup) return;
     const valToRemove = (targetGroup.values[valIdx] || "").trim();
 
-    const applyRemove = () => {
+    const applyRemove = (deletedIds?: string[]) => {
+      const survivingVariants = deletedIds?.length
+        ? variants.filter((v) => !v.id || !deletedIds.includes(v.id))
+        : variants;
       const nextValues = targetGroup.values.filter((_, vi) => vi !== valIdx);
       const nextGroups = optionGroups.map((g, i) =>
         i === groupIdx
@@ -350,13 +361,13 @@ export function ProductVariantsCard({
           : g
       );
       setOptionGroups(nextGroups);
-      const matrix = buildVariantMatrix(nextGroups, variants, generateCleanSku, {
+      const matrix = buildVariantMatrix(nextGroups, survivingVariants, generateCleanSku, {
         omittedKeys: omittedCombinationKeysRef.current,
       });
       if (matrix.length > 0) {
         onChange(matrix);
       } else {
-        const first = variants[0];
+        const first = survivingVariants[0];
         onChange([
           {
             ...(first?.id ? { id: first.id } : {}),
@@ -399,8 +410,11 @@ export function ProductVariantsCard({
     if (!targetGroup) return;
 
     const nextGroups = optionGroups.filter((_, i) => i !== groupIdx);
-    const applyRemove = () => {
-      syncMatrixFromGroups(nextGroups);
+    const applyRemove = (deletedIds?: string[]) => {
+      const survivingVariants = deletedIds?.length
+        ? variants.filter((v) => !v.id || !deletedIds.includes(v.id))
+        : variants;
+      syncMatrixFromGroups(nextGroups, survivingVariants);
     };
 
     const extraPersisted = findExtraPersistedVariantsAfterGroupRemoval(

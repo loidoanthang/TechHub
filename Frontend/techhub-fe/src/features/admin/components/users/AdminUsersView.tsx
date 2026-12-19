@@ -5,13 +5,11 @@ import {
   Search,
   Loader2,
   AlertCircle,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   ShieldAlert,
   ShieldCheck,
   Ban,
 } from "lucide-react";
+import { toast } from "@/lib/toast";
 import { useAdminUsersQuery } from "../../hooks/useAdminOperations";
 import { UserStatusModal } from "./UserStatusModal";
 import { AdminTablePagination } from "../shared/AdminTablePagination";
@@ -36,7 +34,6 @@ export function AdminUsersView() {
     user: AdminUserResponse | null;
     targetStatus: UserStatus | null;
   }>({ user: null, targetStatus: null });
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (keyword === debouncedKeyword) return;
@@ -64,8 +61,7 @@ export function AdminUsersView() {
   });
 
   const handleSuccess = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 4000);
+    toast.success(msg);
   };
 
   const users = data?.content || [];
@@ -80,14 +76,6 @@ export function AdminUsersView() {
           Quản lý Người dùng Hệ thống
         </h1>
       </div>
-
-      {/* Toast */}
-      {toastMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
 
       {/* Filter Bar */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-2xs flex flex-col md:flex-row gap-3 items-stretch md:items-center">
@@ -257,7 +245,7 @@ export function AdminUsersView() {
                       </td>
                       <td className="py-2 px-4 text-right">
                         <div className="inline-flex items-center gap-1">
-                          {u.status !== "ACTIVE" && (
+                          {u.status === "SUSPENDED" && (
                             <button
                               type="button"
                               onClick={() =>
@@ -289,7 +277,7 @@ export function AdminUsersView() {
                               <ShieldAlert className="w-4 h-4" />
                             </button>
                           )}
-                          {u.status !== "BANNED" && (
+                          {u.status !== "BANNED" && u.status !== "DELETED" && (
                             <button
                               type="button"
                               onClick={() =>

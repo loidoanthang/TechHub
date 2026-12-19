@@ -93,8 +93,12 @@ export function getAdminUserStatusMeta(status: string): AdminStatusMeta {
       return { label: "Hoạt động", dotClass: "bg-emerald-500" };
     case "SUSPENDED":
       return { label: "Tạm khóa", dotClass: "bg-amber-500" };
-    default:
+    case "BANNED":
       return { label: "Đã cấm", dotClass: "bg-rose-500" };
+    case "DELETED":
+      return { label: "Đã xóa", dotClass: "bg-slate-400" };
+    default:
+      return { label: status, dotClass: "bg-slate-400" };
   }
 }
 

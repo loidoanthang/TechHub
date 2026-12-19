@@ -122,14 +122,15 @@ export function ProductModerationDrawer({
   if (!productId) return null;
 
   const handleApprove = async () => {
+    if (!product || product.approvalStatus === "DRAFT") return;
     setActionError(null);
     try {
       await approvalMutation.mutateAsync({
         id: productId,
         data: { status: "APPROVED" },
       });
-      onActionSuccess?.(`Đã phê duyệt sản phẩm "${product?.name}" thành công!`);
-      onClose();
+      onActionSuccess?.(`Đã phê duyệt sản phẩm "${product.name}" thành công!`);
+      handleClose();
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
@@ -139,6 +140,7 @@ export function ProductModerationDrawer({
   };
 
   const handleRejectSubmit = async (values: RejectionReasonFormValues) => {
+    if (!product || product.approvalStatus === "DRAFT") return;
     setActionError(null);
     try {
       await approvalMutation.mutateAsync({
@@ -148,8 +150,8 @@ export function ProductModerationDrawer({
           rejectionReason: values.reason.trim(),
         },
       });
-      onActionSuccess?.(`Đã từ chối sản phẩm "${product?.name}".`);
-      onClose();
+      onActionSuccess?.(`Đã từ chối sản phẩm "${product.name}".`);
+      handleClose();
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
@@ -297,6 +299,8 @@ export function ProductModerationDrawer({
                         ? "Đã duyệt trước đó"
                         : product.approvalStatus === "PENDING_APPROVAL"
                         ? "Chờ duyệt"
+                        : product.approvalStatus === "DRAFT"
+                        ? "Bản nháp"
                         : "Bị từ chối"}
                     </span>
                   </>
@@ -427,8 +431,8 @@ export function ProductModerationDrawer({
                   <Layers className="w-4 h-4 text-[#0045cc]" />
                   Danh sách Phân loại & Giá bán ({product.variants.length})
                 </span>
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-xs border-collapse">
+                <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                  <table className="w-full min-w-[440px] text-left text-xs border-collapse">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                         <th className="py-2 px-3">Phân loại</th>
@@ -624,32 +628,38 @@ export function ProductModerationDrawer({
             </button>
 
             <div className="flex items-center gap-2">
-              {product.approvalStatus !== "REJECTED" && !showRejectBox && (
-                <button
-                  type="button"
-                  onClick={() => setShowRejectBox(true)}
-                  className="px-4 py-2 rounded-xl border border-rose-300 bg-white hover:bg-rose-50 text-rose-600 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <XCircle className="w-4 h-4" />
-                  <span>Từ chối</span>
-                </button>
-              )}
+              {product.approvalStatus !== "REJECTED" &&
+                product.approvalStatus !== "DRAFT" &&
+                !showRejectBox && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSuspendBox(false);
+                      setShowRejectBox(true);
+                    }}
+                    className="px-4 py-2 rounded-xl border border-rose-300 bg-white hover:bg-rose-50 text-rose-600 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    <span>Từ chối</span>
+                  </button>
+                )}
 
-              {product.approvalStatus !== "APPROVED" && (
-                <button
-                  type="button"
-                  onClick={handleApprove}
-                  disabled={approvalMutation.isPending}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
-                >
-                  {approvalMutation.isPending ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="w-4 h-4" />
-                  )}
-                  <span>Phê duyệt Lên sàn</span>
-                </button>
-              )}
+              {product.approvalStatus !== "APPROVED" &&
+                product.approvalStatus !== "DRAFT" && (
+                  <button
+                    type="button"
+                    onClick={handleApprove}
+                    disabled={approvalMutation.isPending}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    {approvalMutation.isPending ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4" />
+                    )}
+                    <span>Phê duyệt Lên sàn</span>
+                  </button>
+                )}
             </div>
           </div>
         )}

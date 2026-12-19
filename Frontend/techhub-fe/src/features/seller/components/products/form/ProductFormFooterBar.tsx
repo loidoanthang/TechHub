@@ -22,6 +22,7 @@ interface ProductFormFooterBarProps {
   onSubmitApproval: () => void;
   isEditMode?: boolean;
   isUploadingImages?: boolean;
+  isReadOnly?: boolean;
 }
 
 export function ProductFormFooterBar({
@@ -33,6 +34,7 @@ export function ProductFormFooterBar({
   onSubmitApproval,
   isEditMode = false,
   isUploadingImages = false,
+  isReadOnly = false,
 }: ProductFormFooterBarProps) {
   return (
     <div className="fixed bottom-0 right-0 left-0 lg:left-56 z-40 bg-white/95 backdrop-blur-md px-6 py-3 border-t border-slate-200 shadow-xl flex items-center justify-between transition-all">
@@ -72,7 +74,7 @@ export function ProductFormFooterBar({
         {/* Save as Draft Button */}
         <button
           type="button"
-          disabled={isSubmitting || isUploadingImages}
+          disabled={isReadOnly || isSubmitting || isUploadingImages}
           onClick={onSaveDraft}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-all disabled:opacity-50"
         >
@@ -90,7 +92,7 @@ export function ProductFormFooterBar({
         <div className="relative group/submit">
           <button
             type="button"
-            disabled={isSubmitting || isUploadingImages}
+            disabled={isReadOnly || isSubmitting || isUploadingImages}
             onClick={onSubmitApproval}
             className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#0045cc] hover:bg-[#0038a8] text-white text-xs font-semibold shadow-sm transition-all disabled:opacity-50 hover:shadow-md"
           >

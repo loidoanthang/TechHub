@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ProductThumbnail, ScrollableTabsWrapper } from "@/components/shared";
+import { Pagination } from "@/components/shared/Pagination";
 import {
   Search,
   Store,
@@ -49,10 +50,14 @@ export function OrdersListView() {
   const [activeTab, setActiveTab] = useState<OrderStatus | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedKeyword, setDebouncedKeyword] = useState("");
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
 
   const { data: pageData, isLoading, error, refetch } = useBuyerOrdersQuery({
     status: activeTab,
     keyword: debouncedKeyword || undefined,
+    page,
+    size: pageSize,
   });
 
   // Probe return outcomes for completed cards
@@ -109,6 +114,7 @@ export function OrdersListView() {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setDebouncedKeyword(searchQuery.trim());
+    setPage(0);
   };
 
   const handleConfirmReceipt = async (orderId: string) => {
@@ -164,6 +170,7 @@ export function OrdersListView() {
                 onClick={() => {
                   setSearchQuery("");
                   setDebouncedKeyword("");
+                  setPage(0);
                 }}
                 className="absolute right-20 top-1/2 -translate-y-1/2 p-1 rounded-full text-[#737688] hover:text-[#0b1c30] hover:bg-[#eff4ff] cursor-pointer"
               >
@@ -190,7 +197,10 @@ export function OrdersListView() {
           return (
             <button
               key={tab.label}
-              onClick={() => setActiveTab(tab.status)}
+              onClick={() => {
+                setActiveTab(tab.status);
+                setPage(0);
+              }}
               className={`px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 isActive
                   ? "bg-[#0045cc] text-white shadow-sm"
@@ -250,6 +260,7 @@ export function OrdersListView() {
             const isPendingPayment = order.status === "PENDING_PAYMENT";
             const canCancelOrRequest =
               order.status === "PENDING_PAYMENT" ||
+              order.status === "PENDING_CONFIRMATION" ||
               order.status === "CONFIRMED" ||
               order.status === "PREPARING";
 
@@ -479,6 +490,24 @@ export function OrdersListView() {
           })
         )}
       </div>
+
+      {pageData && pageData.totalElements > 0 && (
+        <div className="bg-white rounded-2xl border border-[#c3c5d9]/25 shadow-sm overflow-hidden">
+          <Pagination
+            page={page}
+            size={pageSize}
+            totalElements={pageData.totalElements}
+            totalPages={pageData.totalPages}
+            onPageChange={setPage}
+            onSizeChange={(newSize) => {
+              setPageSize(newSize);
+              setPage(0);
+            }}
+            sizeOptions={[5, 10, 20, 50]}
+            isLoading={isLoading}
+          />
+        </div>
+      )}
 
       {/* Cancel Order Modal */}
       {cancelTargetOrder && (

@@ -1,30 +1,34 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, XCircle, Loader2, ArrowRight } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { checkoutApi } from "../api/checkoutApi";
 import { PAYMENT_INFO_KEYS } from "@/features/account/hooks/usePaymentInfoQueries";
+import { CART_KEYS } from "@/features/cart/hooks/useCartQueries";
+import { ORDER_KEYS } from "@/features/orders/hooks/useOrderQueries";
+import { getApiErrorMessage } from "@/lib/api/error";
 
 interface CallbackResult {
   success: boolean;
   transactionNo?: string;
+  transactionId?: string | null;
   amount?: number;
   bankCode?: string;
+  orderNumber?: string | null;
   orderNumbers?: string[];
   message?: string;
+  isTokenLink?: boolean;
+  transactionType?: string;
 }
 
 function PaymentCallbackContent() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const isTokenLink =
-    searchParams.get("vnp_command") === "token_create" ||
-    searchParams.get("vnp_Command") === "token_create" ||
-    searchParams.get("vnp_txn_ref")?.startsWith("LINK_") ||
-    searchParams.get("vnp_TxnRef")?.startsWith("LINK_");
+  const isMountedRef = useRef(true);
+  const lastVerifiedQueryRef = useRef<string | null>(null);
 
   const [state, setState] = useState<{
     isLoading: boolean;
@@ -37,17 +41,27 @@ function PaymentCallbackContent() {
   });
 
   useEffect(() => {
-    let isMounted = true;
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const queryString = searchParams.toString();
+    if (lastVerifiedQueryRef.current === queryString) {
+      return;
+    }
+    lastVerifiedQueryRef.current = queryString;
 
     async function verifyPayment() {
-      const queryString = searchParams.toString();
       const hasSecureHash =
         searchParams.get("vnp_SecureHash") ||
         searchParams.get("vnp_secure_hash");
 
-      // If no query parameters are present, reject immediately (prevents direct unauthorized visit)
+      // Reject immediately if required VNPay signature parameters are absent
       if (!queryString || !hasSecureHash) {
-        if (isMounted) {
+        if (isMountedRef.current) {
           setState({
             isLoading: false,
             result: null,
@@ -65,55 +79,74 @@ function PaymentCallbackContent() {
 
         const res = await checkoutApi.processVNPayCallback(queryRecord);
 
-        if (isMounted) {
-          if (res.success && res.data?.success) {
-            if (isTokenLink) {
+        if (isMountedRef.current) {
+          const verifiedData = res.data as CallbackResult | undefined;
+          if (res.success && verifiedData?.success) {
+            const verifiedIsTokenLink = Boolean(
+              verifiedData.isTokenLink ?? verifiedData.transactionType === "TOKEN_LINK"
+            );
+            if (verifiedIsTokenLink) {
               queryClient.invalidateQueries({ queryKey: PAYMENT_INFO_KEYS.all });
+            } else {
+              queryClient.invalidateQueries({ queryKey: CART_KEYS.cart });
+              queryClient.invalidateQueries({ queryKey: CART_KEYS.count });
+              queryClient.invalidateQueries({ queryKey: CART_KEYS.recent });
+              queryClient.invalidateQueries({ queryKey: ORDER_KEYS.all });
             }
             setState({
               isLoading: false,
-              result: res.data,
+              result: {
+                ...verifiedData,
+                isTokenLink: verifiedIsTokenLink,
+              },
               errorMessage: null,
             });
           } else {
             setState({
               isLoading: false,
-              result: null,
-              errorMessage: res.message || res.data?.message || "Payment verification failed. Checksum or transaction invalid.",
+              result: verifiedData ?? null,
+              errorMessage:
+                res.message ||
+                verifiedData?.message ||
+                "Payment verification failed. Checksum or transaction invalid.",
             });
           }
         }
       } catch (err: unknown) {
-        if (isMounted) {
-          const errObj = err as { response?: { data?: { message?: string } }; message?: string };
+        if (isMountedRef.current) {
           setState({
             isLoading: false,
             result: null,
-            errorMessage:
-              errObj?.response?.data?.message ||
-              errObj?.message ||
-              "Unable to verify payment with server. Please check your network or try again.",
+            errorMessage: getApiErrorMessage(
+              err,
+              "Unable to verify payment with server. Please check your network or try again."
+            ),
           });
         }
       }
     }
 
     verifyPayment();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [searchParams]);
+  }, [searchParams, queryClient]);
 
   const { isLoading, result, errorMessage } = state;
-  const isSuccess = !isLoading && result?.success;
+  const isSuccess = !isLoading && Boolean(result?.success);
+  const isTokenLink = Boolean(
+    result?.isTokenLink ?? result?.transactionType === "TOKEN_LINK"
+  );
 
   // Only display verified transaction data from backend response
   const formattedAmount = result?.amount
     ? new Intl.NumberFormat("vi-VN").format(result.amount) + "₫"
     : "---";
 
-  const transactionNo = result?.transactionNo || "---";
+  const transactionNo = result?.transactionNo || result?.transactionId || "---";
+  const orderNumbers =
+    result?.orderNumbers && result.orderNumbers.length > 0
+      ? result.orderNumbers
+      : result?.orderNumber
+      ? [result.orderNumber]
+      : [];
 
   return (
     <div className="w-full bg-[#f8f9ff] min-h-[calc(100vh-160px)] py-16 flex items-center justify-center">
@@ -124,7 +157,7 @@ function PaymentCallbackContent() {
               <Loader2 className="w-8 h-8 animate-spin" />
             </div>
             <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#0b1c30] tracking-tight">
-              {isTokenLink ? "Đang xác thực liên kết thẻ..." : "Đang xác thực thanh toán..."}
+              Đang xác thực giao dịch...
             </h1>
             <p className="text-sm text-[#434656] leading-relaxed">
               Vui lòng chờ trong khi hệ thống kiểm tra trạng thái giao dịch và chữ ký bảo mật với cổng VNPay.
@@ -182,10 +215,10 @@ function PaymentCallbackContent() {
                 <span className="font-semibold text-[#0b1c30] text-right">{result.bankCode}</span>
               </div>
             )}
-            {!isTokenLink && result?.orderNumbers && result.orderNumbers.length > 0 && (
+            {!isTokenLink && orderNumbers.length > 0 && (
               <div className="flex justify-between gap-2">
                 <span className="text-[#737688] shrink-0">Mã đơn hàng:</span>
-                <span className="font-mono text-[#0b1c30] text-right break-all">{result.orderNumbers.join(", ")}</span>
+                <span className="font-mono text-[#0b1c30] text-right break-all">{orderNumbers.join(", ")}</span>
               </div>
             )}
           </div>

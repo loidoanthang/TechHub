@@ -15,6 +15,7 @@ import {
   useSubmitProductApprovalMutation,
   useDeleteProductVariantMutation,
 } from "@/features/seller/hooks/useSellerProducts";
+import { useSellerShopQuery } from "@/features/seller/hooks/useSellerQueries";
 import { sellerProductApi } from "@/features/seller/api/sellerProductApi";
 import type { CategorySummaryResponse } from "@/types/category";
 import type {
@@ -52,7 +53,7 @@ interface ProductFormViewProps {
  * - isBaseInfoChanged: Đổi Tên, Danh mục, Thương hiệu, Mô tả, Ảnh, Thuộc tính động, hoặc SKU/Tên biến thể
  * - isOperationalChanged: Chỉ đổi Giá bán hoặc Tồn kho của các biến thể
  */
-function detectProductChanges(
+export function detectProductChanges(
   oldProduct: ProductDetailResponse,
   newName: string,
   newCategoryId: string,
@@ -150,6 +151,8 @@ function detectProductChanges(
 export function ProductFormView({ productId }: ProductFormViewProps = {}) {
   const router = useRouter();
   const isEditMode = Boolean(productId);
+  const { data: shop } = useSellerShopQuery();
+  const isSuspended = shop?.status === "SUSPENDED";
 
   // Queries
   const { data: rawCategories = [], isLoading: isLoadingCategories } = useSellerCategoriesQuery();
@@ -208,7 +211,7 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
   const [variantsBatchToDelete, setVariantsBatchToDelete] = useState<{
     variants: CreateProductVariantRequest[];
     label: string;
-    onAfterDelete: () => void;
+    onAfterDelete: (deletedIds?: string[]) => void;
   } | null>(null);
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
 
@@ -216,6 +219,7 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
     variantIndex: number,
     variant: CreateProductVariantRequest
   ) => {
+    if (isSuspended) return;
     const currentVariants = watchedVariants;
     if (currentVariants.length <= 1) return;
 
@@ -242,7 +246,7 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
           await deleteVariantMutation.mutateAsync({ productId, variantId });
         }
         toast.success(`Đã xóa ${idsToDelete.length} phân loại thành công`);
-        variantsBatchToDelete.onAfterDelete();
+        variantsBatchToDelete.onAfterDelete(idsToDelete);
         setVariantsBatchToDelete(null);
       } catch (err) {
         console.error("Batch delete variants failed:", err);
@@ -260,7 +264,9 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
     try {
       await deleteVariantMutation.mutateAsync({ productId, variantId: targetVariantId });
       toast.success(`Đã xóa biến thể "${variant.variantName || variant.sku}" thành công`);
-      const nextVariants = watchedVariants.filter((_, idx) => idx !== index);
+      const nextVariants = watchedVariants.filter((v, idx) =>
+        v.id ? v.id !== targetVariantId : idx !== index
+      );
       setValue("variants", nextVariants, { shouldValidate: true, shouldDirty: true });
       setVariantToDelete(null);
     } catch (err) {
@@ -272,8 +278,9 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
   const handleRequestBatchDeleteServerVariants = (
     targets: CreateProductVariantRequest[],
     label: string,
-    onAfterDelete: () => void
+    onAfterDelete: (deletedIds?: string[]) => void
   ) => {
+    if (isSuspended) return;
     if (!productId || targets.length === 0) {
       onAfterDelete();
       return;
@@ -286,9 +293,11 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
   };
   const watchedAttributes = watch("attributes");
 
-  // Pre-fill form when productDetail is loaded in edit mode
+  // Pre-fill form once per productDetail load so variant deletion invalidations do not wipe unsaved edits
+  const initializedProductIdRef = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (productDetail && isEditMode) {
+    if (productDetail && isEditMode && initializedProductIdRef.current !== productDetail.id) {
+      initializedProductIdRef.current = productDetail.id;
       reset({
         name: productDetail.name,
         categoryId: productDetail.categoryId,
@@ -496,10 +505,10 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
         cleanVariants
       );
 
-      // Warn seller before resetting approval when changing category on an APPROVED product
+      // Warn seller before resetting approval on any BR-08 content change for an APPROVED product
       if (
         productDetail.approvalStatus === "APPROVED" &&
-        changes.categoryChanged &&
+        changes.isBaseInfoChanged &&
         !skipApprovalWarning
       ) {
         setPendingSubmission({ data, action });
@@ -569,9 +578,9 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
         } else if (
           action === "SUBMIT" &&
           productDetail.approvalStatus === "APPROVED" &&
-          changes.categoryChanged
+          changes.isBaseInfoChanged
         ) {
-          // Backend resets APPROVED -> PENDING_APPROVAL when category changes
+          // Backend resets APPROVED -> PENDING_APPROVAL when content changes
           setSubmittedProductName(data.name);
           setIsSubmittedModalOpen(true);
         } else {
@@ -584,10 +593,12 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
         }
       } catch (err: unknown) {
         console.error("Update product failed:", err);
-        const msg =
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Đã có lỗi xảy ra khi cập nhật sản phẩm. Vui lòng thử lại.";
+        const msg = getApiErrorMessage(
+          err,
+          "Đã có lỗi xảy ra khi cập nhật sản phẩm. Vui lòng thử lại."
+        );
         setGlobalError(msg);
+        toast.error(msg);
         window.scrollTo({ top: 0, behavior: "smooth" });
       } finally {
         setIsSubmitting(false);
@@ -636,10 +647,12 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
       }
     } catch (err: unknown) {
       console.error("Create product failed:", err);
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        "Đã có lỗi xảy ra khi tạo sản phẩm. Vui lòng kiểm tra lại dữ liệu và thử lại.";
+      const msg = getApiErrorMessage(
+        err,
+        "Đã có lỗi xảy ra khi tạo sản phẩm. Vui lòng kiểm tra lại dữ liệu và thử lại."
+      );
       setGlobalError(msg);
+      toast.error(msg);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setIsSubmitting(false);
@@ -648,6 +661,7 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
   };
 
   const handleTriggerSubmit = (action: "DRAFT" | "SUBMIT") => {
+    if (isSuspended) return;
     handleSubmit(
       (data) => onValidSubmit(data, action),
       () => {
@@ -749,8 +763,29 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
         </div>
       )}
 
+      {/* Suspended Read-Only Notice */}
+      {isSuspended && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-center gap-3 font-medium">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>
+            Gian hàng đang bị đình chỉ. Bạn chỉ có thể xem thông tin sản phẩm ở chế độ chỉ đọc; mọi thao tác lưu hoặc gửi duyệt đều bị khóa.
+          </span>
+        </div>
+      )}
+
+      {/* Global Error Banner */}
+      {globalError && (
+        <div
+          role="alert"
+          className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-center gap-3 font-medium shadow-2xs"
+        >
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{globalError}</span>
+        </div>
+      )}
+
       {/* Main 4 Form Cards */}
-      <div className="flex flex-col gap-6">
+      <fieldset disabled={isSuspended} className="flex flex-col gap-6 disabled:opacity-80">
         {/* Card 1: Basic Information */}
         <ProductBasicInfoCard
           name={watchedName}
@@ -806,7 +841,7 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
           onRequestBatchDeleteVariants={handleRequestBatchDeleteServerVariants}
           isDeletingVariant={deleteVariantMutation.isPending || isBatchDeleting}
         />
-      </div>
+      </fieldset>
 
       {/* Sticky Bottom Footer Bar */}
       <ProductFormFooterBar
@@ -818,6 +853,7 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
         onSaveDraft={() => handleTriggerSubmit("DRAFT")}
         onSubmitApproval={() => handleTriggerSubmit("SUBMIT")}
         isEditMode={isEditMode}
+        isReadOnly={isSuspended}
       />
 
       {/* Success Modal */}

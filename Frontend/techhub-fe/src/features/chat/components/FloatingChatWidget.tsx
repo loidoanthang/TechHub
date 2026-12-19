@@ -17,7 +17,7 @@ import {
   useMessageHistoryQuery,
 } from "../hooks/useChatQueries";
 import { useChatRetrier, useChatSender } from "../hooks/useChatSend";
-import { stompChat } from "../services/stompClient";
+import { useChatConnectionState } from "../hooks/useChatWebSocket";
 import type { ConversationResponse, MessageResponse } from "../types/chat";
 import { ChatMessageList } from "./ChatMessageList";
 import { ChatInputBar } from "./ChatInputBar";
@@ -224,7 +224,7 @@ function ConversationListPane({
                   deleteMutation.mutate(conversation.id);
                 }
               }}
-              className="shrink-0 rounded-full p-1.5 text-slate-300 opacity-0 transition hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
+              className="shrink-0 rounded-full p-1.5 text-slate-400 opacity-100 transition hover:bg-red-50 hover:text-red-500 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -255,6 +255,8 @@ function ChatThreadPane({
   } = useChat();
 
   const [isSendingProduct, setIsSendingProduct] = useState(false);
+  const connectionState = useChatConnectionState();
+  const isConnected = connectionState === "connected";
   const sendMessage = useChatSender();
   const retryMessage = useChatRetrier();
 
@@ -313,7 +315,7 @@ function ChatThreadPane({
             {conversation?.opponentName ?? "Đang trò chuyện"}
           </p>
           <p className="text-[11px] text-white/70">
-            {stompChat.isConnected() ? "Đang hoạt động" : "Mất kết nối..."}
+            {isConnected ? "Đang hoạt động" : "Mất kết nối..."}
           </p>
         </div>
         <button

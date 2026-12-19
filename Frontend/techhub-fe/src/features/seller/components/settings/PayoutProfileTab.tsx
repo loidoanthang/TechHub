@@ -24,6 +24,7 @@ import {
   type PayoutProfileFormValues,
 } from "../../schemas/settingsSchema";
 import {
+  useSellerShopQuery,
   useSellerProfileQuery,
   useUpdateSellerProfileMutation,
 } from "../../hooks/useSellerQueries";
@@ -50,6 +51,8 @@ const VIETNAM_BANKS = [
 ];
 
 export function PayoutProfileTab() {
+  const { data: shop } = useSellerShopQuery();
+  const isSuspended = shop?.status === "SUSPENDED";
   const { data: profile, isLoading, isError, refetch } = useSellerProfileQuery();
   const updateProfileMutation = useUpdateSellerProfileMutation();
 
@@ -84,6 +87,7 @@ export function PayoutProfileTab() {
   const watchedSellerName = watch("sellerName");
 
   const onSubmit = async (values: PayoutProfileFormValues) => {
+    if (isSuspended) return;
     try {
       await updateProfileMutation.mutateAsync({
         sellerName: values.sellerName.trim(),
@@ -206,6 +210,13 @@ export function PayoutProfileTab() {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
+          {isSuspended && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>Gian hàng đang bị đình chỉ. Bạn chỉ có thể xem thông tin ngân hàng ở chế độ chỉ đọc.</span>
+            </div>
+          )}
+          <fieldset disabled={isSuspended} className="flex flex-col gap-5 disabled:opacity-75">
           {/* Tên định danh người bán (sellerName slug) */}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
@@ -325,7 +336,7 @@ export function PayoutProfileTab() {
             </span>
             <button
               type="submit"
-              disabled={updateProfileMutation.isPending || !isDirty}
+              disabled={isSuspended || updateProfileMutation.isPending || !isDirty}
               className="h-10 px-5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2"
             >
               {updateProfileMutation.isPending && (
@@ -334,6 +345,7 @@ export function PayoutProfileTab() {
               <span>Lưu thông tin ngân hàng</span>
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
 

@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/constants";
-import { getAccessToken } from "@/lib/api/token";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import type { ApiResponse } from "@/types/api";
 import type {
   FollowShopResponse,
@@ -36,7 +36,7 @@ export const SHOP_FOLLOWING_KEYS = {
 };
 
 export function useFollowedShopsQuery(page: number = 0, size: number = 10) {
-  const token = typeof window !== "undefined" ? getAccessToken() : null;
+  const { isAuthenticated } = useAuth();
 
   return useQuery({
     queryKey: SHOP_FOLLOWING_KEYS.list(page, size),
@@ -44,17 +44,14 @@ export function useFollowedShopsQuery(page: number = 0, size: number = 10) {
       const res = await shopFollowingApi.getFollowedShops(page, size);
       return res.data;
     },
-    enabled: !!token,
+    enabled: isAuthenticated,
     staleTime: 30 * 1000,
   });
 }
 
-/**
- * Hook query tập hợp tất cả sellerName/shopId mà Buyer đang follow
- * để hiển thị trạng thái nút "Đang theo dõi" trên Shop Banner hoặc thẻ sản phẩm.
- */
+// Fetch all followed shop slugs to render follow button state on shop banners and cards
 export function useFollowedShopSlugsQuery() {
-  const token = typeof window !== "undefined" ? getAccessToken() : null;
+  const { isAuthenticated } = useAuth();
 
   return useQuery({
     queryKey: SHOP_FOLLOWING_KEYS.followedIds,
@@ -71,7 +68,7 @@ export function useFollowedShopSlugsQuery() {
         items,
       };
     },
-    enabled: !!token,
+    enabled: isAuthenticated,
     staleTime: 60 * 1000,
   });
 }
@@ -86,12 +83,15 @@ export function useFollowShopMutation() {
       queryClient.invalidateQueries({ queryKey: ["shop", sellerName] });
       toast.success(res?.message || `Đã theo dõi gian hàng`);
     },
-    onError: (err: any) => {
-      const errorCode = err?.response?.data?.metadata?.errorCode;
+    onError: (err: unknown) => {
+      const errObj = err as {
+        response?: { data?: { message?: string; metadata?: { errorCode?: string } } };
+      };
+      const errorCode = errObj?.response?.data?.metadata?.errorCode;
       if (errorCode === "CANNOT_FOLLOW_OWN_SHOP") {
         toast.error("Bạn không thể tự theo dõi gian hàng của chính mình (BR-23)");
       } else {
-        toast.error(err?.response?.data?.message || "Không thể theo dõi gian hàng");
+        toast.error(errObj?.response?.data?.message || "Không thể theo dõi gian hàng");
       }
     },
   });
@@ -107,8 +107,9 @@ export function useUnfollowShopMutation() {
       queryClient.invalidateQueries({ queryKey: ["shop", sellerName] });
       toast.success("Đã bỏ theo dõi gian hàng");
     },
-    onError: (err: any) => {
-      toast.error(err?.response?.data?.message || "Không thể bỏ theo dõi gian hàng");
+    onError: (err: unknown) => {
+      const errObj = err as { response?: { data?: { message?: string } } };
+      toast.error(errObj?.response?.data?.message || "Không thể bỏ theo dõi gian hàng");
     },
   });
 }
