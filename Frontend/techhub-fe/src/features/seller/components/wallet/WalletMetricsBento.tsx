@@ -16,6 +16,7 @@ interface WalletMetricsBentoProps {
   pendingPayoutAmount: number;
   netRevenue: number;
   isBankIncomplete: boolean;
+  isSuspended?: boolean;
   onOpenWithdrawModal: () => void;
   isLoading?: boolean;
 }
@@ -25,11 +26,12 @@ export function WalletMetricsBento({
   pendingPayoutAmount,
   netRevenue,
   isBankIncomplete,
+  isSuspended = false,
   onOpenWithdrawModal,
   isLoading = false,
 }: WalletMetricsBentoProps) {
   const canWithdraw =
-    walletBalance >= WALLET_LIMITS.MIN_WITHDRAWAL && !isBankIncomplete;
+    !isSuspended && walletBalance >= WALLET_LIMITS.MIN_WITHDRAWAL && !isBankIncomplete;
 
   if (isLoading) {
     return (
@@ -84,7 +86,9 @@ export function WalletMetricsBento({
             onClick={onOpenWithdrawModal}
             disabled={!canWithdraw}
             title={
-              !canWithdraw
+              isSuspended
+                ? "Gian hàng đang bị đình chỉ, không thể tạo lệnh rút tiền"
+                : !canWithdraw
                 ? isBankIncomplete
                   ? "Cần liên kết ngân hàng để rút tiền"
                   : `Cần tối thiểu ${formatPrice(WALLET_LIMITS.MIN_WITHDRAWAL)} để rút`

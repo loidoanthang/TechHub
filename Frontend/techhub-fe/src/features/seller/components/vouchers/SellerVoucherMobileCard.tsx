@@ -17,6 +17,7 @@ interface SellerVoucherMobileCardProps {
   onEdit: (voucher: ShopVoucherResponse) => void;
   onDelete: (voucher: ShopVoucherResponse) => void;
   onEndVoucher: (voucher: ShopVoucherResponse) => void;
+  isReadOnly?: boolean;
 }
 
 export function SellerVoucherMobileCard({
@@ -24,6 +25,7 @@ export function SellerVoucherMobileCard({
   onEdit,
   onDelete,
   onEndVoucher,
+  isReadOnly = false,
 }: SellerVoucherMobileCardProps) {
   const [copied, setCopied] = useState(false);
 
@@ -129,9 +131,10 @@ export function SellerVoucherMobileCard({
         <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100">
           <button
             type="button"
+            disabled={isReadOnly}
             onClick={() => onEdit(voucher)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:text-[#0045cc] hover:bg-blue-50 transition-colors"
-            title="Chỉnh sửa voucher"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:text-[#0045cc] hover:bg-blue-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            title={isReadOnly ? "Gian hàng đang bị đình chỉ" : "Chỉnh sửa voucher"}
           >
             <Edit className="w-3.5 h-3.5" />
             <span>Sửa</span>
@@ -139,9 +142,10 @@ export function SellerVoucherMobileCard({
           {voucher.status === "ONGOING" && (
             <button
               type="button"
+              disabled={isReadOnly}
               onClick={() => onEndVoucher(voucher)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition-colors"
-              title="Kết thúc ngay"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              title={isReadOnly ? "Gian hàng đang bị đình chỉ" : "Kết thúc ngay"}
             >
               <StopCircle className="w-3.5 h-3.5" />
               <span>Kết thúc</span>
@@ -150,9 +154,10 @@ export function SellerVoucherMobileCard({
           {voucher.status === "UPCOMING" && (
             <button
               type="button"
+              disabled={isReadOnly}
               onClick={() => onDelete(voucher)}
-              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-              title="Xóa voucher"
+              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              title={isReadOnly ? "Gian hàng đang bị đình chỉ" : "Xóa voucher"}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>

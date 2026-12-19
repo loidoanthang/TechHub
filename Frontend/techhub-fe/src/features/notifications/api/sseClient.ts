@@ -17,6 +17,24 @@ export interface SSEConnection {
 const BACKOFF_DELAYS = [1000, 2000, 5000, 10000];
 const SUSPEND_DELAY_MS = 15 * 60 * 1000; // 15 minutes
 
+function isValidNotificationPayload(
+  raw: unknown
+): raw is Record<string, unknown> {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return false;
+  }
+  const obj = raw as Record<string, unknown>;
+  return (
+    typeof obj.id === "string" &&
+    obj.id.length > 0 &&
+    typeof obj.type === "string" &&
+    obj.type.length > 0 &&
+    typeof obj.title === "string" &&
+    typeof obj.content === "string" &&
+    typeof obj.createdAt === "string"
+  );
+}
+
 export function createNotificationStream(callbacks: SSECallbacks): SSEConnection {
   let isStopped = false;
   let isSuspendedByVisibility = false;
@@ -50,19 +68,30 @@ export function createNotificationStream(callbacks: SSECallbacks): SSEConnection
     cleanupTimers();
     if (isStopped || isSuspendedByVisibility) return;
 
+    if (abortController) {
+      abortController.abort();
+      abortController = null;
+    }
+
     let token = getAccessToken();
     if (!token) {
       try {
         token = await refreshAuthTokens();
-      } catch {
+      } catch (err) {
+        callbacks.onError?.(err);
+        scheduleReconnect();
         return;
       }
       if (!token) {
+        scheduleReconnect();
         return;
       }
     }
 
-    abortController = new AbortController();
+    if (isStopped || isSuspendedByVisibility) return;
+
+    const controller = new AbortController();
+    abortController = controller;
 
     try {
       const streamUrl = `${API_BASE_URL}${API_ENDPOINTS.NOTIFICATIONS.STREAM}`;
@@ -73,7 +102,7 @@ export function createNotificationStream(callbacks: SSECallbacks): SSEConnection
           Accept: "text/event-stream",
           "Cache-Control": "no-cache",
         },
-        signal: abortController.signal,
+        signal: controller.signal,
       });
 
       if (!response.ok) {
@@ -84,9 +113,13 @@ export function createNotificationStream(callbacks: SSECallbacks): SSEConnection
               scheduleReconnect(true);
               return;
             }
-          } catch {
+          } catch (err) {
+            callbacks.onError?.(err);
+            scheduleReconnect();
             return;
           }
+          scheduleReconnect();
+          return;
         }
         throw new Error(`SSE stream failed with status ${response.status}`);
       }
@@ -105,49 +138,66 @@ export function createNotificationStream(callbacks: SSECallbacks): SSEConnection
       let currentEvent = "";
       let currentData = "";
 
-      while (!isStopped && !isSuspendedByVisibility) {
-        const { value, done } = await reader.read();
-        if (done) break;
+      try {
+        while (!isStopped && !isSuspendedByVisibility) {
+          const { value, done } = await reader.read();
+          if (done) break;
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        // Keep the last partial line in buffer
-        buffer = lines.pop() || "";
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          // Keep the last partial line in buffer
+          buffer = lines.pop() || "";
 
-        for (const line of lines) {
-          const trimmed = line.trim();
+          for (const line of lines) {
+            const trimmed = line.trim();
 
-          // Empty line marks the end of an SSE message
-          if (trimmed === "") {
-            if (currentEvent === "NOTIFICATION" && currentData) {
-              try {
-                const raw = JSON.parse(currentData) as Record<string, unknown>;
-                const parsed = normalizeNotification(raw);
-                callbacks.onNotification(parsed);
-              } catch (e) {
-                console.warn("[SSE] Failed to parse notification data", e, currentData);
+            // Empty line marks the end of an SSE message
+            if (trimmed === "") {
+              if (currentEvent === "NOTIFICATION" && currentData) {
+                try {
+                  const raw: unknown = JSON.parse(currentData);
+                  if (!isValidNotificationPayload(raw)) {
+                    console.warn(
+                      "[SSE] Ignoring malformed notification payload",
+                      raw
+                    );
+                  } else {
+                    const parsed = normalizeNotification(raw);
+                    callbacks.onNotification(parsed);
+                  }
+                } catch (e) {
+                  console.warn(
+                    "[SSE] Failed to parse notification data",
+                    e,
+                    currentData
+                  );
+                }
+              } else if (currentEvent === "CONNECT") {
+                callbacks.onConnect?.();
               }
-            } else if (currentEvent === "CONNECT") {
-              callbacks.onConnect?.();
+
+              currentEvent = "";
+              currentData = "";
+              continue;
             }
 
-            currentEvent = "";
-            currentData = "";
-            continue;
-          }
+            // Heartbeat comment
+            if (trimmed.startsWith(":")) {
+              continue;
+            }
 
-          // Heartbeat comment
-          if (trimmed.startsWith(":")) {
-            continue;
-          }
-
-          if (trimmed.startsWith("event:")) {
-            currentEvent = trimmed.slice(6).trim();
-          } else if (trimmed.startsWith("data:")) {
-            const dataPart = trimmed.slice(5).trim();
-            currentData = currentData ? `${currentData}\n${dataPart}` : dataPart;
+            if (trimmed.startsWith("event:")) {
+              currentEvent = trimmed.slice(6).trim();
+            } else if (trimmed.startsWith("data:")) {
+              const dataPart = trimmed.slice(5).trim();
+              currentData = currentData
+                ? `${currentData}\n${dataPart}`
+                : dataPart;
+            }
           }
         }
+      } finally {
+        await reader.cancel().catch(() => {});
       }
 
       // If stream ended normally and not explicitly stopped/suspended -> reconnect
@@ -156,6 +206,7 @@ export function createNotificationStream(callbacks: SSECallbacks): SSEConnection
       if (
         isStopped ||
         isSuspendedByVisibility ||
+        controller.signal.aborted ||
         (err instanceof DOMException && err.name === "AbortError")
       ) {
         return;

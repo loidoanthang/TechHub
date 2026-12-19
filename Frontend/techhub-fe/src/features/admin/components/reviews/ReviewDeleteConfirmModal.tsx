@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { AlertTriangle, Loader2, ShieldAlert, X } from "lucide-react";
 import type { AdminReviewResponse } from "@/types/review";
 import { useDeleteReviewMutation } from "../../hooks/useAdminModeration";
-import { SelectDropdown } from "@/components/shared/SelectDropdown";
 
 interface ReviewDeleteConfirmModalProps {
   isOpen: boolean;
@@ -13,23 +12,12 @@ interface ReviewDeleteConfirmModalProps {
   onSuccess?: () => void;
 }
 
-const VIOLATION_REASONS = [
-  { value: "SPAM", label: "Spam / Đánh giá ảo / Nội dung vô nghĩa" },
-  { value: "TOXIC_LANGUAGE", label: "Ngôn từ thô tục, xúc phạm, kích động bạo lực" },
-  { value: "MISINFORMATION", label: "Thông tin sai lệch sự thật, vu khống gian hàng" },
-  { value: "EXTERNAL_ADS", label: "Quảng cáo, chứa link độc hại / cờ bạc lừa đảo" },
-  { value: "OTHER", label: "Vi phạm tiêu chuẩn cộng đồng khác" },
-];
-
 export function ReviewDeleteConfirmModal({
   isOpen,
   review,
   onClose,
   onSuccess,
 }: ReviewDeleteConfirmModalProps) {
-  const [selectedReason, setSelectedReason] = useState(VIOLATION_REASONS[0].value);
-  const [adminNote, setAdminNote] = useState("");
-
   const deleteMutation = useDeleteReviewMutation();
 
   if (!isOpen || !review) return null;
@@ -118,36 +106,6 @@ export function ReviewDeleteConfirmModal({
             <p className="text-xs text-slate-500 truncate">
               Sản phẩm: <span className="font-medium text-slate-700">{review.productName}</span>
             </p>
-          </div>
-
-          {/* Reason Selection */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">
-              Lý do gỡ bỏ đánh giá <span className="text-rose-500">*</span>
-            </label>
-            <SelectDropdown
-              value={selectedReason}
-              onChange={setSelectedReason}
-              disabled={isPending}
-              ariaLabel="Lý do gỡ bỏ đánh giá"
-              buttonClassName="h-10 px-3.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-              options={VIOLATION_REASONS}
-            />
-          </div>
-
-          {/* Admin Note */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">
-              Ghi chú kiểm duyệt nội bộ (Tùy chọn)
-            </label>
-            <textarea
-              value={adminNote}
-              onChange={(e) => setAdminNote(e.target.value)}
-              disabled={isPending}
-              placeholder="Nhập ghi chú hoặc biên bản kiểm duyệt nếu cần..."
-              rows={2}
-              className="w-full text-sm px-3.5 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 resize-none"
-            />
           </div>
         </div>
 

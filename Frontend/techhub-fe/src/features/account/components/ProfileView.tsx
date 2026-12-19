@@ -80,7 +80,7 @@ export function ProfileView() {
 
   const onSubmit = async (values: ProfileFormValues) => {
     try {
-      const sanitizedPhone = values.phone.replace(/[\s\-\(\)\.]/g, "");
+      const sanitizedPhone = (values.phone ?? "").replace(/[\s\-\(\)\.]/g, "");
       const res = await updateProfileMutation.mutateAsync({
         firstName: values.firstName.trim(),
         lastName: values.lastName.trim(),

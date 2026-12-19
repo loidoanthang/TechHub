@@ -25,6 +25,7 @@ import { useAdminDialogA11y } from "../../hooks/useAdminDialogA11y";
 import { AdminPolicyMobileCard } from "./AdminPolicyMobileCard";
 import { ScrollableTabsWrapper } from "@/components/shared/ScrollableTabsWrapper";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
+import { toast } from "@/lib/toast";
 import {
   policyUpdateSchema,
   broadcastSchema,
@@ -41,8 +42,6 @@ type SettingsTab = "POLICIES" | "BROADCAST" | "SHIPPING_SIM";
 
 export function AdminSettingsView() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("POLICIES");
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Policies
   const policiesQuery = useAdminPoliciesQuery();
@@ -81,9 +80,7 @@ export function AdminSettingsView() {
   );
 
   const showToast = (msg: string) => {
-    setErrorMsg(null);
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 4000);
+    toast.success(msg);
   };
 
   const openEditPolicy = (policy: PlatformPolicyResponse) => {
@@ -108,7 +105,7 @@ export function AdminSettingsView() {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Cập nhật chính sách thất bại.";
-      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -135,7 +132,7 @@ export function AdminSettingsView() {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Gửi thông báo toàn sàn thất bại.";
-      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -152,7 +149,7 @@ export function AdminSettingsView() {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Chạy giả lập thất bại.";
-      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -164,20 +161,6 @@ export function AdminSettingsView() {
           Chính sách Sàn & Công cụ Vận hành
         </h1>
       </div>
-
-      {/* Feedbacks */}
-      {toastMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-      {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
 
       {/* Tabs */}
       <ScrollableTabsWrapper>

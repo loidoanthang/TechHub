@@ -48,7 +48,7 @@ function formatCurrency(amount: number): string {
 
 export function CartView() {
   const router = useRouter();
-  const { items, updateQuantity, removeItem, isLoading, refetchCart } = useCart();
+  const { items, rawCart, updateQuantity, removeItem, isLoading, refetchCart } = useCart();
   const previewMutation = usePreviewCartMutation();
   const deleteManyMutation = useDeleteCartItemsMutation();
 
@@ -147,30 +147,51 @@ export function CartView() {
     [selectedShopVouchers]
   );
 
+  const pausedShopIds = useMemo(() => {
+    const set = new Set<string>();
+    rawCart?.shops?.forEach((shop) => {
+      if (shop.isShopPaused || shop.shopStatus === "PAUSED") {
+        set.add(shop.shopId);
+      }
+    });
+    return set;
+  }, [rawCart]);
+
+  const isItemSelectable = useMemo(
+    () => (item: CartItem) => {
+      const isShopPaused = Boolean(item.storeId && pausedShopIds.has(item.storeId));
+      const isOverStock =
+        item.stockQuantity !== undefined && item.quantity > item.stockQuantity;
+      return (
+        !item.isOutOfStock &&
+        item.isAvailable !== false &&
+        !isShopPaused &&
+        !isOverStock
+      );
+    },
+    [pausedShopIds]
+  );
+
   // Initialize selection from sessionStorage or default to all available items
   useEffect(() => {
     if (hasInitialized || items.length === 0) return;
     const savedIds = loadSelectedCartItemIds();
     const availableIds = new Set(
-      items
-        .filter((item) => !item.isOutOfStock && item.isAvailable !== false)
-        .map((item) => item.id)
+      items.filter(isItemSelectable).map((item) => item.id)
     );
     const validSaved = savedIds.filter((id) => availableIds.has(id));
     setSelectedIds(validSaved);
     setHasInitialized(true);
-  }, [items, hasInitialized]);
+  }, [items, hasInitialized, isItemSelectable]);
 
-  // Sync selection when items are removed from cart
+  // Sync selection when items are removed from cart or become unavailable
   useEffect(() => {
     if (!hasInitialized) return;
     const currentAvailableIds = new Set(
-      items
-        .filter((item) => !item.isOutOfStock && item.isAvailable !== false)
-        .map((item) => item.id)
+      items.filter(isItemSelectable).map((item) => item.id)
     );
     setSelectedIds((prev) => prev.filter((id) => currentAvailableIds.has(id)));
-  }, [items, hasInitialized]);
+  }, [items, hasInitialized, isItemSelectable]);
 
   // Fetch cart preview whenever selection or quantities change
   useEffect(() => {
@@ -236,8 +257,8 @@ export function CartView() {
   ]);
 
   const availableItems = useMemo(
-    () => items.filter((item) => !item.isOutOfStock && item.isAvailable !== false),
-    [items]
+    () => items.filter(isItemSelectable),
+    [items, isItemSelectable]
   );
 
   const isAllSelected =
@@ -246,17 +267,25 @@ export function CartView() {
 
   // Group cart items by shop
   const shopGroups = useMemo(() => {
-    const map = new Map<string, { shopId: string; shopName: string; items: CartItem[] }>();
+    const map = new Map<
+      string,
+      { shopId: string; shopName: string; isShopPaused: boolean; items: CartItem[] }
+    >();
     for (const item of items) {
       const shopId = item.storeId || "default-shop";
       const shopName = item.storeName || "Gian hàng TechHub";
       if (!map.has(shopId)) {
-        map.set(shopId, { shopId, shopName, items: [] });
+        map.set(shopId, {
+          shopId,
+          shopName,
+          isShopPaused: shopId !== "default-shop" && pausedShopIds.has(shopId),
+          items: [],
+        });
       }
       map.get(shopId)!.items.push(item);
     }
     return Array.from(map.values());
-  }, [items]);
+  }, [items, pausedShopIds]);
 
   const toggleSelectAll = () => {
     if (isAllSelected) {
@@ -268,7 +297,7 @@ export function CartView() {
 
   const toggleSelectShop = (shopItems: CartItem[]) => {
     const shopAvailableIds = shopItems
-      .filter((i) => !i.isOutOfStock && i.isAvailable !== false)
+      .filter(isItemSelectable)
       .map((i) => i.id);
     if (shopAvailableIds.length === 0) return;
 
@@ -317,8 +346,18 @@ export function CartView() {
     }
   };
 
+  const selectedItems = useMemo(
+    () => items.filter((i) => selectedIds.includes(i.id)),
+    [items, selectedIds]
+  );
+
+  const hasInvalidSelectedItem = useMemo(
+    () => selectedItems.some((item) => !isItemSelectable(item)),
+    [selectedItems, isItemSelectable]
+  );
+
   const handleProceedToCheckout = () => {
-    if (selectedIds.length === 0) return;
+    if (selectedIds.length === 0 || hasInvalidSelectedItem) return;
     saveSelectedCartItemIds(selectedIds);
     saveSelectedCartVouchers({
       platformVoucherIds: selectedPlatformVouchers.map((v) => v.id),
@@ -331,11 +370,6 @@ export function CartView() {
     });
     router.push("/checkout");
   };
-
-  const selectedItems = useMemo(
-    () => items.filter((i) => selectedIds.includes(i.id)),
-    [items, selectedIds]
-  );
 
   const fallbackSubtotal = useMemo(
     () => selectedItems.reduce((sum, i) => sum + i.price * i.quantity, 0),
@@ -454,7 +488,7 @@ export function CartView() {
             {/* Shop groups */}
             {shopGroups.map((group) => {
               const shopAvailableIds = group.items
-                .filter((i) => !i.isOutOfStock && i.isAvailable !== false)
+                .filter(isItemSelectable)
                 .map((i) => i.id);
               const isShopAllSelected =
                 shopAvailableIds.length > 0 &&
@@ -466,27 +500,38 @@ export function CartView() {
                   className="bg-white rounded-xl border border-[#c3c5d9]/30 overflow-hidden shadow-xs"
                 >
                   {/* Shop Header */}
-                  <div className="px-4 sm:px-5 py-3.5 bg-[#f8faff] border-b border-[#eff4ff] flex items-center gap-3">
+                  <div className="px-4 sm:px-5 py-3.5 bg-[#f8faff] border-b border-[#eff4ff] flex flex-wrap items-center gap-2 sm:gap-3">
                     <input
                       type="checkbox"
                       checked={isShopAllSelected}
-                      disabled={shopAvailableIds.length === 0}
+                      disabled={group.isShopPaused || shopAvailableIds.length === 0}
                       onChange={() => toggleSelectShop(group.items)}
                       aria-label={`Chọn tất cả sản phẩm từ ${group.shopName}`}
-                      className="w-4 h-4 rounded border-[#c5c7d3] text-[#0045cc] focus:ring-[#0045cc] cursor-pointer disabled:opacity-40"
+                      className="w-4 h-4 rounded border-[#c5c7d3] text-[#0045cc] focus:ring-[#0045cc] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     />
                     <Store className="w-4 h-4 text-[#0045cc] shrink-0" />
-                    <span className="font-semibold text-sm text-[#0b1c30] truncate">
+                    <span className="font-semibold text-sm text-[#0b1c30] truncate min-w-0">
                       {group.shopName}
                     </span>
+                    {group.isShopPaused && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                        <AlertTriangle className="w-3 h-3" />
+                        Shop tạm ngưng
+                      </span>
+                    )}
                   </div>
 
                   {/* Shop Items */}
                   <div className="divide-y divide-[#eff4ff]">
                     {group.items.map((item) => {
+                      const isShopPaused = group.isShopPaused;
                       const isUnavailable = Boolean(
                         item.isOutOfStock || item.isAvailable === false
                       );
+                      const isOverStock =
+                        !isUnavailable &&
+                        item.stockQuantity !== undefined &&
+                        item.quantity > item.stockQuantity;
                       const isChecked = selectedIds.includes(item.id);
                       const isMaxStock =
                         item.stockQuantity !== undefined &&
@@ -504,14 +549,14 @@ export function CartView() {
                         <div
                           key={item.id}
                           className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 ${
-                            isUnavailable ? "bg-slate-50/70 opacity-75" : ""
+                            isUnavailable || isShopPaused ? "bg-slate-50/70 opacity-75" : ""
                           }`}
                         >
                           <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
                             <input
                               type="checkbox"
                               checked={isChecked}
-                              disabled={isUnavailable}
+                              disabled={isUnavailable || isShopPaused || isOverStock}
                               onChange={() => toggleSelectItem(item.id)}
                               aria-label={`Chọn ${item.title}`}
                               className="mt-1 sm:mt-0 w-4 h-4 rounded border-[#c5c7d3] text-[#0045cc] focus:ring-[#0045cc] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
@@ -560,6 +605,12 @@ export function CartView() {
                                   Hết hàng / Ngừng kinh doanh
                                 </span>
                               )}
+                              {isOverStock && (
+                                <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                  <AlertTriangle className="w-3 h-3" />
+                                  Vượt quá tồn kho (còn {item.stockQuantity})
+                                </span>
+                              )}
                               <div className="mt-2 flex flex-wrap items-baseline gap-2 sm:hidden">
                                 <span className="font-mono text-sm font-bold text-[#0045cc]">
                                   {formatCurrency(unitPrice)}
@@ -601,7 +652,7 @@ export function CartView() {
                             <div className="inline-flex items-center border border-[#dce1ff] rounded-lg bg-white">
                               <button
                                 type="button"
-                                disabled={isLoading || isUnavailable || item.quantity <= 1}
+                                disabled={isLoading || isUnavailable || isShopPaused || item.quantity <= 1}
                                 onClick={() => updateQuantity(item.id, -1)}
                                 aria-label="Giảm số lượng"
                                 className="w-8 h-8 flex items-center justify-center text-[#434656] hover:bg-[#eff4ff] rounded-l-lg disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
@@ -613,7 +664,7 @@ export function CartView() {
                               </span>
                               <button
                                 type="button"
-                                disabled={isLoading || isUnavailable || isMaxStock}
+                                disabled={isLoading || isUnavailable || isShopPaused || isMaxStock}
                                 onClick={() => updateQuantity(item.id, 1)}
                                 aria-label="Tăng số lượng"
                                 className="w-8 h-8 flex items-center justify-center text-[#434656] hover:bg-[#eff4ff] rounded-r-lg disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
@@ -748,7 +799,7 @@ export function CartView() {
               <div className="hidden lg:block pt-2 border-t border-[#c3c5d9]/20 space-y-3">
                 <button
                   type="button"
-                  disabled={selectedIds.length === 0}
+                  disabled={selectedIds.length === 0 || hasInvalidSelectedItem}
                   onClick={handleProceedToCheckout}
                   className="w-full flex items-center justify-center gap-2 py-3.5 px-4 bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-bold rounded-xl shadow-md transition-all cursor-pointer disabled:cursor-not-allowed"
                 >
@@ -764,8 +815,8 @@ export function CartView() {
       {/* Mobile Sticky Bottom Bar */}
       {items.length > 0 && (
         <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#dce1ff] px-4 py-3 shadow-lg flex items-center justify-between gap-3">
-          <div>
-            <div className="text-xs text-[#737688]">
+          <div className="min-w-0">
+            <div className="text-xs text-[#737688] truncate">
               Tổng cộng ({displaySelectedCount} sản phẩm)
             </div>
             <div className="text-base font-bold text-[#0045cc] font-mono">
@@ -779,9 +830,9 @@ export function CartView() {
           </div>
           <button
             type="button"
-            disabled={selectedIds.length === 0}
+            disabled={selectedIds.length === 0 || hasInvalidSelectedItem}
             onClick={handleProceedToCheckout}
-            className="inline-flex items-center gap-1.5 px-5 py-3 bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="shrink-0 inline-flex items-center gap-1.5 px-5 py-3 bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             <span>Thanh toán ({selectedIds.length})</span>
             <ArrowRight className="w-4 h-4" />

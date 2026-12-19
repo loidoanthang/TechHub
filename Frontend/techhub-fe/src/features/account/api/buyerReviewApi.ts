@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/constants";
+import { ORDER_KEYS } from "@/features/orders/hooks/useOrderQueries";
 import type { ApiResponse } from "@/types/api";
 import type {
   CreateReviewRequest,
@@ -37,8 +38,7 @@ export function useCreateReviewMutation() {
     mutationFn: (data: CreateReviewRequest) => buyerReviewApi.createReview(data),
     onSuccess: () => {
       // Invalidate relevant queries so orders & products update
-      queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
-      queryClient.invalidateQueries({ queryKey: ["buyer-order-detail"] });
+      queryClient.invalidateQueries({ queryKey: ORDER_KEYS.all });
       queryClient.invalidateQueries({ queryKey: ["product-reviews"] });
       queryClient.invalidateQueries({ queryKey: ["product-rating-summary"] });
     },
@@ -52,8 +52,7 @@ export function useUpdateReviewMutation() {
     mutationFn: ({ id, data }: { id: string; data: UpdateReviewRequest }) =>
       buyerReviewApi.updateReview(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
-      queryClient.invalidateQueries({ queryKey: ["buyer-order-detail"] });
+      queryClient.invalidateQueries({ queryKey: ORDER_KEYS.all });
       queryClient.invalidateQueries({ queryKey: ["product-reviews"] });
       queryClient.invalidateQueries({ queryKey: ["product-rating-summary"] });
     },

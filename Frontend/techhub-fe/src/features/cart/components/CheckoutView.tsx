@@ -121,6 +121,7 @@ export function CheckoutView() {
 
   // Submission state
   const idempotencyKeyRef = useRef<string | null>(null);
+  const isSubmittingRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<PlaceOrderResponse | null>(null);
@@ -146,11 +147,16 @@ export function CheckoutView() {
 
   // Initialize selected items from buyNow query param or /cart sessionStorage; redirect to /cart if empty
   useEffect(() => {
-    if (items.length === 0) return;
+    if (hasInitializedSelection || items.length === 0) return;
 
     const availableIds = new Set(
       items
-        .filter((item) => !item.isOutOfStock && item.isAvailable !== false)
+        .filter(
+          (item) =>
+            !item.isOutOfStock &&
+            item.isAvailable !== false &&
+            (item.stockQuantity === undefined || item.quantity <= item.stockQuantity)
+        )
         .map((item) => item.id)
     );
 
@@ -162,16 +168,14 @@ export function CheckoutView() {
       return;
     }
 
-    if (!hasInitializedSelection) {
-      const savedIds = loadSelectedCartItemIds();
-      const validSaved = savedIds.filter((id) => availableIds.has(id));
-      if (validSaved.length === 0) {
-        router.replace("/cart");
-        return;
-      }
-      setSelectedIds(validSaved);
-      setHasInitializedSelection(true);
+    const savedIds = loadSelectedCartItemIds();
+    const validSaved = savedIds.filter((id) => availableIds.has(id));
+    if (validSaved.length === 0) {
+      router.replace("/cart");
+      return;
     }
+    setSelectedIds(validSaved);
+    setHasInitializedSelection(true);
   }, [items, hasInitializedSelection, buyNowItemId, router]);
 
   // Sync selectedIds when cart items change to avoid stale IDs
@@ -179,18 +183,24 @@ export function CheckoutView() {
     if (!hasInitializedSelection || isPlaced) return;
     const availableIds = new Set(
       items
-        .filter((item) => !item.isOutOfStock && item.isAvailable !== false)
+        .filter(
+          (item) =>
+            !item.isOutOfStock &&
+            item.isAvailable !== false &&
+            (item.stockQuantity === undefined || item.quantity <= item.stockQuantity)
+        )
         .map((item) => item.id)
     );
-    setSelectedIds((prev) => {
-      const next = prev.filter((id) => availableIds.has(id));
-      if (next.length === 0) {
-        clearSelectedCartItemIds();
-        router.replace("/cart");
-      }
-      return next.length === prev.length ? prev : next;
-    });
-  }, [items, hasInitializedSelection, isPlaced, router]);
+    const next = selectedIds.filter((id) => availableIds.has(id));
+    if (next.length === 0) {
+      clearSelectedCartItemIds();
+      router.replace("/cart");
+      return;
+    }
+    if (next.length !== selectedIds.length) {
+      setSelectedIds(next);
+    }
+  }, [items, selectedIds, hasInitializedSelection, isPlaced, router]);
 
   const formatPrice = (val: number) => {
     return new Intl.NumberFormat("vi-VN", {
@@ -200,7 +210,10 @@ export function CheckoutView() {
   };
 
   const selectableItems = items.filter(
-    (item) => !item.isOutOfStock && item.isAvailable !== false
+    (item) =>
+      !item.isOutOfStock &&
+      item.isAvailable !== false &&
+      (item.stockQuantity === undefined || item.quantity <= item.stockQuantity)
   );
   const isAllSelected =
     selectableItems.length > 0 && selectedIds.length === selectableItems.length;
@@ -295,11 +308,11 @@ export function CheckoutView() {
     platformShippingVoucher?.id,
   ]);
 
-  // Group items by store for selected items only
+  // Group items by storeId for selected items only
   const selectedGroupedStores = selectedItems.reduce<Record<string, typeof selectedItems>>((acc, item) => {
-    const store = item.storeName || "TechHub Verified Store";
-    if (!acc[store]) acc[store] = [];
-    acc[store].push(item);
+    const storeKey = item.storeId || item.storeName || "unknown-shop";
+    if (!acc[storeKey]) acc[storeKey] = [];
+    acc[storeKey].push(item);
     return acc;
   }, {});
 
@@ -486,9 +499,9 @@ export function CheckoutView() {
   // Build shop delivery packages to render
   const shopsToRender = previewData?.shops && previewData.shops.length > 0
     ? previewData.shops
-    : Object.entries(selectedGroupedStores).map(([storeName, storeItems]) => ({
-        shopId: storeItems[0]?.storeId || storeName,
-        shopName: storeName,
+    : Object.entries(selectedGroupedStores).map(([storeKey, storeItems]) => ({
+        shopId: storeItems[0]?.storeId || storeKey,
+        shopName: storeItems[0]?.storeName || "Gian hàng TechHub",
         shopSubtotal: storeItems.reduce(
           (sum, item) => sum + item.price * item.quantity,
           0
@@ -524,6 +537,7 @@ export function CheckoutView() {
   }, [previewData]);
 
   const onPlaceOrder = async (values: CheckoutFormValues) => {
+    if (isSubmittingRef.current) return;
     if (selectedItems.length === 0) return;
     setSubmitError(null);
 
@@ -547,6 +561,15 @@ export function CheckoutView() {
       return;
     }
 
+    const hasMissingShopId = selectedItems.some(
+      (item) => !item.storeId || !isUuid(item.storeId)
+    );
+    if (hasMissingShopId) {
+      setSubmitError("Không thể xác định thông tin gian hàng cho sản phẩm đã chọn. Vui lòng quay lại giỏ hàng và thử lại.");
+      return;
+    }
+
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -557,12 +580,9 @@ export function CheckoutView() {
         mappedPaymentMethod = "VNPAY_TOKEN";
       }
 
-      // Group shop orders strictly from selected items
-      const shopOrders: ShopOrderRequest[] = Object.entries(selectedGroupedStores).map(([_, storeItems]) => {
-        const shopId =
-          storeItems[0]?.storeId && isUuid(storeItems[0].storeId)
-            ? storeItems[0].storeId
-            : "00000000-0000-0000-0000-000000000000";
+      // Group shop orders strictly from selected items using validated shop IDs
+      const shopOrders: ShopOrderRequest[] = Object.entries(selectedGroupedStores).map(([, storeItems]) => {
+        const shopId = storeItems[0].storeId as string;
         return {
           shopId,
           note: "",
@@ -625,6 +645,7 @@ export function CheckoutView() {
         setSubmitError(rawMsg);
       }
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };

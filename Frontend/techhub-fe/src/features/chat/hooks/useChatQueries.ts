@@ -8,6 +8,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { chatApi, toLocalDateTimeCursor } from "../api/chatApi";
+import { toast } from "@/lib/toast";
 import type {
   ConversationType,
   CreateConversationRequest,
@@ -98,9 +99,13 @@ export function useDeleteConversationMutation() {
       await chatApi.deleteConversation(conversationId);
     },
     onSuccess: () => {
+      toast.success("Đã xóa hội thoại");
       void queryClient.invalidateQueries({
         queryKey: [...CHAT_KEYS.all, "conversations"],
       });
+    },
+    onError: () => {
+      toast.error("Không thể xóa hội thoại. Vui lòng thử lại.");
     },
   });
 }

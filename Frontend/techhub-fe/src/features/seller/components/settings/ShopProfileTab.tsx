@@ -32,6 +32,7 @@ import {
 
 export function ShopProfileTab() {
   const { data: shop, isLoading, isError, refetch } = useSellerShopQuery();
+  const isSuspended = shop?.status === "SUSPENDED";
   const updateShopMutation = useUpdateSellerShopMutation();
 
   const [isAvatarUploading, setIsAvatarUploading] = useState(false);
@@ -74,6 +75,7 @@ export function ShopProfileTab() {
   const watchedBanner = watch("bannerUrl");
 
   const onSubmit = async (values: ShopProfileFormValues) => {
+    if (isSuspended) return;
     try {
       await updateShopMutation.mutateAsync({
         name: values.name.trim(),
@@ -140,6 +142,13 @@ export function ShopProfileTab() {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
+          {isSuspended && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>Gian hàng đang bị đình chỉ. Bạn chỉ có thể xem hồ sơ gian hàng ở chế độ chỉ đọc.</span>
+            </div>
+          )}
+          <fieldset disabled={isSuspended} className="flex flex-col gap-5 disabled:opacity-75">
           {/* Tên gian hàng */}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
@@ -222,7 +231,7 @@ export function ShopProfileTab() {
                 onUploadingChange={setIsAvatarUploading}
                 aspectRatio="1:1"
                 className="max-w-[220px]"
-                disabled={updateShopMutation.isPending}
+                disabled={isSuspended || updateShopMutation.isPending}
               />
             ) : null}
             {errors.avatarUrl && (
@@ -259,7 +268,7 @@ export function ShopProfileTab() {
                 }
                 onUploadingChange={setIsBannerUploading}
                 aspectRatio="16:9"
-                disabled={updateShopMutation.isPending}
+                disabled={isSuspended || updateShopMutation.isPending}
               />
             ) : null}
             {errors.bannerUrl && (
@@ -277,7 +286,7 @@ export function ShopProfileTab() {
             <button
               type="submit"
               disabled={
-                updateShopMutation.isPending || !isDirty || isAnyUploading
+                isSuspended || updateShopMutation.isPending || !isDirty || isAnyUploading
               }
               className="h-10 px-5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2"
             >
@@ -291,6 +300,7 @@ export function ShopProfileTab() {
               </span>
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
 
@@ -320,10 +330,22 @@ export function ShopProfileTab() {
             <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/20 to-transparent" />
             
             <div className="absolute top-3 right-3">
-              <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide uppercase bg-emerald-500/90 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                Đang mở cửa
-              </span>
+              {shop?.status === "ACTIVE" ? (
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide uppercase bg-emerald-500/90 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                  Đang mở cửa
+                </span>
+              ) : shop?.status === "PAUSED" ? (
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide uppercase bg-amber-500/90 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                  Tạm nghỉ
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide uppercase bg-rose-600/90 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                  {shop?.status === "BANNED" ? "Bị khóa" : "Bị đình chỉ"}
+                </span>
+              )}
             </div>
           </div>
 
@@ -354,7 +376,9 @@ export function ShopProfileTab() {
                 <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
                   <span className="text-amber-500 flex items-center">
                     <Star className="w-3 h-3 fill-amber-400 text-amber-400 inline mr-0.5" />
-                    5.0
+                    {typeof shop?.rating === "number" && shop.rating > 0
+                      ? shop.rating.toFixed(1)
+                      : "Chưa có đánh giá"}
                   </span>
                   <span>•</span>
                   <span className="text-[#0045cc] font-medium flex items-center gap-0.5">

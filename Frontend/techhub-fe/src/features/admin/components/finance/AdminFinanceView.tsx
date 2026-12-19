@@ -45,6 +45,7 @@ import { AdminVoucherMobileCard } from "./AdminVoucherMobileCard";
 import { AdminPayoutMobileCard } from "./AdminPayoutMobileCard";
 import { ScrollableTabsWrapper } from "@/components/shared/ScrollableTabsWrapper";
 import { formatPrice } from "@/lib/utils";
+import { toast } from "@/lib/toast";
 import type { AdminPayoutResponse, AdminVoucherResponse } from "@/types/adminFinance";
 import type { PayoutStatus, VoucherType } from "@/types/enums";
 
@@ -70,9 +71,6 @@ export function AdminFinanceView() {
     | { type: "APPROVE_PAYOUT"; payout: AdminPayoutResponse }
     | null
   >(null);
-
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useAdminDialogA11y(Boolean(rejectingPayout), () => setRejectingPayout(null));
   useAdminDialogA11y(Boolean(confirmAction), () => setConfirmAction(null));
@@ -116,9 +114,7 @@ export function AdminFinanceView() {
   });
 
   const handleSuccess = (msg: string) => {
-    setErrorMsg(null);
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 4000);
+    toast.success(msg);
   };
 
   const handleEndVoucher = async (v: AdminVoucherResponse) => {
@@ -131,7 +127,7 @@ export function AdminFinanceView() {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Không thể kết thúc voucher.";
-      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -145,7 +141,7 @@ export function AdminFinanceView() {
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Xóa voucher thất bại.";
       setConfirmAction(null);
-      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -164,7 +160,7 @@ export function AdminFinanceView() {
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Duyệt giải ngân thất bại.";
       setConfirmAction(null);
-      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -187,7 +183,7 @@ export function AdminFinanceView() {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data
           ?.message || "Từ chối giải ngân thất bại.";
-      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -219,26 +215,6 @@ export function AdminFinanceView() {
           </button>
         )}
       </div>
-
-      {/* Feedbacks */}
-      {toastMsg && (
-        <div
-          role="status"
-          className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2"
-        >
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-      {errorMsg && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2"
-        >
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
 
       {/* Tabs & Filters */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-2xs flex flex-col gap-3">

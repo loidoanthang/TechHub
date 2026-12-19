@@ -11,10 +11,10 @@ import {
 import {
   useAllConversationsSubscription,
   useChatConnection,
+  useChatConnectionState,
   useConversationSubscription,
 } from "../hooks/useChatWebSocket";
 import { useChatRetrier, useChatSender } from "../hooks/useChatSend";
-import { stompChat } from "../services/stompClient";
 import type { MessageResponse } from "../types/chat";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { ChatMessageList } from "./ChatMessageList";
@@ -195,6 +195,8 @@ function SellerChatThread({
   opponentName: string;
   onSent: () => void;
 }) {
+  const connectionState = useChatConnectionState();
+  const isConnected = connectionState === "connected";
   const sendMessage = useChatSender();
   const retryMessage = useChatRetrier();
   const {
@@ -223,7 +225,7 @@ function SellerChatThread({
       <header className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-[#0045cc] px-4 py-3 text-white">
         <p className="truncate text-sm font-bold">{opponentName}</p>
         <p className="text-[11px] text-white/70">
-          {stompChat.isConnected() ? "Đang hoạt động" : "Mất kết nối..."}
+          {isConnected ? "Đang hoạt động" : "Mất kết nối..."}
         </p>
       </header>
 

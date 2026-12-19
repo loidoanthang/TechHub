@@ -31,6 +31,43 @@ type ConversationListener = (message: MessageResponse) => void;
 type ErrorListener = (error: { message: string; errorCode?: string }) => void;
 type StateListener = (state: ChatConnectionState) => void;
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isValidMessagePayload(value: unknown): value is MessageResponse {
+  if (!isPlainObject(value)) return false;
+  return (
+    typeof value.id === "string" &&
+    value.id.length > 0 &&
+    typeof value.conversationId === "string" &&
+    value.conversationId.length > 0 &&
+    typeof value.senderId === "string" &&
+    typeof value.content === "string" &&
+    typeof value.createdAt === "string"
+  );
+}
+
+function parseErrorPayload(body: string): { message: string; errorCode?: string } {
+  try {
+    const payload: unknown = JSON.parse(body);
+    if (!isPlainObject(payload)) {
+      return { message: "Chat error" };
+    }
+    const message =
+      typeof payload.message === "string" && payload.message.length > 0
+        ? payload.message
+        : "Chat error";
+    const errorCode =
+      isPlainObject(payload.data) && typeof payload.data.errorCode === "string"
+        ? payload.data.errorCode
+        : undefined;
+    return { message, errorCode };
+  } catch {
+    return { message: body || "Chat error" };
+  }
+}
+
 class StompChatService {
   private client: Client | null = null;
   private conversationListeners = new Map<string, Set<ConversationListener>>();
@@ -82,7 +119,9 @@ class StompChatService {
     return () => {
       this.errorListeners.delete(listener);
       if (this.errorListeners.size === 0 && this.errorSub) {
-        this.errorSub.unsubscribe();
+        if (this.isConnected()) {
+          this.errorSub.unsubscribe();
+        }
         this.errorSub = null;
       }
     };
@@ -136,6 +175,8 @@ class StompChatService {
       },
 
       onWebSocketClose: () => {
+        this.conversationSubs.clear();
+        this.errorSub = null;
         if (this.state === "connected") {
           this.setState("connecting");
         }
@@ -170,8 +211,9 @@ class StompChatService {
 
   /** Publish a chat message via /app/chat.send. Returns false when offline. */
   sendMessage(req: SendChatMessageRequest): boolean {
-    if (!this.isConnected()) return false;
-    this.client!.publish({
+    const client = this.client;
+    if (!client || !client.connected) return false;
+    client.publish({
       destination: CHAT_DESTINATIONS.SEND,
       body: JSON.stringify(req),
     });
@@ -179,13 +221,26 @@ class StompChatService {
   }
 
   private ensureConversationSub(conversationId: string): void {
-    if (this.conversationSubs.has(conversationId) || !this.isConnected()) return;
-    const sub = this.client!.subscribe(
+    const client = this.client;
+    if (
+      this.conversationSubs.has(conversationId) ||
+      !client ||
+      !client.connected
+    ) {
+      return;
+    }
+    const sub = client.subscribe(
       CHAT_DESTINATIONS.conversationTopic(conversationId),
       (frame: IMessage) => {
         try {
-          const message = JSON.parse(frame.body) as MessageResponse;
-          this.conversationListeners.get(conversationId)?.forEach((fn) => fn(message));
+          const parsed: unknown = JSON.parse(frame.body);
+          if (!isValidMessagePayload(parsed)) {
+            console.warn("[chat] Ignoring malformed message frame:", parsed);
+            return;
+          }
+          this.conversationListeners
+            .get(conversationId)
+            ?.forEach((fn) => fn(parsed));
         } catch (err) {
           console.error("[chat] Failed to parse message frame:", err);
         }
@@ -195,27 +250,18 @@ class StompChatService {
   }
 
   private teardownConversationSub(conversationId: string): void {
-    this.conversationSubs.get(conversationId)?.unsubscribe();
+    if (this.isConnected()) {
+      this.conversationSubs.get(conversationId)?.unsubscribe();
+    }
     this.conversationSubs.delete(conversationId);
   }
 
-  private subscribeErrorQueue(): StompSubscription {
-    return this.client!.subscribe(CHAT_DESTINATIONS.ERRORS, (frame: IMessage) => {
-      try {
-        const payload = JSON.parse(frame.body) as {
-          message?: string;
-          data?: unknown;
-        };
-        const errorCode =
-          (payload.data as { errorCode?: string } | undefined)?.errorCode;
-        this.errorListeners.forEach((fn) =>
-          fn({ message: payload.message ?? "Chat error", errorCode })
-        );
-      } catch {
-        this.errorListeners.forEach((fn) =>
-          fn({ message: frame.body || "Chat error" })
-        );
-      }
+  private subscribeErrorQueue(): StompSubscription | null {
+    const client = this.client;
+    if (!client || !client.connected) return null;
+    return client.subscribe(CHAT_DESTINATIONS.ERRORS, (frame: IMessage) => {
+      const parsedError = parseErrorPayload(frame.body);
+      this.errorListeners.forEach((fn) => fn(parsedError));
     });
   }
 

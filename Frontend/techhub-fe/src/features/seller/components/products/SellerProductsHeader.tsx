@@ -19,6 +19,7 @@ interface SellerProductsHeaderProps {
   onSortChange: (sortBy: SellerProductSortBy, sortDir: SortDirection) => void;
   onResetFilters: () => void;
   totalElements?: number;
+  isReadOnly?: boolean;
 }
 
 export function SellerProductsHeader({
@@ -32,6 +33,7 @@ export function SellerProductsHeader({
   onSortChange,
   onResetFilters,
   totalElements = 0,
+  isReadOnly = false,
 }: SellerProductsHeaderProps) {
   const [localSearch, setLocalSearch] = useState(keyword);
 
@@ -64,13 +66,25 @@ export function SellerProductsHeader({
           </span>
         </div>
 
-        <Link
-          href={ROUTES.SELLER.NEW_PRODUCT}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 active:scale-[0.98] transition-all shadow-xs self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Đăng Bán Sản Phẩm</span>
-        </Link>
+        {isReadOnly ? (
+          <button
+            type="button"
+            disabled
+            title="Gian hàng đang bị đình chỉ, không thể đăng bán sản phẩm mới"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-200 text-slate-400 text-xs font-bold cursor-not-allowed self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Đăng Bán Sản Phẩm</span>
+          </button>
+        ) : (
+          <Link
+            href={ROUTES.SELLER.NEW_PRODUCT}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 active:scale-[0.98] transition-all shadow-xs self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Đăng Bán Sản Phẩm</span>
+          </Link>
+        )}
       </div>
 
       {/* 2. Filter Bar: Search, Category, Sort, Reset (clean toolbar) */}

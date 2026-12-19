@@ -22,6 +22,7 @@ interface SellerVoucherRowProps {
   onEdit: (voucher: ShopVoucherResponse) => void;
   onDelete: (voucher: ShopVoucherResponse) => void;
   onEndVoucher: (voucher: ShopVoucherResponse) => void;
+  isReadOnly?: boolean;
 }
 
 export function SellerVoucherRow({
@@ -29,6 +30,7 @@ export function SellerVoucherRow({
   onEdit,
   onDelete,
   onEndVoucher,
+  isReadOnly = false,
 }: SellerVoucherRowProps) {
   const [copied, setCopied] = useState(false);
 
@@ -190,9 +192,10 @@ export function SellerVoucherRow({
           {voucher.status !== "EXPIRED" && (
             <button
               type="button"
+              disabled={isReadOnly}
               onClick={() => onEdit(voucher)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 hover:text-slate-900 transition-colors shrink-0 cursor-pointer"
-              title="Chỉnh sửa voucher"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 hover:text-slate-900 transition-colors shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              title={isReadOnly ? "Gian hàng đang bị đình chỉ" : "Chỉnh sửa voucher"}
             >
               <Edit className="w-3 h-3 text-slate-500" />
               <span>Sửa</span>
@@ -202,9 +205,10 @@ export function SellerVoucherRow({
           {voucher.status === "ONGOING" && (
             <button
               type="button"
+              disabled={isReadOnly}
               onClick={() => onEndVoucher(voucher)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors shrink-0 cursor-pointer"
-              title="Kết thúc ngay"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              title={isReadOnly ? "Gian hàng đang bị đình chỉ" : "Kết thúc ngay"}
             >
               <StopCircle className="w-3 h-3" />
               <span>Kết thúc</span>
@@ -214,9 +218,10 @@ export function SellerVoucherRow({
           {voucher.status === "UPCOMING" && (
             <button
               type="button"
+              disabled={isReadOnly}
               onClick={() => onDelete(voucher)}
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
-              title="Xóa voucher"
+              className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              title={isReadOnly ? "Gian hàng đang bị đình chỉ" : "Xóa voucher"}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>

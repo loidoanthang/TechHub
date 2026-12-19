@@ -29,9 +29,11 @@ import {
   Lock,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
-import { useSellerShopQuery, useUpdateShopStatusMutation } from "../hooks/useSellerQueries";import { useUnreadNotificationCount } from "@/features/notifications/api/notificationQueries";
+import { useSellerShopQuery, useUpdateShopStatusMutation } from "../hooks/useSellerQueries";
+import { useUnreadNotificationCount } from "@/features/notifications/api/notificationQueries";
 import { useChatUnreadCount } from "@/features/chat/hooks/useChatWebSocket";
 import { NotificationBell } from "@/features/notifications/components";
+import { getApiErrorCode, getApiErrorMessage } from "@/lib/api/error";
 import { ROUTES } from "@/lib/constants";
 import { UserAvatar } from "@/components/shared";
 import type { ShopStatus } from "@/types/enums";
@@ -117,7 +119,13 @@ function SellerNavigationLink({
 export function SellerLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, isLoading: isAuthLoading, isAuthenticated, logout, refreshProfile } = useAuth();
-  const { data: shop, isLoading: isShopLoading } = useSellerShopQuery();
+  const {
+    data: shop,
+    isLoading: isShopLoading,
+    isError: isShopError,
+    error: shopError,
+    refetch: refetchShop,
+  } = useSellerShopQuery();
   const { badgeText: notifBadge, hasUnread: hasUnreadNotif } =
     useUnreadNotificationCount({ enabled: isAuthenticated });
   const chatUnread = useChatUnreadCount(isAuthenticated, null, user?.id ?? null);
@@ -209,7 +217,89 @@ export function SellerLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const currentStatus: ShopStatus = shop?.status || "ACTIVE";
+  const shopErrorCode = getApiErrorCode(shopError);
+  const isBannedOrInactiveError =
+    isShopError &&
+    (shopErrorCode === "SHOP_NOT_ACTIVE" ||
+      shopErrorCode === "SHOP_BANNED" ||
+      shopErrorCode === "BANNED");
+
+  // Hard lockout for BANNED shops or SHOP_NOT_ACTIVE / BANNED responses
+  if (shop?.status === "BANNED" || isBannedOrInactiveError) {
+    const lockoutReason = isShopError
+      ? getApiErrorMessage(
+          shopError,
+          "Gian hàng của bạn đã bị khóa vĩnh viễn hoặc ngừng hoạt động."
+        )
+      : "Gian hàng của bạn đã bị khóa vĩnh viễn do vi phạm chính sách của TechHub.";
+
+    return (
+      <div className="min-h-screen bg-[#f8f9fc] flex flex-col items-center justify-center p-4">
+        <div className="bg-white rounded-3xl p-8 max-w-md w-full border border-red-200 shadow-sm text-center flex flex-col items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <h2 className="font-heading text-lg font-bold text-[#0b1c30]">
+            Gian Hàng Đã Bị Khóa Vĩnh Viễn
+          </h2>
+          <p className="text-xs text-[#737688] leading-relaxed">
+            {lockoutReason} Mọi quyền truy cập Kênh Người Bán đã bị vô hiệu hóa.
+          </p>
+          <div className="flex flex-col gap-2 w-full pt-2">
+            <Link
+              href={ROUTES.HOME}
+              className="w-full py-2.5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-xs font-bold transition-all text-center"
+            >
+              Về sàn mua hàng
+            </Link>
+            <button
+              type="button"
+              onClick={logout}
+              className="w-full py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors"
+            >
+              Đăng xuất
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Generic shop fetch failure guard: never silently default to ACTIVE
+  if (isShopError && !shop) {
+    return (
+      <div className="min-h-screen bg-[#f8f9fc] flex flex-col items-center justify-center p-4">
+        <div className="bg-white rounded-3xl p-8 max-w-md w-full border border-rose-200 shadow-sm text-center flex flex-col items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <h2 className="font-heading text-lg font-bold text-[#0b1c30]">
+            Không thể xác minh trạng thái gian hàng
+          </h2>
+          <p className="text-xs text-[#737688] leading-relaxed">
+            {getApiErrorMessage(shopError, "Đã xảy ra lỗi khi tải thông tin gian hàng. Vui lòng thử lại.")}
+          </p>
+          <div className="flex flex-col gap-2 w-full pt-2">
+            <button
+              type="button"
+              onClick={() => refetchShop()}
+              className="w-full py-2.5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-xs font-bold transition-all"
+            >
+              Thử lại
+            </button>
+            <Link
+              href={ROUTES.HOME}
+              className="text-xs font-semibold text-[#737688] hover:text-[#0045cc] py-1"
+            >
+              Quay lại sàn mua hàng
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const currentStatus: ShopStatus = shop?.status ?? "SUSPENDED";
 
   const handleToggleStatus = (newStatus: ShopStatus) => {
     setStatusDropdownOpen(false);

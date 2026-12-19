@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { stompChat, type ChatConnectionState } from "../services/stompClient";
 import type {
@@ -17,24 +17,44 @@ import type { PageResponse } from "@/types/api";
 
 /** Maintain the STOMP connection while the user is authenticated. */
 export function useChatConnection(enabled: boolean): ChatConnectionState {
-  const stateRef = useRef(stompChat.getState());
+  const [connectionState, setConnectionState] = useState<ChatConnectionState>(
+    () => stompChat.getState()
+  );
 
   useEffect(() => {
     if (!enabled) {
       stompChat.disconnect();
+      setConnectionState(stompChat.getState());
       return;
     }
-    stompChat.connect();
     const off = stompChat.onStateChange((state) => {
-      stateRef.current = state;
+      setConnectionState(state);
     });
+    stompChat.connect();
+    setConnectionState(stompChat.getState());
     return () => {
       off();
       // Leave the socket alive across route changes; the provider unmounts it on logout.
     };
   }, [enabled]);
 
-  return stateRef.current;
+  return connectionState;
+}
+
+/** Subscribe to STOMP connection state changes without managing the lifecycle. */
+export function useChatConnectionState(): ChatConnectionState {
+  const [connectionState, setConnectionState] = useState<ChatConnectionState>(
+    () => stompChat.getState()
+  );
+
+  useEffect(() => {
+    setConnectionState(stompChat.getState());
+    return stompChat.onStateChange((state) => {
+      setConnectionState(state);
+    });
+  }, []);
+
+  return connectionState;
 }
 
 /**

@@ -21,6 +21,7 @@ import {
   type WarehouseAddressFormValues,
 } from "../../schemas/settingsSchema";
 import {
+  useSellerShopQuery,
   useWarehouseAddressQuery,
   useUpdateWarehouseAddressMutation,
 } from "../../hooks/useSellerQueries";
@@ -93,6 +94,8 @@ const VIETNAM_PROVINCES = [
 ];
 
 export function WarehouseAddressTab() {
+  const { data: shop } = useSellerShopQuery();
+  const isSuspended = shop?.status === "SUSPENDED";
   const { data: warehouse, isLoading, isError, refetch } = useWarehouseAddressQuery();
   const updateAddressMutation = useUpdateWarehouseAddressMutation();
 
@@ -139,6 +142,7 @@ export function WarehouseAddressTab() {
     .join(", ");
 
   const onSubmit = async (values: WarehouseAddressFormValues) => {
+    if (isSuspended) return;
     try {
       await updateAddressMutation.mutateAsync({
         contactName: values.contactName.trim(),
@@ -206,6 +210,13 @@ export function WarehouseAddressTab() {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
+          {isSuspended && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>Gian hàng đang bị đình chỉ. Bạn chỉ có thể xem thông tin địa chỉ kho ở chế độ chỉ đọc.</span>
+            </div>
+          )}
+          <fieldset disabled={isSuspended} className="flex flex-col gap-5 disabled:opacity-75">
           {/* Row 1: Contact Name & Phone */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
@@ -363,7 +374,7 @@ export function WarehouseAddressTab() {
             </span>
             <button
               type="submit"
-              disabled={updateAddressMutation.isPending || !isDirty}
+              disabled={isSuspended || updateAddressMutation.isPending || !isDirty}
               className="h-10 px-5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2"
             >
               {updateAddressMutation.isPending && (
@@ -372,6 +383,7 @@ export function WarehouseAddressTab() {
               <span>Lưu địa chỉ kho</span>
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
 

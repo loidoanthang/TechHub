@@ -19,9 +19,9 @@ export const profileSchema = z.object({
   phone: z
     .string()
     .trim()
-    .min(1, "Vui lòng nhập số điện thoại")
     .refine(
       (val) => {
+        if (!val) return true;
         const cleaned = val.replace(/[\s\-\(\)\.]/g, "");
         return VN_PHONE_REGEX.test(cleaned);
       },
@@ -29,7 +29,8 @@ export const profileSchema = z.object({
         message:
           "Số điện thoại Việt Nam không hợp lệ (VD: 0912345678 hoặc +84912345678)",
       }
-    ),
+    )
+    .optional(),
 
   avatarUrl: z
     .string()

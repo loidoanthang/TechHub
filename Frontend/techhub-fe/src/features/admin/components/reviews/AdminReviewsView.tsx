@@ -170,7 +170,9 @@ export function AdminReviewsView() {
             <p className="text-xs font-semibold text-slate-500">Điểm TB toàn sàn</p>
             <div className="flex items-baseline gap-1">
               <span className="text-xl font-black text-slate-900 tabular-nums">
-                {stats?.averageRating ?? 5.0}
+                {stats?.averageRating != null
+                  ? Number(stats.averageRating).toFixed(1)
+                  : "0.0"}
               </span>
               <span className="text-xs text-slate-400 font-medium">/ 5.0</span>
             </div>
