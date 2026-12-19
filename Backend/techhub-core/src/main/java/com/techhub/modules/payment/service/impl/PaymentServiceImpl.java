@@ -22,7 +22,6 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
-import com.techhub.modules.payment.service.PaymentService;
 import com.techhub.modules.policy.service.PlatformPolicyProvider;
 
 @Slf4j
@@ -75,9 +74,9 @@ public class PaymentServiceImpl implements PaymentService {
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PAYMENT_NOT_FOUND));
 
-        if (!payment.getUser().getId().equals(userId)) {
+        if (payment.getUser() == null || !payment.getUser().getId().equals(userId)) {
             log.warn("IDOR attempt: User {} tried to access payment {} of User {}",
-                    userId, paymentId, payment.getUser().getId());
+                    userId, paymentId, payment.getUser() != null ? payment.getUser().getId() : null);
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
 

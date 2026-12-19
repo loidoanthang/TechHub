@@ -16,6 +16,7 @@ import com.techhub.modules.payment.dto.response.VNPayIpnResponse;
 import com.techhub.modules.payment.dto.response.VNPayQueryDrResponse;
 import com.techhub.modules.payment.dto.response.VNPayRefundResponse;
 import com.techhub.modules.payment.entity.Payment;
+import com.techhub.modules.payment.enums.PaymentMethod;
 import com.techhub.modules.payment.enums.PaymentStatus;
 import com.techhub.modules.payment.enums.VNPayBankCode;
 import com.techhub.modules.payment.repository.PaymentRepository;
@@ -96,7 +97,7 @@ public class VNPayServiceImpl implements VNPayService {
             return VNPayIpnResponse.orderNotFound();
         }
 
-        Optional<Payment> paymentOpt = paymentRepository.findById(paymentId);
+        Optional<Payment> paymentOpt = paymentRepository.findByIdForUpdate(paymentId);
         if (paymentOpt.isEmpty()) {
             log.warn("VNPay IPN: Payment not found for id {}", paymentId);
             return VNPayIpnResponse.orderNotFound();
@@ -168,7 +169,7 @@ public class VNPayServiceImpl implements VNPayService {
             throw new BusinessException(ErrorCode.PAYMENT_NOT_FOUND);
         }
 
-        Payment payment = paymentRepository.findById(paymentId)
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PAYMENT_NOT_FOUND));
 
         String responseCode = queryParams.get("vnp_ResponseCode");
@@ -213,11 +214,15 @@ public class VNPayServiceImpl implements VNPayService {
     public String retryPayment(UUID userId, UUID paymentId, String bankCode, String clientIp) {
         log.info("Retrying payment {} for user {}", paymentId, userId);
 
-        Payment payment = paymentRepository.findById(paymentId)
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PAYMENT_NOT_FOUND));
 
-        if (!payment.getUser().getId().equals(userId)) {
+        if (payment.getUser() == null || !payment.getUser().getId().equals(userId)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
+        }
+
+        if (payment.getPaymentMethod() != PaymentMethod.VNPAY) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
 
         if (payment.getStatus() == PaymentStatus.PAID) {
@@ -225,6 +230,12 @@ public class VNPayServiceImpl implements VNPayService {
         }
 
         if (payment.getStatus() == PaymentStatus.CANCELLED) {
+            throw new BusinessException(ErrorCode.PAYMENT_EXPIRED);
+        }
+
+        int timeoutMinutes = platformPolicyProvider.getVNPayPaymentTimeoutMinutes();
+        if (payment.getCreatedAt() != null
+                && LocalDateTime.now().isAfter(payment.getCreatedAt().plusMinutes(timeoutMinutes))) {
             throw new BusinessException(ErrorCode.PAYMENT_EXPIRED);
         }
 
@@ -236,6 +247,11 @@ public class VNPayServiceImpl implements VNPayService {
         boolean anyCancelled = orders.stream().anyMatch(o -> o.getStatus() == OrderStatus.CANCELLED);
         if (anyCancelled) {
             throw new BusinessException(ErrorCode.ORDER_ALREADY_CANCELLED);
+        }
+
+        boolean anyNotPendingPayment = orders.stream().anyMatch(o -> o.getStatus() != OrderStatus.PENDING_PAYMENT);
+        if (anyNotPendingPayment) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
 
         if (bankCode != null && !bankCode.isBlank()) {

@@ -143,6 +143,20 @@ class SellerOrderServiceImplTest {
         mockShop.setName("Apple Official Store");
         mockShop.setStatus(ShopStatus.ACTIVE);
 
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                sellerOrderService,
+                "orderCancellationHelper",
+                new com.techhub.modules.order.service.impl.OrderCancellationHelper(
+                        orderRepository,
+                        orderItemRepository,
+                        productVariantRepository,
+                        paymentRepository,
+                        refundTransactionRepository,
+                        voucherRedemptionRepository,
+                        voucherRepository
+                )
+        );
+
         lenient().when(platformPolicyProvider.getPlatformCommissionRate()).thenReturn(BigDecimal.valueOf(0.05));
     }
 

@@ -24,6 +24,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -172,7 +173,7 @@ class VNPayServiceImplTest {
     @DisplayName("processIpn should return 01 Order Not Found when payment does not exist")
     void processIpn_OrderNotFound() {
         when(vnPayProperties.getHashSecret()).thenReturn(hashSecret);
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.empty());
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.empty());
 
         Map<String, String> params = createValidVNPayParams(payment.getId().toString(), "25000000", "00", "00");
 
@@ -186,7 +187,7 @@ class VNPayServiceImplTest {
     @DisplayName("processIpn should return 04 Invalid Amount when amount does not match")
     void processIpn_InvalidAmount() {
         when(vnPayProperties.getHashSecret()).thenReturn(hashSecret);
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         Map<String, String> params = createValidVNPayParams(payment.getId().toString(), "99999900", "00", "00");
 
@@ -201,7 +202,7 @@ class VNPayServiceImplTest {
     void processIpn_AlreadyConfirmed() {
         payment.setStatus(PaymentStatus.PAID);
         when(vnPayProperties.getHashSecret()).thenReturn(hashSecret);
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         Map<String, String> params = createValidVNPayParams(payment.getId().toString(), "25000000", "00", "00");
 
@@ -215,7 +216,7 @@ class VNPayServiceImplTest {
     @DisplayName("processIpn should update payment, orders, and vouchers to PAID on success")
     void processIpn_Success() {
         when(vnPayProperties.getHashSecret()).thenReturn(hashSecret);
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         Order order = Order.builder()
                 .id(UUID.randomUUID())
@@ -259,7 +260,7 @@ class VNPayServiceImplTest {
     @DisplayName("processIpn should mark payment as FAILED when response code is not 00")
     void processIpn_FailedPayment() {
         when(vnPayProperties.getHashSecret()).thenReturn(hashSecret);
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         Map<String, String> params = createValidVNPayParams(payment.getId().toString(), "25000000", "24", "02");
 
@@ -290,7 +291,7 @@ class VNPayServiceImplTest {
     @DisplayName("processCallback should return successful response when response code is 00")
     void processCallback_Success() {
         when(vnPayProperties.getHashSecret()).thenReturn(hashSecret);
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         Order order = Order.builder()
                 .orderNumber("ORD-20261018-001")
@@ -313,7 +314,7 @@ class VNPayServiceImplTest {
     @DisplayName("processCallback should return failed response when customer cancelled")
     void processCallback_CustomerCancelled() {
         when(vnPayProperties.getHashSecret()).thenReturn(hashSecret);
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         Map<String, String> params = createValidVNPayParams(payment.getId().toString(), "25000000", "24", "02");
 
@@ -331,7 +332,7 @@ class VNPayServiceImplTest {
     @Test
     @DisplayName("retryPayment should throw ACCESS_DENIED if another user attempts retry")
     void retryPayment_AccessDenied() {
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         UUID anotherUserId = UUID.randomUUID();
         assertThatThrownBy(() -> vnPayService.retryPayment(anotherUserId, payment.getId(), null, "127.0.0.1"))
@@ -340,10 +341,32 @@ class VNPayServiceImplTest {
     }
 
     @Test
+    @DisplayName("retryPayment should throw ACCESS_DENIED if payment has null user")
+    void retryPayment_NullUser() {
+        payment.setUser(null);
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
+
+        assertThatThrownBy(() -> vnPayService.retryPayment(buyer.getId(), payment.getId(), null, "127.0.0.1"))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ACCESS_DENIED);
+    }
+
+    @Test
+    @DisplayName("retryPayment should throw INVALID_STATUS_TRANSITION if payment method is not VNPAY")
+    void retryPayment_NonVNPayMethod() {
+        payment.setPaymentMethod(PaymentMethod.COD);
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
+
+        assertThatThrownBy(() -> vnPayService.retryPayment(buyer.getId(), payment.getId(), null, "127.0.0.1"))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_STATUS_TRANSITION);
+    }
+
+    @Test
     @DisplayName("retryPayment should throw PAYMENT_ALREADY_PAID if payment is already paid")
     void retryPayment_AlreadyPaid() {
         payment.setStatus(PaymentStatus.PAID);
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         assertThatThrownBy(() -> vnPayService.retryPayment(buyer.getId(), payment.getId(), null, "127.0.0.1"))
                 .isInstanceOf(BusinessException.class)
@@ -351,15 +374,38 @@ class VNPayServiceImplTest {
     }
 
     @Test
+    @DisplayName("retryPayment should throw PAYMENT_EXPIRED if payment has passed timeout")
+    void retryPayment_Expired() {
+        payment.setCreatedAt(LocalDateTime.now().minusMinutes(20));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
+
+        assertThatThrownBy(() -> vnPayService.retryPayment(buyer.getId(), payment.getId(), null, "127.0.0.1"))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PAYMENT_EXPIRED);
+    }
+
+    @Test
     @DisplayName("retryPayment should throw ORDER_ALREADY_CANCELLED if any linked order was cancelled")
     void retryPayment_OrderCancelled() {
         Order cancelledOrder = Order.builder().status(OrderStatus.CANCELLED).build();
         payment.getOrders().add(cancelledOrder);
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         assertThatThrownBy(() -> vnPayService.retryPayment(buyer.getId(), payment.getId(), null, "127.0.0.1"))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ORDER_ALREADY_CANCELLED);
+    }
+
+    @Test
+    @DisplayName("retryPayment should throw INVALID_STATUS_TRANSITION if any linked order is not PENDING_PAYMENT")
+    void retryPayment_OrderNotPendingPayment() {
+        Order shippingOrder = Order.builder().status(OrderStatus.SHIPPING).build();
+        payment.getOrders().add(shippingOrder);
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
+
+        assertThatThrownBy(() -> vnPayService.retryPayment(buyer.getId(), payment.getId(), null, "127.0.0.1"))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_STATUS_TRANSITION);
     }
 
     @Test
@@ -370,7 +416,7 @@ class VNPayServiceImplTest {
         Order activeOrder = Order.builder().status(OrderStatus.PENDING_PAYMENT).build();
         payment.getOrders().add(activeOrder);
 
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         String retryUrl = vnPayService.retryPayment(buyer.getId(), payment.getId(), "VNBANK", "127.0.0.1");
 
@@ -414,7 +460,7 @@ class VNPayServiceImplTest {
         Order activeOrder = Order.builder().id(orderId).status(OrderStatus.PENDING_PAYMENT).user(buyer).payment(payment).build();
         payment.getOrders().add(activeOrder);
         when(orderRepository.findByIdAndUserId(orderId, buyer.getId())).thenReturn(Optional.of(activeOrder));
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
 
         String retryUrl = vnPayService.retryPaymentByOrder(buyer.getId(), orderId, "VNBANK", "127.0.0.1");
 

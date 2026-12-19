@@ -205,4 +205,38 @@ class OrderEscrowScheduledTasksTest {
         verify(orderRepository).save(order);
         verify(refundTransactionRepository).save(any(RefundTransaction.class));
     }
+
+    @Test
+    @DisplayName("autoCancelExpiredVNPayPayments - Hủy Payment & Order PENDING_PAYMENT quá hạn, hoàn kho và nhả voucher")
+    void autoCancelExpiredVNPayPayments_Success() {
+        UUID paymentId = UUID.randomUUID();
+        order.setStatus(OrderStatus.PENDING_PAYMENT);
+
+        Payment expiredPayment = new Payment();
+        expiredPayment.setId(paymentId);
+        expiredPayment.setPaymentMethod(PaymentMethod.VNPAY);
+        expiredPayment.setStatus(PaymentStatus.PENDING);
+        expiredPayment.setCreatedAt(LocalDateTime.now().minusMinutes(20));
+        order.setPayment(expiredPayment);
+
+        when(platformPolicyProvider.getVNPayPaymentTimeoutMinutes()).thenReturn(15);
+        when(paymentRepository.findExpiredPayments(
+                eq(PaymentMethod.VNPAY),
+                eq(List.of(PaymentStatus.PENDING, PaymentStatus.FAILED)),
+                any(LocalDateTime.class),
+                any(Pageable.class)
+        )).thenReturn(List.of(expiredPayment));
+        when(paymentRepository.findByIdForUpdate(paymentId)).thenReturn(Optional.of(expiredPayment));
+        when(orderRepository.findByPaymentId(paymentId)).thenReturn(List.of(order));
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
+        when(orderItemRepository.findByOrderId(orderId)).thenReturn(Collections.emptyList());
+        when(voucherRedemptionRepository.findByOrderId(orderId)).thenReturn(Collections.emptyList());
+
+        escrowTasks.autoCancelExpiredVNPayPayments();
+
+        assertEquals(PaymentStatus.CANCELLED, expiredPayment.getStatus());
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
+        verify(paymentRepository).save(expiredPayment);
+        verify(orderRepository).save(order);
+    }
 }

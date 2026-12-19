@@ -121,6 +121,7 @@ public class OrderServiceImpl implements OrderService {
     private final CartItemRepository cartItemRepository;
     private final NotificationDispatcher notificationDispatcher;
     private final PurchaseEligibilityGatekeeper purchaseEligibilityGatekeeper;
+    private final OrderCancellationHelper orderCancellationHelper;
 
     @Override
     @Transactional(readOnly = true)
@@ -444,27 +445,43 @@ public class OrderServiceImpl implements OrderService {
         }
 
         LocalDateTime now = LocalDateTime.now();
+        String cancelNote = "[Buyer Cancel]: " + request.reasonCode() +
+                (request.reasonNote() != null && !request.reasonNote().isBlank() ? " - " + request.reasonNote().trim() : "");
+        String reasonText = (request.reasonNote() != null && !request.reasonNote().isBlank())
+                ? request.reasonNote().trim()
+                : String.valueOf(request.reasonCode());
+
+        if (order.getStatus() == OrderStatus.PENDING_PAYMENT
+                && order.getPayment() != null
+                && order.getPayment().getPaymentMethod() == PaymentMethod.VNPAY
+                && order.getPayment().getStatus() != PaymentStatus.PAID) {
+            List<Order> cancelledOrders = orderCancellationHelper.cancelPendingVNPayCluster(order, cancelNote, now);
+            for (Order cancelled : cancelledOrders) {
+                notifySellerOrderCancelled(cancelled, reasonText);
+            }
+            log.info("Unpaid VNPAY order cluster cancelled by buyer {} starting from order {}", userId, orderId);
+            return buildBuyerOrderDetailResponse(order);
+        }
+
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelledAt(now);
         order.setUpdatedAt(now);
+        orderCancellationHelper.appendOrderNote(order, cancelNote);
 
-        String cancelNote = "[Buyer Cancel]: " + request.reasonCode() +
-                (request.reasonNote() != null && !request.reasonNote().isBlank() ? " - " + request.reasonNote().trim() : "");
-        String currentNote = order.getNote();
-        order.setNote((currentNote != null && !currentNote.isBlank()) ? currentNote + " | " + cancelNote : cancelNote);
-
-        restoreOrderInventory(order);
-        processCancellationPayment(order, now);
-        releaseOrderVouchers(order, now);
+        orderCancellationHelper.restoreOrderInventory(order);
+        orderCancellationHelper.processCancellationPayment(order, now, "MOCK_REFUND_");
+        orderCancellationHelper.releaseOrderVouchers(order, now);
 
         orderRepository.save(order);
         log.info("Order {} successfully direct cancelled by buyer {}", orderId, userId);
 
-        // Auto-trigger Notification to Seller
+        notifySellerOrderCancelled(order, reasonText);
+
+        return buildBuyerOrderDetailResponse(order);
+    }
+
+    private void notifySellerOrderCancelled(Order order, String reasonText) {
         if (order.getShop() != null && order.getShop().getSeller() != null && order.getShop().getSeller().getUser() != null) {
-            String reasonText = (request.reasonNote() != null && !request.reasonNote().isBlank())
-                    ? request.reasonNote().trim()
-                    : String.valueOf(request.reasonCode());
             notificationDispatcher.dispatch(
                     order.getShop().getSeller().getUser().getId(),
                     NotificationType.ORDER,
@@ -473,114 +490,6 @@ public class OrderServiceImpl implements OrderService {
                     "ORDER",
                     order.getId()
             );
-        }
-
-        return buildBuyerOrderDetailResponse(order);
-    }
-
-    private void restoreOrderInventory(Order order) {
-        List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
-        List<UUID> variantIds = items.stream()
-                .map(i -> i.getProductVariant() != null ? i.getProductVariant().getId() : null)
-                .filter(Objects::nonNull)
-                .distinct()
-                .sorted()
-                .toList();
-        if (!variantIds.isEmpty()) {
-            List<ProductVariant> variants = productVariantRepository.findAllByIdInForUpdate(variantIds);
-            Map<UUID, ProductVariant> variantMap = variants.stream().collect(Collectors.toMap(ProductVariant::getId, v -> v));
-            for (OrderItem item : items) {
-                if (item.getProductVariant() != null && variantMap.containsKey(item.getProductVariant().getId())) {
-                    ProductVariant variant = variantMap.get(item.getProductVariant().getId());
-                    variant.setStockQuantity(variant.getStockQuantity() + item.getQuantity());
-                }
-            }
-            productVariantRepository.saveAll(variants);
-            log.info("Restored inventory for order {}", order.getId());
-        }
-    }
-
-    private void processCancellationPayment(Order order, LocalDateTime now) {
-        Payment payment = order.getPayment();
-        if (payment == null) return;
-
-        if (payment.getStatus() == PaymentStatus.PAID) {
-            BigDecimal refundAmt = Objects.requireNonNullElse(order.getTotalAmount(), BigDecimal.ZERO);
-            BigDecimal currentRefunded = Objects.requireNonNullElse(payment.getRefundedAmount(), BigDecimal.ZERO);
-            payment.setRefundedAmount(currentRefunded.add(refundAmt));
-            payment.setUpdatedAt(now);
-            paymentRepository.save(payment);
-
-            RefundTransaction refundTx = RefundTransaction.builder()
-                    .payment(payment)
-                    .order(order)
-                    .amount(refundAmt)
-                    .refundMethod(RefundMethod.GATEWAY_REFUND)
-                    .status(RefundStatus.SUCCESS)
-                    .gatewayRefundId("MOCK_REFUND_" + UUID.randomUUID().toString().substring(0, 8))
-                    .createdAt(now)
-                    .build();
-            refundTransactionRepository.save(refundTx);
-            log.info("Created refund transaction for cancelled order {}: amount={}", order.getId(), refundAmt);
-        } else if (payment.getPaymentMethod() == PaymentMethod.COD) {
-            BigDecimal orderAmt = Objects.requireNonNullElse(order.getTotalAmount(), BigDecimal.ZERO);
-            BigDecimal currentAmt = Objects.requireNonNullElse(payment.getAmount(), BigDecimal.ZERO);
-            payment.setAmount(currentAmt.subtract(orderAmt).max(BigDecimal.ZERO));
-
-            List<Order> siblings = orderRepository.findByPaymentId(payment.getId());
-            boolean allCancelled = siblings.stream().allMatch(o -> o.getId().equals(order.getId()) || o.getStatus() == OrderStatus.CANCELLED);
-            if (allCancelled) {
-                payment.setStatus(PaymentStatus.CANCELLED);
-            }
-            payment.setUpdatedAt(now);
-            paymentRepository.save(payment);
-            log.info("Updated COD payment {} amount after order {} cancellation", payment.getId(), order.getId());
-        }
-    }
-
-    private void releaseOrderVouchers(Order order, LocalDateTime now) {
-        List<VoucherRedemption> redemptions = voucherRedemptionRepository.findByOrderId(order.getId());
-        for (VoucherRedemption vr : redemptions) {
-            if (vr.getStatus() == VoucherRedemptionStatus.RESERVED || vr.getStatus() == VoucherRedemptionStatus.REDEEMED) {
-                Voucher voucher = vr.getVoucher();
-                if (voucher != null) {
-                    if (vr.getStatus() == VoucherRedemptionStatus.REDEEMED && voucher.getUsedCount() != null && voucher.getUsedCount() > 0) {
-                        voucher.setUsedCount(voucher.getUsedCount() - 1);
-                    } else if (vr.getStatus() == VoucherRedemptionStatus.RESERVED && voucher.getReservedCount() != null && voucher.getReservedCount() > 0) {
-                        voucher.setReservedCount(voucher.getReservedCount() - 1);
-                    }
-                    voucherRepository.save(voucher);
-                }
-                vr.setStatus(VoucherRedemptionStatus.RELEASED);
-                vr.setReleasedAt(now);
-                vr.setUpdatedAt(now);
-                voucherRedemptionRepository.save(vr);
-            }
-        }
-
-        if (order.getPayment() != null) {
-            List<Order> siblings = orderRepository.findByPaymentId(order.getPayment().getId());
-            boolean allCancelled = siblings.stream().allMatch(o -> o.getId().equals(order.getId()) || o.getStatus() == OrderStatus.CANCELLED);
-            if (allCancelled) {
-                List<VoucherRedemption> paymentRedemptions = voucherRedemptionRepository.findByPaymentId(order.getPayment().getId());
-                for (VoucherRedemption vr : paymentRedemptions) {
-                    if (vr.getOrderId() == null && (vr.getStatus() == VoucherRedemptionStatus.RESERVED || vr.getStatus() == VoucherRedemptionStatus.REDEEMED)) {
-                        Voucher voucher = vr.getVoucher();
-                        if (voucher != null) {
-                            if (vr.getStatus() == VoucherRedemptionStatus.REDEEMED && voucher.getUsedCount() != null && voucher.getUsedCount() > 0) {
-                                voucher.setUsedCount(voucher.getUsedCount() - 1);
-                            } else if (vr.getStatus() == VoucherRedemptionStatus.RESERVED && voucher.getReservedCount() != null && voucher.getReservedCount() > 0) {
-                                voucher.setReservedCount(voucher.getReservedCount() - 1);
-                            }
-                            voucherRepository.save(voucher);
-                        }
-                        vr.setStatus(VoucherRedemptionStatus.RELEASED);
-                        vr.setReleasedAt(now);
-                        vr.setUpdatedAt(now);
-                        voucherRedemptionRepository.save(vr);
-                    }
-                }
-            }
         }
     }
 

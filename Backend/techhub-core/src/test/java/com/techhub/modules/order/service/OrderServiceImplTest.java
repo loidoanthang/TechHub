@@ -126,6 +126,20 @@ class OrderServiceImplTest {
         activeUser.setEmail("buyer@techhub.vn");
         activeUser.setStatus(UserStatus.ACTIVE);
         activeUser.setEmailVerified(true);
+
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                orderService,
+                "orderCancellationHelper",
+                new com.techhub.modules.order.service.impl.OrderCancellationHelper(
+                        orderRepository,
+                        orderItemRepository,
+                        productVariantRepository,
+                        paymentRepository,
+                        refundTransactionRepository,
+                        voucherRedemptionRepository,
+                        voucherRepository
+                )
+        );
     }
 
     private Order createMockOrder(UUID orderId, String orderNumber, OrderStatus status, Shop shop, Payment payment) {
@@ -2082,5 +2096,64 @@ class OrderServiceImplTest {
                 .status(status)
                 .isDeleted(false)
                 .build();
+    }
+
+    @Test
+    @DisplayName("cancelBuyerOrder - Hủy đơn VNPAY PENDING_PAYMENT có 2 shop phải hủy cả cụm, hoàn kho, nhả voucher sàn và set Payment CANCELLED")
+    void cancelBuyerOrder_UnpaidVNPayCluster_CancelsAllSiblingsAndPayment() {
+        when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+
+        Payment payment = Payment.builder()
+                .id(UUID.randomUUID())
+                .user(activeUser)
+                .paymentMethod(PaymentMethod.VNPAY)
+                .status(PaymentStatus.PENDING)
+                .amount(new BigDecimal("500000.00"))
+                .build();
+
+        Shop shopA = createTestShop(UUID.randomUUID(), UUID.randomUUID(), ShopStatus.ACTIVE);
+        Shop shopB = createTestShop(UUID.randomUUID(), UUID.randomUUID(), ShopStatus.ACTIVE);
+
+        UUID orderIdA = UUID.randomUUID();
+        UUID orderIdB = UUID.randomUUID();
+        Order orderA = createMockOrder(orderIdA, "ORD-A", OrderStatus.PENDING_PAYMENT, shopA, payment);
+        Order orderB = createMockOrder(orderIdB, "ORD-B", OrderStatus.PENDING_PAYMENT, shopB, payment);
+
+        com.techhub.modules.voucher.entity.Voucher platVoucher = com.techhub.modules.voucher.entity.Voucher.builder()
+                .id(UUID.randomUUID())
+                .code("PLAT50K")
+                .reservedCount(1)
+                .usedCount(0)
+                .build();
+        com.techhub.modules.voucher.entity.VoucherRedemption platRedemption = com.techhub.modules.voucher.entity.VoucherRedemption.builder()
+                .id(UUID.randomUUID())
+                .voucher(platVoucher)
+                .paymentId(payment.getId())
+                .orderId(null)
+                .status(com.techhub.modules.voucher.enums.VoucherRedemptionStatus.RESERVED)
+                .build();
+
+        when(orderRepository.findByIdAndUserIdForUpdate(orderIdA, userId)).thenReturn(Optional.of(orderA));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
+        when(orderRepository.findByPaymentId(payment.getId())).thenReturn(List.of(orderA, orderB));
+        when(orderRepository.findByIdForUpdate(orderIdB)).thenReturn(Optional.of(orderB));
+        when(orderItemRepository.findByOrderId(any())).thenReturn(Collections.emptyList());
+        when(voucherRedemptionRepository.findByOrderId(any())).thenReturn(Collections.emptyList());
+        when(voucherRedemptionRepository.findByPaymentId(payment.getId())).thenReturn(List.of(platRedemption));
+        when(voucherRepository.findAllWithShopByIdInForUpdate(List.of(platVoucher.getId()))).thenReturn(List.of(platVoucher));
+
+        com.techhub.modules.order.dto.request.CancelOrderRequest req =
+                new com.techhub.modules.order.dto.request.CancelOrderRequest(
+                        com.techhub.modules.order.enums.CancellationReasonCode.OTHER, "Đổi ý");
+
+        var response = orderService.cancelBuyerOrder(userId, orderIdA, req);
+
+        assertEquals(OrderStatus.CANCELLED, response.status());
+        assertEquals(OrderStatus.CANCELLED, orderA.getStatus());
+        assertEquals(OrderStatus.CANCELLED, orderB.getStatus());
+        assertEquals(PaymentStatus.CANCELLED, payment.getStatus());
+        assertEquals(com.techhub.modules.voucher.enums.VoucherRedemptionStatus.RELEASED, platRedemption.getStatus());
+        assertEquals(0, platVoucher.getReservedCount());
+        verify(paymentRepository).save(payment);
     }
 }

@@ -90,6 +90,12 @@ class AdminOrderServiceImplTest {
     @Mock
     private com.techhub.modules.policy.service.PlatformPolicyProvider platformPolicyProvider;
 
+    @Mock
+    private com.techhub.modules.order.repository.CancellationRequestRepository cancellationRequestRepository;
+
+    @Mock
+    private com.techhub.modules.notification.service.NotificationDispatcher notificationDispatcher;
+
     @InjectMocks
     private AdminOrderServiceImpl adminOrderService;
 
@@ -135,6 +141,20 @@ class AdminOrderServiceImplTest {
         mockBuyer.setPhone("0987654321");
 
         lenient().when(platformPolicyProvider.getPlatformCommissionRate()).thenReturn(BigDecimal.valueOf(0.05));
+
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                adminOrderService,
+                "orderCancellationHelper",
+                new com.techhub.modules.order.service.impl.OrderCancellationHelper(
+                        orderRepository,
+                        orderItemRepository,
+                        productVariantRepository,
+                        paymentRepository,
+                        refundTransactionRepository,
+                        voucherRedemptionRepository,
+                        voucherRepository
+                )
+        );
     }
 
     private Order createMockOrder(UUID orderId, String orderNumber, OrderStatus status, BigDecimal productAmount, BigDecimal shippingFee, BigDecimal shopDiscount, BigDecimal platformDiscount) {
@@ -1357,5 +1377,60 @@ class AdminOrderServiceImplTest {
         BusinessException exBanned = assertThrows(BusinessException.class, () ->
                 adminOrderService.cancelAdminOrder(adminUserId, UUID.randomUUID(), new CancelOrderRequest(CancellationReasonCode.OTHER, "")));
         assertEquals(ErrorCode.ACCOUNT_BANNED, exBanned.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("TC-54: Admin hủy đơn phải nhả Voucher sàn, đóng CancellationRequest PENDING và gửi noti cho cả Buyer & Seller")
+    void tc54_cancelAdminOrder_releasesPlatformVoucher_closesPendingCancellation_andNotifiesBoth() {
+        when(userRepository.findById(adminUserId)).thenReturn(Optional.of(mockAdminUser));
+
+        UUID orderId = UUID.randomUUID();
+        Order order = createMockOrder(orderId, "ORD-ADMIN-PLAT", OrderStatus.CONFIRMED,
+                new BigDecimal("200000"), new BigDecimal("20000"), BigDecimal.ZERO, new BigDecimal("30000"));
+        Payment payment = order.getPayment();
+        payment.setPaymentMethod(PaymentMethod.VNPAY);
+        payment.setStatus(PaymentStatus.PAID);
+
+        Voucher platVoucher = Voucher.builder()
+                .id(UUID.randomUUID())
+                .code("PLAT30K")
+                .usedCount(1)
+                .reservedCount(0)
+                .build();
+        VoucherRedemption platRedemption = VoucherRedemption.builder()
+                .id(UUID.randomUUID())
+                .voucher(platVoucher)
+                .paymentId(payment.getId())
+                .orderId(null)
+                .status(VoucherRedemptionStatus.REDEEMED)
+                .build();
+
+        com.techhub.modules.order.entity.CancellationRequest pendingCr =
+                com.techhub.modules.order.entity.CancellationRequest.builder()
+                        .id(UUID.randomUUID())
+                        .order(order)
+                        .user(mockBuyer)
+                        .status(com.techhub.modules.order.enums.CancellationRequestStatus.PENDING)
+                        .build();
+
+        when(orderRepository.findByIdForUpdate(orderId)).thenReturn(Optional.of(order));
+        when(orderItemRepository.findByOrderId(orderId)).thenReturn(Collections.emptyList());
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
+        when(voucherRedemptionRepository.findByOrderId(orderId)).thenReturn(Collections.emptyList());
+        when(orderRepository.findByPaymentId(payment.getId())).thenReturn(List.of(order));
+        when(voucherRedemptionRepository.findByPaymentId(payment.getId())).thenReturn(List.of(platRedemption));
+        when(voucherRepository.findAllWithShopByIdInForUpdate(List.of(platVoucher.getId()))).thenReturn(List.of(platVoucher));
+        when(cancellationRequestRepository.findByOrderId(orderId)).thenReturn(Optional.of(pendingCr));
+        when(orderRepository.findWithDetailsById(orderId)).thenReturn(Optional.of(order));
+
+        CancelOrderRequest request = new CancelOrderRequest(CancellationReasonCode.OTHER, "Vi phạm chính sách");
+        AdminOrderDetailResponse response = adminOrderService.cancelAdminOrder(adminUserId, orderId, request);
+
+        assertEquals(OrderStatus.CANCELLED, response.status());
+        assertEquals(VoucherRedemptionStatus.RELEASED, platRedemption.getStatus());
+        assertEquals(0, platVoucher.getUsedCount());
+        assertEquals(com.techhub.modules.order.enums.CancellationRequestStatus.APPROVED, pendingCr.getStatus());
+        verify(cancellationRequestRepository).save(pendingCr);
+        verify(notificationDispatcher, times(2)).dispatch(any(), any(), anyString(), anyString(), eq("ORDER"), eq(orderId));
     }
 }

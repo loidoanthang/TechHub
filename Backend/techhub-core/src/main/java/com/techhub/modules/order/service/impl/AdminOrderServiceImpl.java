@@ -47,6 +47,10 @@ import com.techhub.modules.order.repository.OrderItemRepository;
 import com.techhub.modules.order.repository.OrderRepository;
 import com.techhub.modules.payment.entity.Payment;
 import com.techhub.modules.payment.entity.RefundTransaction;
+import com.techhub.modules.notification.enums.NotificationType;
+import com.techhub.modules.notification.service.NotificationDispatcher;
+import com.techhub.modules.order.enums.CancellationRequestStatus;
+import com.techhub.modules.order.repository.CancellationRequestRepository;
 import com.techhub.modules.payment.repository.PaymentRepository;
 import com.techhub.modules.payment.repository.RefundTransactionRepository;
 import com.techhub.modules.product.entity.ProductVariant;
@@ -74,6 +78,9 @@ public class AdminOrderServiceImpl implements AdminOrderService {
     private final RefundTransactionRepository refundTransactionRepository;
     private final VoucherRedemptionRepository voucherRedemptionRepository;
     private final VoucherRepository voucherRepository;
+    private final CancellationRequestRepository cancellationRequestRepository;
+    private final NotificationDispatcher notificationDispatcher;
+    private final OrderCancellationHelper orderCancellationHelper;
     private final com.techhub.modules.policy.service.PlatformPolicyProvider platformPolicyProvider;
 
     private static final Set<String> SORT_BY_WHITELIST = Set.of(
@@ -712,21 +719,6 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-
-        // 6. Step A: Restore inventory with deadlock prevention (BR-18.D.1)
-        restoreOrderInventory(order);
-
-        // 7. Step B: Process Payment compensation & refunds (BR-18.D.2)
-        processCancellationPayment(order, now);
-
-        // 8. Step C: Release and roll back vouchers (BR-18.D.3)
-        releaseOrderVouchers(order, now);
-
-        // 9. Step D: Update Order status, cancelledAt, and audit note
-        order.setStatus(OrderStatus.CANCELLED);
-        order.setCancelledAt(now);
-        order.setUpdatedAt(now);
-
         String adminIdentifier = (adminUser.getEmail() != null && !adminUser.getEmail().isBlank())
                 ? adminUser.getEmail() : adminUser.getId().toString();
         String cancelAudit = String.format("[Admin Cancel - %s]: %s%s",
@@ -734,134 +726,79 @@ public class AdminOrderServiceImpl implements AdminOrderService {
                 request.reasonCode().name(),
                 (request.reasonNote() != null && !request.reasonNote().isBlank()) ? " - " + request.reasonNote().trim() : ""
         );
-        String existingNote = order.getNote();
-        if (existingNote != null && !existingNote.isBlank()) {
-            String combined = existingNote + " | " + cancelAudit;
-            order.setNote(combined.length() > 500 ? combined.substring(0, 500) : combined);
-        } else {
-            order.setNote(cancelAudit.length() > 500 ? cancelAudit.substring(0, 500) : cancelAudit);
+        String reasonText = (request.reasonNote() != null && !request.reasonNote().isBlank())
+                ? request.reasonNote().trim()
+                : request.reasonCode().name();
+
+        if (order.getStatus() == OrderStatus.PENDING_PAYMENT
+                && order.getPayment() != null
+                && order.getPayment().getPaymentMethod() == PaymentMethod.VNPAY
+                && order.getPayment().getStatus() != PaymentStatus.PAID) {
+            List<Order> cancelledOrders = orderCancellationHelper.cancelPendingVNPayCluster(order, cancelAudit, now);
+            for (Order cancelled : cancelledOrders) {
+                closePendingCancellationRequest(cancelled, now);
+                notifyBuyerAndSellerAdminCancelled(cancelled, reasonText);
+            }
+            log.info("Unpaid VNPAY order cluster cancelled by admin {} starting from order {}", adminUser.getEmail(), orderId);
+            return getAdminOrderDetail(currentUserId, orderId);
         }
+
+        // 6. Step A: Restore inventory with deadlock prevention (BR-18.D.1)
+        orderCancellationHelper.restoreOrderInventory(order);
+
+        // 7. Step B: Process Payment compensation & refunds (BR-18.D.2)
+        orderCancellationHelper.processCancellationPayment(order, now, "ADMIN_REFUND_");
+
+        // 8. Step C: Release and roll back vouchers (BR-18.D.3)
+        orderCancellationHelper.releaseOrderVouchers(order, now);
+
+        // 8.5. Close any pending buyer cancellation request on this order
+        closePendingCancellationRequest(order, now);
+
+        // 9. Step D: Update Order status, cancelledAt, and audit note
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelledAt(now);
+        order.setUpdatedAt(now);
+        orderCancellationHelper.appendOrderNote(order, cancelAudit);
         orderRepository.save(order);
+
+        notifyBuyerAndSellerAdminCancelled(order, reasonText);
 
         log.info("Order {} successfully cancelled by admin {}", orderId, adminUser.getEmail());
         return getAdminOrderDetail(currentUserId, orderId);
     }
 
-    private void restoreOrderInventory(Order order) {
-        List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
-        if (items == null || items.isEmpty()) {
-            return;
-        }
-
-        // Sort variant IDs in ascending order to prevent deadlocks (TC-11)
-        List<UUID> sortedVariantIds = items.stream()
-                .map(OrderItem::getProductVariant)
-                .filter(Objects::nonNull)
-                .map(ProductVariant::getId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .sorted()
-                .toList();
-
-        if (sortedVariantIds.isEmpty()) {
-            return;
-        }
-
-        List<ProductVariant> variants = productVariantRepository.findAllByIdInForUpdate(sortedVariantIds);
-        Map<UUID, ProductVariant> variantMap = variants.stream()
-                .collect(Collectors.toMap(ProductVariant::getId, v -> v));
-
-        for (OrderItem item : items) {
-            if (item.getProductVariant() != null && item.getProductVariant().getId() != null) {
-                ProductVariant variant = variantMap.get(item.getProductVariant().getId());
-                if (variant != null) {
-                    variant.setStockQuantity(variant.getStockQuantity() + item.getQuantity());
-                }
+    private void closePendingCancellationRequest(Order order, LocalDateTime now) {
+        cancellationRequestRepository.findByOrderId(order.getId()).ifPresent(cr -> {
+            if (cr.getStatus() == CancellationRequestStatus.PENDING) {
+                cr.setStatus(CancellationRequestStatus.APPROVED);
+                cr.setSellerResponse("Admin đã hủy đơn hàng");
+                cr.setRespondedAt(now);
+                cancellationRequestRepository.save(cr);
             }
-        }
-        productVariantRepository.saveAll(variants);
+        });
     }
 
-    private void processCancellationPayment(Order order, LocalDateTime now) {
-        if (order.getPayment() == null || order.getPayment().getId() == null) {
-            return;
+    private void notifyBuyerAndSellerAdminCancelled(Order order, String reasonText) {
+        if (order.getUser() != null) {
+            notificationDispatcher.dispatch(
+                    order.getUser().getId(),
+                    NotificationType.ORDER,
+                    "Đơn hàng đã bị hủy bởi quản trị viên",
+                    "Đơn hàng #" + order.getOrderNumber() + " đã bị hủy bởi quản trị viên. Lý do: " + reasonText,
+                    "ORDER",
+                    order.getId()
+            );
         }
-
-        // Lock payment row to prevent race conditions on shared multi-order payments
-        Payment payment = paymentRepository.findByIdForUpdate(order.getPayment().getId())
-                .orElse(order.getPayment());
-
-        BigDecimal orderAmount = Objects.requireNonNullElse(order.getTotalAmount(), BigDecimal.ZERO);
-
-        if (payment.getStatus() == PaymentStatus.PAID) {
-            BigDecimal currentRefunded = Objects.requireNonNullElse(payment.getRefundedAmount(), BigDecimal.ZERO);
-            payment.setRefundedAmount(currentRefunded.add(orderAmount));
-            payment.setUpdatedAt(now);
-            paymentRepository.save(payment);
-
-            RefundMethod refundMethod = payment.getPaymentMethod() == PaymentMethod.VNPAY
-                    ? RefundMethod.GATEWAY_REFUND
-                    : RefundMethod.BANK_TRANSFER_MANUAL;
-
-            RefundTransaction refundTx = RefundTransaction.builder()
-                    .payment(payment)
-                    .order(order)
-                    .amount(orderAmount)
-                    .refundMethod(refundMethod)
-                    .status(RefundStatus.SUCCESS)
-                    .gatewayRefundId("ADMIN_REFUND_" + order.getOrderNumber() + "_" + System.currentTimeMillis())
-                    .createdAt(now)
-                    .build();
-            refundTransactionRepository.save(refundTx);
-        } else if (payment.getStatus() == PaymentStatus.PENDING) {
-            if (payment.getPaymentMethod() == PaymentMethod.COD) {
-                BigDecimal currentAmount = Objects.requireNonNullElse(payment.getAmount(), BigDecimal.ZERO);
-                payment.setAmount(currentAmount.subtract(orderAmount).max(BigDecimal.ZERO));
-            }
-            payment.setUpdatedAt(now);
-
-            List<Order> siblingOrders = orderRepository.findByPaymentId(payment.getId());
-            boolean allCancelled = siblingOrders != null && siblingOrders.stream()
-                    .allMatch(o -> Objects.equals(o.getId(), order.getId()) || o.getStatus() == OrderStatus.CANCELLED);
-            if (allCancelled) {
-                payment.setStatus(PaymentStatus.CANCELLED);
-            }
-            paymentRepository.save(payment);
-        }
-    }
-
-    private void releaseOrderVouchers(Order order, LocalDateTime now) {
-        List<VoucherRedemption> redemptions = voucherRedemptionRepository.findByOrderId(order.getId());
-        if (redemptions == null || redemptions.isEmpty()) {
-            return;
-        }
-
-        for (VoucherRedemption redemption : redemptions) {
-            if (redemption.getStatus() == VoucherRedemptionStatus.REDEEMED) {
-                Voucher voucher = redemption.getVoucher();
-                if (voucher != null) {
-                    int usedCount = voucher.getUsedCount() != null ? voucher.getUsedCount() : 0;
-                    voucher.setUsedCount(Math.max(0, usedCount - 1));
-                    voucher.setUpdatedAt(now);
-                    voucherRepository.save(voucher);
-                }
-                redemption.setStatus(VoucherRedemptionStatus.RELEASED);
-                redemption.setReleasedAt(now);
-                redemption.setUpdatedAt(now);
-                voucherRedemptionRepository.save(redemption);
-            } else if (redemption.getStatus() == VoucherRedemptionStatus.RESERVED) {
-                Voucher voucher = redemption.getVoucher();
-                if (voucher != null) {
-                    int reservedCount = voucher.getReservedCount() != null ? voucher.getReservedCount() : 0;
-                    voucher.setReservedCount(Math.max(0, reservedCount - 1));
-                    voucher.setUpdatedAt(now);
-                    voucherRepository.save(voucher);
-                }
-                redemption.setStatus(VoucherRedemptionStatus.RELEASED);
-                redemption.setReleasedAt(now);
-                redemption.setUpdatedAt(now);
-                voucherRedemptionRepository.save(redemption);
-            }
+        if (order.getShop() != null && order.getShop().getSeller() != null && order.getShop().getSeller().getUser() != null) {
+            notificationDispatcher.dispatch(
+                    order.getShop().getSeller().getUser().getId(),
+                    NotificationType.ORDER,
+                    "Đơn hàng đã bị hủy bởi quản trị viên",
+                    "Đơn hàng #" + order.getOrderNumber() + " đã bị hủy bởi quản trị viên. Lý do: " + reasonText,
+                    "ORDER",
+                    order.getId()
+            );
         }
     }
 }

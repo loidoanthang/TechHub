@@ -252,6 +252,64 @@ public class OrderEscrowScheduledTasks {
         }
     }
 
+    /**
+     * Job 4: Auto-cancel expired VNPAY payments past configured timeout on DB,
+     * restoring order inventory and releasing reserved vouchers.
+     */
+    @Transactional
+    @Scheduled(cron = "${app.scheduling.vnpay-expire-cron:0 */5 * * * *}")
+    public void autoCancelExpiredVNPayPayments() {
+        int timeoutMinutes = platformPolicyProvider.getVNPayPaymentTimeoutMinutes();
+        LocalDateTime threshold = LocalDateTime.now().minusMinutes(timeoutMinutes);
+        log.info("Running autoCancelExpiredVNPayPayments task for payments before {}", threshold);
+
+        List<Payment> expiredPayments = paymentRepository.findExpiredPayments(
+                PaymentMethod.VNPAY,
+                List.of(PaymentStatus.PENDING, PaymentStatus.FAILED),
+                threshold,
+                PageRequest.of(0, 50)
+        );
+
+        for (Payment p : expiredPayments) {
+            try {
+                cancelExpiredVNPayPayment(p.getId());
+            } catch (Exception e) {
+                log.error("Failed to auto-cancel expired VNPAY payment {}", p.getId(), e);
+            }
+        }
+    }
+
+    @Transactional
+    public void cancelExpiredVNPayPayment(UUID paymentId) {
+        LocalDateTime now = LocalDateTime.now();
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId).orElse(null);
+        if (payment == null || payment.getPaymentMethod() != PaymentMethod.VNPAY) {
+            return;
+        }
+        if (payment.getStatus() != PaymentStatus.PENDING && payment.getStatus() != PaymentStatus.FAILED) {
+            return;
+        }
+
+        payment.setStatus(PaymentStatus.CANCELLED);
+        payment.setUpdatedAt(now);
+        paymentRepository.save(payment);
+
+        List<Order> orders = orderRepository.findByPaymentId(paymentId);
+        for (Order o : orders) {
+            Order lockedOrder = orderRepository.findByIdForUpdate(o.getId()).orElse(null);
+            if (lockedOrder != null && lockedOrder.getStatus() == OrderStatus.PENDING_PAYMENT) {
+                lockedOrder.setStatus(OrderStatus.CANCELLED);
+                lockedOrder.setCancelledAt(now);
+                lockedOrder.setUpdatedAt(now);
+
+                restoreOrderInventory(lockedOrder);
+                releaseOrderVouchers(lockedOrder, now);
+                orderRepository.save(lockedOrder);
+                log.info("Auto-cancelled expired PENDING_PAYMENT order {} for payment {}", lockedOrder.getId(), paymentId);
+            }
+        }
+    }
+
     private void settleOrderToSellerWallet(Order order, LocalDateTime now) {
         if (order.getShop() == null || order.getShop().getSeller() == null) {
             return;
