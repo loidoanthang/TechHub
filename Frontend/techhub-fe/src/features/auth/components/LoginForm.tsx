@@ -266,10 +266,7 @@ export function LoginForm() {
                 <span>Đang xác thực...</span>
               </>
             ) : isRedirecting ? (
-              <>
-                <CheckCircle2 className="w-5 h-5 text-emerald-300" />
-                <span>Đăng nhập thành công</span>
-              </>
+              <span>Đăng nhập thành công</span>
             ) : (
               <>
                 <span>Đăng nhập</span>

@@ -47,15 +47,7 @@ export function ToastContainer() {
           <div
             key={toast.id}
             role="status"
-            className={`pointer-events-auto flex items-center justify-between gap-3 p-3.5 px-4 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border transition-all duration-300 animate-in fade-in slide-in-from-top-3 bg-white text-[#0b1c30] ${
-              isSuccess
-                ? "border-emerald-200 shadow-emerald-500/5"
-                : isError
-                ? "border-rose-200 shadow-rose-500/5"
-                : isWarning
-                ? "border-amber-200 shadow-amber-500/5"
-                : "border-[#dce9ff] shadow-[#0045cc]/5"
-            }`}
+            className="pointer-events-auto flex items-center justify-between gap-3 p-3.5 px-4 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-slate-200/80 transition-all duration-300 animate-in fade-in slide-in-from-top-3 bg-white text-[#0b1c30]"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               {isSuccess && (
@@ -83,7 +75,7 @@ export function ToastContainer() {
                   {toast.message}
                 </p>
                 {toast.description && (
-                  <p className="text-[11px] text-slate-500 leading-snug truncate mt-0.5">
+                  <p className="text-xs text-slate-500 leading-snug truncate mt-0.5">
                     {toast.description}
                   </p>
                 )}
