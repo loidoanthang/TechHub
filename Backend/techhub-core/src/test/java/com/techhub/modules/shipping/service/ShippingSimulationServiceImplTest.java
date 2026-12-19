@@ -1,8 +1,11 @@
 package com.techhub.modules.shipping.service;
 
+import com.techhub.modules.notification.enums.NotificationType;
+import com.techhub.modules.notification.service.NotificationDispatcher;
 import com.techhub.modules.shipping.dto.response.ShippingSimulationResponse;
 import com.techhub.modules.order.entity.Order;
 import com.techhub.modules.payment.entity.Payment;
+import com.techhub.modules.user.entity.User;
 import com.techhub.modules.order.enums.OrderStatus;
 import com.techhub.modules.payment.enums.PaymentMethod;
 import com.techhub.modules.payment.enums.PaymentStatus;
@@ -41,6 +44,9 @@ class ShippingSimulationServiceImplTest {
 
     @Mock
     private PaymentRepository paymentRepository;
+
+    @Mock
+    private NotificationDispatcher notificationDispatcher;
 
     @InjectMocks
     private ShippingSimulationServiceImpl shippingSimulationService;
@@ -89,7 +95,10 @@ class ShippingSimulationServiceImplTest {
     @DisplayName("TC-01: Chuyển chặng thành công WAITING_FOR_PICKUP -> SHIPPING")
     void tc01_advanceShippingLifecycle_WaitingToShipping_Success() {
         UUID orderId = UUID.randomUUID();
+        User buyer = new User();
+        buyer.setId(UUID.randomUUID());
         Order order = createMockOrder(orderId, OrderStatus.WAITING_FOR_PICKUP, mockCodPayment);
+        order.setUser(buyer);
 
         when(orderRepository.findByStatusOrderByCreatedAtAsc(eq(OrderStatus.WAITING_FOR_PICKUP), any(Pageable.class)))
                 .thenReturn(List.of(order));
@@ -106,13 +115,18 @@ class ShippingSimulationServiceImplTest {
 
         verify(orderRepository, times(1)).saveAll(any());
         verify(paymentRepository, never()).save(any());
+        verify(notificationDispatcher).dispatch(eq(buyer.getId()), eq(NotificationType.ORDER),
+                eq("Đơn hàng đang trên đường giao"), anyString(), eq("ORDER"), eq(orderId));
     }
 
     @Test
     @DisplayName("TC-02: Chuyển chặng SHIPPING -> DELIVERED cho đơn COD lẻ 1 Shop -> Payment chuyển sang PAID")
     void tc02_advanceShippingLifecycle_ShippingToDelivered_AndCodSingleOrder_Paid() {
         UUID orderId = UUID.randomUUID();
+        User buyer = new User();
+        buyer.setId(UUID.randomUUID());
         Order order = createMockOrder(orderId, OrderStatus.SHIPPING, mockCodPayment);
+        order.setUser(buyer);
 
         when(orderRepository.findByStatusOrderByCreatedAtAsc(eq(OrderStatus.WAITING_FOR_PICKUP), any(Pageable.class)))
                 .thenReturn(Collections.emptyList());
@@ -133,6 +147,8 @@ class ShippingSimulationServiceImplTest {
 
         verify(orderRepository, times(1)).save(order);
         verify(paymentRepository, times(1)).save(mockCodPayment);
+        verify(notificationDispatcher).dispatch(eq(buyer.getId()), eq(NotificationType.ORDER),
+                eq("Giao hàng thành công"), anyString(), eq("ORDER"), eq(orderId));
     }
 
     @Test

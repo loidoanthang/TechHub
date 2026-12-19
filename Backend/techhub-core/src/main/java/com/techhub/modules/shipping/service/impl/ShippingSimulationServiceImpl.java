@@ -8,6 +8,8 @@ import com.techhub.modules.payment.enums.PaymentMethod;
 import com.techhub.modules.payment.enums.PaymentStatus;
 import com.techhub.modules.order.repository.OrderRepository;
 import com.techhub.modules.payment.repository.PaymentRepository;
+import com.techhub.modules.notification.enums.NotificationType;
+import com.techhub.modules.notification.service.NotificationDispatcher;
 import com.techhub.modules.shipping.service.ShippingSimulationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
-import com.techhub.modules.shipping.service.ShippingSimulationService;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +29,7 @@ public class ShippingSimulationServiceImpl implements ShippingSimulationService 
 
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
+    private final NotificationDispatcher notificationDispatcher;
 
     private final AtomicBoolean isRunning = new AtomicBoolean(false);
 
@@ -67,6 +69,18 @@ public class ShippingSimulationServiceImpl implements ShippingSimulationService 
                 if (!toSaveWaiting.isEmpty()) {
                     orderRepository.saveAll(toSaveWaiting);
                     log.info("Advanced {} orders from WAITING_FOR_PICKUP to SHIPPING", toSaveWaiting.size());
+                    for (Order order : toSaveWaiting) {
+                        if (order.getUser() != null) {
+                            notificationDispatcher.dispatch(
+                                    order.getUser().getId(),
+                                    NotificationType.ORDER,
+                                    "Đơn hàng đang trên đường giao",
+                                    "Đơn hàng #" + order.getOrderNumber() + " đã được giao cho đơn vị vận chuyển và đang trên đường tới bạn.",
+                                    "ORDER",
+                                    order.getId()
+                            );
+                        }
+                    }
                 }
             }
 
@@ -81,6 +95,17 @@ public class ShippingSimulationServiceImpl implements ShippingSimulationService 
                         order.setUpdatedAt(now);
                         orderRepository.save(order);
                         processedShipping++;
+
+                        if (order.getUser() != null) {
+                            notificationDispatcher.dispatch(
+                                    order.getUser().getId(),
+                                    NotificationType.ORDER,
+                                    "Giao hàng thành công",
+                                    "Đơn hàng #" + order.getOrderNumber() + " đã được giao thành công. Hãy kiểm tra sản phẩm và để lại đánh giá nhé!",
+                                    "ORDER",
+                                    order.getId()
+                            );
+                        }
 
                         Payment payment = order.getPayment();
                         if (payment != null && payment.getPaymentMethod() == PaymentMethod.COD && payment.getStatus() != PaymentStatus.PAID) {
