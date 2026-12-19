@@ -1,5 +1,6 @@
 package com.techhub.modules.user.service;
 
+import com.techhub.common.VNPayUtils;
 import com.techhub.config.properties.VNPayProperties;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
@@ -22,7 +23,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -156,5 +159,83 @@ class UserPaymentInfoServiceImplTest {
 
         assertEquals(PaymentInfoStatus.REMOVED, info.getStatus());
         verify(vnPayService, times(1)).removeToken(userId, "VNP_TOKEN_123", "127.0.0.1");
+    }
+
+    @Test
+    @DisplayName("processTokenCreateIpn: Chặn cứng khi sai checksum dù có vnp_response_code=00 và vnp_token")
+    void processTokenCreateIpn_InvalidChecksum_ReturnsInvalidChecksumAndNeverSaves() {
+        when(vnPayProperties.getHashSecret()).thenReturn("TEST_SECRET_KEY");
+        Map<String, String> params = new HashMap<>();
+        params.put("vnp_response_code", "00");
+        params.put("vnp_token", "FAKE_TOKEN_123");
+        params.put("vnp_app_user_id", userId.toString());
+        params.put("vnp_secure_hash", "INVALID_SIGNATURE");
+
+        VNPayIpnResponse response = service.processTokenCreateIpn(params);
+
+        assertEquals("97", response.rspCode());
+        verify(userRepository, never()).findByIdForUpdate(any());
+        verify(userPaymentInfoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("processTokenCreateIpn: Từ chối lưu thẻ mới và thu hồi token khi user đã đủ 5 thẻ active")
+    void processTokenCreateIpn_NewCard_LimitExceeded_RevokesTokenAndDoesNotSave() {
+        String secret = "TEST_SECRET_KEY";
+        when(vnPayProperties.getHashSecret()).thenReturn(secret);
+        Map<String, String> params = new HashMap<>();
+        params.put("vnp_response_code", "00");
+        params.put("vnp_token", "NEW_TOKEN_6");
+        params.put("vnp_app_user_id", userId.toString());
+        params.put("vnp_bank_code", "NCB");
+        params.put("vnp_card_number", "970419******6666");
+        params.put("vnp_secure_hash", VNPayUtils.hashAllFields(params, secret));
+
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(activeUser));
+        when(userPaymentInfoRepository.findByVnpToken("NEW_TOKEN_6")).thenReturn(Optional.empty());
+        when(userPaymentInfoRepository.findByUserIdAndBankCodeAndCardMask(userId, "NCB", "970419******6666"))
+                .thenReturn(Optional.empty());
+        when(userPaymentInfoRepository.countByUserIdAndStatus(userId, PaymentInfoStatus.ACTIVE)).thenReturn(5L);
+
+        VNPayIpnResponse response = service.processTokenCreateIpn(params);
+
+        assertEquals("00", response.rspCode());
+        verify(userPaymentInfoRepository, never()).save(any());
+        verify(vnPayService, times(1)).removeToken(userId, "NEW_TOKEN_6", "127.0.0.1");
+    }
+
+    @Test
+    @DisplayName("processTokenCreateIpn: Không tái kích hoạt thẻ REMOVED khi user đã đủ 5 thẻ active")
+    void processTokenCreateIpn_ReactivateRemovedCard_LimitExceeded_DoesNotSave() {
+        String secret = "TEST_SECRET_KEY";
+        when(vnPayProperties.getHashSecret()).thenReturn(secret);
+        Map<String, String> params = new HashMap<>();
+        params.put("vnp_response_code", "00");
+        params.put("vnp_token", "NEW_TOKEN_REACTIVATE");
+        params.put("vnp_app_user_id", userId.toString());
+        params.put("vnp_bank_code", "NCB");
+        params.put("vnp_card_number", "970419******1111");
+        params.put("vnp_secure_hash", VNPayUtils.hashAllFields(params, secret));
+
+        UserPaymentInfo removedCard = UserPaymentInfo.builder()
+                .id(UUID.randomUUID())
+                .user(activeUser)
+                .bankCode("NCB")
+                .cardMask("970419******1111")
+                .vnpToken("OLD_TOKEN")
+                .status(PaymentInfoStatus.REMOVED)
+                .build();
+
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(activeUser));
+        when(userPaymentInfoRepository.findByVnpToken("NEW_TOKEN_REACTIVATE")).thenReturn(Optional.empty());
+        when(userPaymentInfoRepository.findByUserIdAndBankCodeAndCardMask(userId, "NCB", "970419******1111"))
+                .thenReturn(Optional.of(removedCard));
+        when(userPaymentInfoRepository.countByUserIdAndStatus(userId, PaymentInfoStatus.ACTIVE)).thenReturn(5L);
+
+        VNPayIpnResponse response = service.processTokenCreateIpn(params);
+
+        assertEquals("00", response.rspCode());
+        verify(userPaymentInfoRepository, never()).save(any());
+        verify(vnPayService, times(1)).removeToken(userId, "NEW_TOKEN_REACTIVATE", "127.0.0.1");
     }
 }

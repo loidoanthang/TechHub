@@ -72,7 +72,7 @@ public final class VNPayUtils {
             String key = entry.getKey();
             String value = entry.getValue();
             if (key != null && !key.isBlank() && value != null && !value.isBlank()) {
-                if (!"vnp_SecureHash".equalsIgnoreCase(key) && !"vnp_SecureHashType".equalsIgnoreCase(key)) {
+                if (!isSignatureField(key)) {
                     sortedFields.put(key, value);
                 }
             }
@@ -109,7 +109,7 @@ public final class VNPayUtils {
             String key = entry.getKey();
             String value = entry.getValue();
             if (key != null && !key.isBlank() && value != null && !value.isBlank()) {
-                if (!"vnp_SecureHash".equalsIgnoreCase(key) && !"vnp_SecureHashType".equalsIgnoreCase(key)) {
+                if (!isSignatureField(key)) {
                     sortedFields.put(key, value);
                 }
             }
@@ -183,7 +183,7 @@ public final class VNPayUtils {
             String key = entry.getKey();
             String value = entry.getValue();
             if (key != null && !key.isBlank() && value != null && !value.isBlank()) {
-                if (!"vnp_SecureHash".equalsIgnoreCase(key) && !"vnp_SecureHashType".equalsIgnoreCase(key)) {
+                if (!isSignatureField(key)) {
                     sortedFields.put(key, value.replace(" ", "+"));
                 }
             }
@@ -217,7 +217,7 @@ public final class VNPayUtils {
             String key = entry.getKey();
             String value = entry.getValue();
             if (key != null && !key.isBlank() && value != null && !value.isBlank()) {
-                if (!"vnp_SecureHash".equalsIgnoreCase(key) && !"vnp_SecureHashType".equalsIgnoreCase(key)) {
+                if (!isSignatureField(key)) {
                     sortedFields.put(key, value);
                 }
             }
@@ -236,6 +236,13 @@ public final class VNPayUtils {
         }
 
         return hmacSHA512(secretKey, hashData.toString());
+    }
+
+    private static boolean isSignatureField(String key) {
+        return "vnp_SecureHash".equalsIgnoreCase(key)
+                || "vnp_SecureHashType".equalsIgnoreCase(key)
+                || "vnp_secure_hash".equalsIgnoreCase(key)
+                || "vnp_secure_hash_type".equalsIgnoreCase(key);
     }
 
     /**

@@ -68,15 +68,9 @@ public class UserPaymentInfoServiceImpl implements UserPaymentInfoService {
     public VNPayIpnResponse processTokenCreateIpn(Map<String, String> queryParams) {
         log.info("Processing VNPAY Token Create IPN: {}", queryParams);
 
-        boolean validChecksum = VNPayUtils.verifySignature(queryParams, vnPayProperties.getHashSecret());
-        if (!validChecksum) {
-            log.warn("VNPAY Token Create IPN: Checksum verification failed, verifying presence of mandatory response fields");
-            // If vnp_token and vnp_response_code=00 are present in redirect callback, continue processing to save card
-            String responseCode = getParam(queryParams, "vnp_response_code");
-            String token = getParam(queryParams, "vnp_token");
-            if (!"00".equals(responseCode) || token == null || token.isBlank()) {
-                return VNPayIpnResponse.invalidChecksum();
-            }
+        if (!VNPayUtils.verifySignature(queryParams, vnPayProperties.getHashSecret())) {
+            log.warn("VNPAY Token Create IPN: Invalid checksum detected");
+            return VNPayIpnResponse.invalidChecksum();
         }
 
         String responseCode = getParam(queryParams, "vnp_response_code");
@@ -117,16 +111,30 @@ public class UserPaymentInfoServiceImpl implements UserPaymentInfoService {
             return VNPayIpnResponse.orderNotFound();
         }
 
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        Optional<User> userOpt = userRepository.findByIdForUpdate(userId);
+        if (userOpt.isEmpty()) {
+            log.warn("VNPAY Token Create IPN: user not found for userId={}", userId);
+            return VNPayIpnResponse.orderNotFound();
+        }
+        User user = userOpt.get();
 
         // 1. Kiểm tra nếu chính xác token này đã tồn tại
         Optional<UserPaymentInfo> existingByTokenOpt = userPaymentInfoRepository.findByVnpToken(token);
         if (existingByTokenOpt.isPresent()) {
             UserPaymentInfo existing = existingByTokenOpt.get();
+            if (existing.getStatus() == PaymentInfoStatus.ACTIVE) {
+                log.info("Token already exists and active for userId={}: token={}", userId, token);
+                return VNPayIpnResponse.success();
+            }
+            long activeCount = userPaymentInfoRepository.countByUserIdAndStatus(userId, PaymentInfoStatus.ACTIVE);
+            if (activeCount >= MAX_PAYMENT_INFO_PER_USER) {
+                log.warn("VNPAY Token Create IPN: limit exceeded ({}) when reactivating token for userId={}", MAX_PAYMENT_INFO_PER_USER, userId);
+                revokeOrphanTokenSafely(userId, token);
+                return new VNPayIpnResponse("00", "Payment info limit exceeded");
+            }
             existing.setStatus(PaymentInfoStatus.ACTIVE);
             userPaymentInfoRepository.save(existing);
-            log.info("Token already exists, reactivated for userId={}: token={}", userId, token);
+            log.info("Token reactivated for userId={}: token={}", userId, token);
             return VNPayIpnResponse.success();
         }
 
@@ -141,6 +149,14 @@ public class UserPaymentInfoServiceImpl implements UserPaymentInfoService {
 
         if (existingCardOpt.isPresent()) {
             UserPaymentInfo existingCard = existingCardOpt.get();
+            if (existingCard.getStatus() != PaymentInfoStatus.ACTIVE) {
+                long activeCount = userPaymentInfoRepository.countByUserIdAndStatus(userId, PaymentInfoStatus.ACTIVE);
+                if (activeCount >= MAX_PAYMENT_INFO_PER_USER) {
+                    log.warn("VNPAY Token Create IPN: limit exceeded ({}) when reactivating card for userId={}", MAX_PAYMENT_INFO_PER_USER, userId);
+                    revokeOrphanTokenSafely(userId, token);
+                    return new VNPayIpnResponse("00", "Payment info limit exceeded");
+                }
+            }
             String oldToken = existingCard.getVnpToken();
 
             // Cập nhật token mới và trạng thái ACTIVE (nếu trước đó bị REMOVED/INACTIVE)
@@ -154,19 +170,19 @@ public class UserPaymentInfoServiceImpl implements UserPaymentInfoService {
 
             // Thu hồi token cũ trên VNPAY nếu có
             if (oldToken != null && !oldToken.isBlank() && !oldToken.equals(token)) {
-                try {
-                    vnPayService.removeToken(userId, oldToken, "127.0.0.1");
-                    log.info("Revoked old token on VNPAY: oldToken={}", oldToken);
-                } catch (Exception ex) {
-                    log.warn("Failed to revoke old token on VNPAY for userId={}: {}", userId, ex.getMessage());
-                }
+                revokeOrphanTokenSafely(userId, oldToken);
             }
 
             return VNPayIpnResponse.success();
         }
 
-        // 3. Thẻ hoàn toàn mới: Tạo mới bản ghi
+        // 3. Thẻ hoàn toàn mới: Kiểm tra lại giới hạn tối đa 5 thẻ dưới lock bi quan
         long activeCount = userPaymentInfoRepository.countByUserIdAndStatus(userId, PaymentInfoStatus.ACTIVE);
+        if (activeCount >= MAX_PAYMENT_INFO_PER_USER) {
+            log.warn("VNPAY Token Create IPN: limit exceeded ({}) for new card, revoking token for userId={}", MAX_PAYMENT_INFO_PER_USER, userId);
+            revokeOrphanTokenSafely(userId, token);
+            return new VNPayIpnResponse("00", "Payment info limit exceeded");
+        }
         boolean isDefault = (activeCount == 0);
 
         UserPaymentInfo paymentInfo = UserPaymentInfo.builder()
@@ -263,6 +279,15 @@ public class UserPaymentInfoServiceImpl implements UserPaymentInfoService {
                         userPaymentInfoRepository.save(nextDefault);
                         log.info("Promoted payment info {} to new default for userId={}", nextDefault.getId(), userId);
                     });
+        }
+    }
+
+    private void revokeOrphanTokenSafely(UUID userId, String token) {
+        try {
+            vnPayService.removeToken(userId, token, "127.0.0.1");
+            log.info("Revoked VNPAY token: userId={}, token={}", userId, token);
+        } catch (Exception ex) {
+            log.warn("Failed to revoke VNPAY token for userId={}: {}", userId, ex.getMessage());
         }
     }
 
