@@ -15,6 +15,8 @@ export interface PublicShopResponse {
   createdAt: string;
   // Seller's User id for chat.
   sellerUserId?: string | null;
+  followerCount: number;
+  productCount: number;
 }
 
 export interface CartShopVoucherResponse {

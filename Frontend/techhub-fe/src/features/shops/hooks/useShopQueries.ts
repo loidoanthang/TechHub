@@ -39,34 +39,32 @@ export function useShopProductsQuery(
   shopName?: string,
   params?: ShopProductsQueryParams
 ) {
+  const normalizedParams: ShopProductsQueryParams = {
+    keyword: params?.keyword,
+    sortBy: params?.sortBy ?? "newest",
+    page: params?.page ?? 0,
+    size: params?.size ?? 24,
+  };
+
   return useQuery({
-    queryKey: SHOP_KEYS.products(shopId, shopName, params),
+    queryKey: SHOP_KEYS.products(shopId, shopName, normalizedParams),
     queryFn: async () => {
-      const res = await shopApi.getShopProducts(params);
-      const page = res.data;
-      if (!page) return { content: [], totalElements: 0, totalPages: 0 };
-
-      // Resilient filtering by shopId OR shopName
-      const normalizedShopId = shopId?.trim().toLowerCase();
-      const normalizedShopName = shopName?.trim().toLowerCase();
-
-      const filteredContent = page.content.filter((p) => {
-        if (normalizedShopId && p.shopId?.toLowerCase() === normalizedShopId) {
-          return true;
-        }
-        if (normalizedShopName && p.shopName?.toLowerCase() === normalizedShopName) {
-          return true;
-        }
-        return !normalizedShopId && !normalizedShopName;
+      const res = await shopApi.getShopProducts({
+        ...normalizedParams,
+        shopId,
       });
-
-      return {
-        ...page,
-        content: filteredContent,
-        totalElements: filteredContent.length,
-      };
+      return (
+        res.data ?? {
+          content: [],
+          pageNumber: normalizedParams.page ?? 0,
+          pageSize: normalizedParams.size ?? 24,
+          totalElements: 0,
+          totalPages: 0,
+          last: true,
+        }
+      );
     },
-    enabled: Boolean(shopId || shopName),
+    enabled: Boolean(shopId),
     staleTime: 60 * 1000,
   });
 }

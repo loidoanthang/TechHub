@@ -3,10 +3,8 @@
 import { useState } from "react";
 import Image from "next/image";
 import {
-  BadgeCheck,
   MapPin,
   Calendar,
-  ShieldCheck,
   Package,
   UserPlus,
   UserCheck,
@@ -42,8 +40,9 @@ export function ShopHeaderBanner({ shop, productCount = 0 }: ShopHeaderBannerPro
   );
   const isPending = followMutation.isPending || unfollowMutation.isPending;
 
-  // Track live follower count when mutation succeeds
+  // Track live follower count after follow/unfollow mutations
   const [liveFollowerCount, setLiveFollowerCount] = useState<number | null>(null);
+  const displayFollowerCount = liveFollowerCount ?? shop.followerCount ?? 0;
 
   // BR-23 Anti-Self-Follow: Check if current user owns this shop
   const isSeller = !!(isAuthenticated && user?.roles?.includes("SELLER"));
@@ -58,7 +57,7 @@ export function ShopHeaderBanner({ shop, productCount = 0 }: ShopHeaderBannerPro
       return;
     }
     if (isOwnShop) {
-      toast.error("Bạn không thể tự theo dõi gian hàng của chính mình (BR-23)");
+      toast.error("Bạn không thể tự theo dõi gian hàng của chính mình");
       return;
     }
     if (!shop.sellerName) return;
@@ -66,7 +65,9 @@ export function ShopHeaderBanner({ shop, productCount = 0 }: ShopHeaderBannerPro
     if (isFollowing) {
       unfollowMutation.mutate(shop.sellerName, {
         onSuccess: () => {
-          setLiveFollowerCount((prev) => (prev !== null && prev > 0 ? prev - 1 : null));
+          setLiveFollowerCount((prev) =>
+            Math.max(0, (prev ?? shop.followerCount ?? 0) - 1)
+          );
         },
       });
     } else {
@@ -75,7 +76,7 @@ export function ShopHeaderBanner({ shop, productCount = 0 }: ShopHeaderBannerPro
           if (res?.data?.followerCount != null) {
             setLiveFollowerCount(res.data.followerCount);
           } else {
-            setLiveFollowerCount((prev) => (prev ?? 0) + 1);
+            setLiveFollowerCount((prev) => (prev ?? shop.followerCount ?? 0) + 1);
           }
         },
       });
@@ -152,7 +153,7 @@ export function ShopHeaderBanner({ shop, productCount = 0 }: ShopHeaderBannerPro
       </div>
 
       {/* 2. Shop Identity & Metrics */}
-      <div className="px-6 sm:px-8 pb-6 pt-0 relative flex flex-col gap-6">
+      <div className="px-4 sm:px-8 pb-6 pt-0 relative flex flex-col gap-6">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
           {/* Left: Avatar Overlapping Banner Border + Shop Name & Meta */}
           <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-5">
@@ -252,19 +253,17 @@ export function ShopHeaderBanner({ shop, productCount = 0 }: ShopHeaderBannerPro
               </div>
             )}
 
-            {liveFollowerCount !== null && (
-              <div className="flex items-center gap-2.5 bg-[#f8faff] hover:bg-[#eff4ff] px-3.5 py-2 rounded-xl border border-[#c3c5d9]/30 transition-colors">
-                <div className="w-8 h-8 rounded-lg bg-[#0045cc]/10 flex items-center justify-center shrink-0">
-                  <Users className="w-4 h-4 text-[#0045cc]" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-[10px] text-[#737688] font-medium leading-none">Người theo dõi</span>
-                  <span className="text-xs font-semibold text-[#0b1c30] mt-1 font-mono">
-                    {liveFollowerCount}
-                  </span>
-                </div>
+            <div className="flex items-center gap-2.5 bg-[#f8faff] hover:bg-[#eff4ff] px-3.5 py-2 rounded-xl border border-[#c3c5d9]/30 transition-colors">
+              <div className="w-8 h-8 rounded-lg bg-[#0045cc]/10 flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4 text-[#0045cc]" />
               </div>
-            )}
+              <div className="flex flex-col">
+                <span className="text-[10px] text-[#737688] font-medium leading-none">Người theo dõi</span>
+                <span className="text-xs font-semibold text-[#0b1c30] mt-1 font-mono">
+                  {displayFollowerCount}
+                </span>
+              </div>
+            </div>
 
             {joinedDate && (
               <div className="flex items-center gap-2.5 bg-[#f8faff] hover:bg-[#eff4ff] px-3.5 py-2 rounded-xl border border-[#c3c5d9]/30 transition-colors">

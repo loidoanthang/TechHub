@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/constants";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { SHOP_KEYS } from "../hooks/useShopQueries";
 import type { ApiResponse } from "@/types/api";
 import type {
   FollowShopResponse,
@@ -80,7 +81,7 @@ export function useFollowShopMutation() {
     mutationFn: (sellerName: string) => shopFollowingApi.followShop(sellerName),
     onSuccess: (res, sellerName) => {
       queryClient.invalidateQueries({ queryKey: SHOP_FOLLOWING_KEYS.all });
-      queryClient.invalidateQueries({ queryKey: ["shop", sellerName] });
+      queryClient.invalidateQueries({ queryKey: SHOP_KEYS.detail(sellerName) });
       toast.success(res?.message || `Đã theo dõi gian hàng`);
     },
     onError: (err: unknown) => {
@@ -89,7 +90,7 @@ export function useFollowShopMutation() {
       };
       const errorCode = errObj?.response?.data?.metadata?.errorCode;
       if (errorCode === "CANNOT_FOLLOW_OWN_SHOP") {
-        toast.error("Bạn không thể tự theo dõi gian hàng của chính mình (BR-23)");
+        toast.error("Bạn không thể tự theo dõi gian hàng của chính mình");
       } else {
         toast.error(errObj?.response?.data?.message || "Không thể theo dõi gian hàng");
       }
@@ -104,7 +105,7 @@ export function useUnfollowShopMutation() {
     mutationFn: (sellerName: string) => shopFollowingApi.unfollowShop(sellerName),
     onSuccess: (_res, sellerName) => {
       queryClient.invalidateQueries({ queryKey: SHOP_FOLLOWING_KEYS.all });
-      queryClient.invalidateQueries({ queryKey: ["shop", sellerName] });
+      queryClient.invalidateQueries({ queryKey: SHOP_KEYS.detail(sellerName) });
       toast.success("Đã bỏ theo dõi gian hàng");
     },
     onError: (err: unknown) => {

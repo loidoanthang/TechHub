@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Loader2, Store, AlertCircle, ArrowLeft } from "lucide-react";
+import { Loader2, Store, ArrowLeft } from "lucide-react";
 import {
   useShopProfileQuery,
   useShopVouchersQuery,
-  useShopProductsQuery,
 } from "../hooks/useShopQueries";
 import { ShopHeaderBanner } from "./ShopHeaderBanner";
 import { ShopVouchersList } from "./ShopVouchersList";
@@ -26,8 +25,6 @@ export function ShopProfileView({ sellerName }: ShopProfileViewProps) {
   const { data: vouchers = [], isLoading: isVouchersLoading } = useShopVouchersQuery(
     sellerName
   );
-
-  const { data: productsData } = useShopProductsQuery(shop?.id, shop?.name);
 
   if (isShopLoading) {
     return (
@@ -64,10 +61,18 @@ export function ShopProfileView({ sellerName }: ShopProfileViewProps) {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 flex flex-col gap-8 w-full">
       {/* 1. Header Banner & Identity */}
-      <ShopHeaderBanner shop={shop} productCount={productsData?.totalElements ?? 0} />
+      <ShopHeaderBanner shop={shop} productCount={shop.productCount ?? 0} />
 
       {/* 2. Exclusive Vouchers */}
-      <ShopVouchersList vouchers={vouchers} shopName={shop.name} />
+      {isVouchersLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-24 bg-slate-200/60 rounded-2xl animate-pulse" />
+          ))}
+        </div>
+      ) : (
+        <ShopVouchersList vouchers={vouchers} shopName={shop.name} />
+      )}
 
       {/* 3. Shop Products Grid & Filters */}
       <ShopProductsGrid shopId={shop.id} shopName={shop.name} />

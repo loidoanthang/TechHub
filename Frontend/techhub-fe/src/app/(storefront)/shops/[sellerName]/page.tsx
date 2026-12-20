@@ -8,9 +8,18 @@ interface ShopPageProps {
   }>;
 }
 
+function decodeSellerName(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export async function generateMetadata({ params }: ShopPageProps): Promise<Metadata> {
   const { sellerName } = await params;
-  const formattedName = sellerName
+  const decodedSellerName = decodeSellerName(sellerName);
+  const formattedName = decodedSellerName
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
@@ -23,7 +32,7 @@ export async function generateMetadata({ params }: ShopPageProps): Promise<Metad
 
 async function ShopProfileLoader({ params }: ShopPageProps) {
   const { sellerName } = await params;
-  return <ShopProfileView sellerName={sellerName} />;
+  return <ShopProfileView sellerName={decodeSellerName(sellerName)} />;
 }
 
 export default function ShopPage({ params }: ShopPageProps) {

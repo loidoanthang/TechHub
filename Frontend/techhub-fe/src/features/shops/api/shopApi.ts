@@ -6,6 +6,7 @@ import type { ProductSummaryResponse } from "@/types/product";
 
 export interface ShopProductsQueryParams {
   keyword?: string;
+  shopId?: string;
   sortBy?: "newest" | "price_asc" | "price_desc" | "best_selling";
   page?: number;
   size?: number;
@@ -33,6 +34,7 @@ export const shopApi = {
     return apiClient.get(API_ENDPOINTS.PRODUCTS.BASE, {
       params: {
         keyword: params?.keyword,
+        shopId: params?.shopId,
         sortBy: params?.sortBy ?? "newest",
         page: params?.page ?? 0,
         size: params?.size ?? 24,

@@ -1,4 +1,5 @@
 export * from "./types/shop";
+export * from "./schemas/shopSearchSchema";
 export * from "./api/shopApi";
 export * from "./hooks/useShopQueries";
 export * from "./components/ShopProfileView";
