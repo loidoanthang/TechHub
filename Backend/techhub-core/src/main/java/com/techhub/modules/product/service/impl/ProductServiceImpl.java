@@ -54,12 +54,13 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     public PageResponse<ProductSummaryResponse> getPublicProducts(
             String keyword,
+            UUID shopId,
             String sortBy,
             int page,
             int size
     ) {
-        log.info("Public search products: keyword='{}', sortBy='{}', page={}, size={}",
-                keyword, sortBy, page, size);
+        log.info("Public search products: keyword='{}', shopId={}, sortBy='{}', page={}, size={}",
+                keyword, shopId, sortBy, page, size);
 
         String sanitizedSortBy = sanitizeSortBy(sortBy);
         Pageable pageable = buildPageable(page, size, sanitizedSortBy);
@@ -73,7 +74,7 @@ public class ProductServiceImpl implements ProductService {
                 false,
                 null,
                 sanitizedSortBy
-        );
+        ).and(ProductSpecification.hasShop(shopId));
 
         return executePublicProductQuery(spec, pageable);
     }

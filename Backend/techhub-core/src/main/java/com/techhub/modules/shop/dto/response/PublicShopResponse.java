@@ -16,7 +16,9 @@ public record PublicShopResponse(
         String warehouseProvince,
         String warehouseDistrict,
         LocalDateTime createdAt,
-        UUID sellerUserId
+        UUID sellerUserId,
+        long followerCount,
+        long productCount
 ) {
     public PublicShopResponse(
             UUID id,
@@ -31,6 +33,23 @@ public record PublicShopResponse(
             LocalDateTime createdAt
     ) {
         this(id, sellerName, name, description, avatarUrl, bannerUrl, status,
-                warehouseProvince, warehouseDistrict, createdAt, null);
+                warehouseProvince, warehouseDistrict, createdAt, null, 0L, 0L);
+    }
+
+    public PublicShopResponse(
+            UUID id,
+            String sellerName,
+            String name,
+            String description,
+            String avatarUrl,
+            String bannerUrl,
+            ShopStatus status,
+            String warehouseProvince,
+            String warehouseDistrict,
+            LocalDateTime createdAt,
+            UUID sellerUserId
+    ) {
+        this(id, sellerName, name, description, avatarUrl, bannerUrl, status,
+                warehouseProvince, warehouseDistrict, createdAt, sellerUserId, 0L, 0L);
     }
 }

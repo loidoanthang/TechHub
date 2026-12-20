@@ -13,6 +13,8 @@ import com.techhub.modules.shop.enums.ShopStatus;
 import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.modules.user.repository.AddressRepository;
 import com.techhub.modules.seller.repository.SellerRepository;
+import com.techhub.modules.product.repository.ProductRepository;
+import com.techhub.modules.shop.repository.ShopFollowingRepository;
 import com.techhub.modules.shop.repository.ShopRepository;
 import com.techhub.modules.shop.service.impl.ShopServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -45,6 +48,12 @@ class ShopServiceImplTest {
 
     @Mock
     private AddressRepository addressRepository;
+
+    @Mock
+    private ShopFollowingRepository shopFollowingRepository;
+
+    @Mock
+    private ProductRepository productRepository;
 
     @InjectMocks
     private ShopServiceImpl shopService;
@@ -111,6 +120,8 @@ class ShopServiceImplTest {
         when(sellerRepository.findBySellerName("apple-store-vn")).thenReturn(Optional.of(sampleSeller));
         when(shopRepository.findBySellerId(sampleSeller.getId())).thenReturn(Optional.of(sampleShop));
         when(addressRepository.findByShopId(sampleShop.getId())).thenReturn(Optional.of(sampleAddress));
+        when(shopFollowingRepository.countByShopId(sampleShop.getId())).thenReturn(42L);
+        when(productRepository.count(any(Specification.class))).thenReturn(15L);
 
         PublicShopResponse response = shopService.getPublicShopProfile("apple-store-vn");
 
@@ -125,10 +136,14 @@ class ShopServiceImplTest {
         assertEquals("TP. Hồ Chí Minh", response.warehouseProvince());
         assertEquals("Quận 1", response.warehouseDistrict());
         assertEquals(sampleShop.getCreatedAt(), response.createdAt());
+        assertEquals(42L, response.followerCount());
+        assertEquals(15L, response.productCount());
 
         verify(sellerRepository, times(1)).findBySellerName("apple-store-vn");
         verify(shopRepository, times(1)).findBySellerId(sampleSeller.getId());
         verify(addressRepository, times(1)).findByShopId(sampleShop.getId());
+        verify(shopFollowingRepository, times(1)).countByShopId(sampleShop.getId());
+        verify(productRepository, times(1)).count(any(Specification.class));
     }
 
     @Test
@@ -139,11 +154,15 @@ class ShopServiceImplTest {
         when(sellerRepository.findBySellerName("apple-store-vn")).thenReturn(Optional.of(sampleSeller));
         when(shopRepository.findBySellerId(sampleSeller.getId())).thenReturn(Optional.of(sampleShop));
         when(addressRepository.findByShopId(sampleShop.getId())).thenReturn(Optional.of(sampleAddress));
+        when(shopFollowingRepository.countByShopId(sampleShop.getId())).thenReturn(7L);
+        when(productRepository.count(any(Specification.class))).thenReturn(3L);
 
         PublicShopResponse response = shopService.getPublicShopProfile("apple-store-vn");
 
         assertNotNull(response);
         assertEquals(ShopStatus.PAUSED, response.status());
+        assertEquals(7L, response.followerCount());
+        assertEquals(3L, response.productCount());
     }
 
     @Test

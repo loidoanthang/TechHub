@@ -1034,4 +1034,45 @@ class ProductServiceImplTest {
 
         verify(productRepository, never()).findSimilarProducts(any(), any(), any(), any());
     }
+
+    @Test
+    @DisplayName("getPublicProducts_WithShopId_FiltersAndReturnsShopProducts")
+    void getPublicProducts_WithShopId_FiltersAndReturnsShopProducts() {
+        UUID targetShopId = shop.getId();
+        Page<Product> page = new PageImpl<>(List.of(product1), PageRequest.of(0, 24), 1);
+
+        when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
+        when(productImageRepository.findCoverImagesByProductIds(List.of(product1.getId()))).thenReturn(Collections.emptyList());
+        when(productVariantRepository.aggregateActiveVariantMetricsByProductIds(List.of(product1.getId()))).thenReturn(Collections.emptyList());
+
+        PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
+                null, targetShopId, "price_desc", 0, 24
+        );
+
+        assertNotNull(response);
+        assertEquals(1, response.content().size());
+        assertEquals(1, response.totalElements());
+        assertEquals(targetShopId, response.content().get(0).shopId());
+        verify(productRepository, times(1)).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("getPublicProducts_WithNonMatchingShopId_ReturnsEmptyPage")
+    void getPublicProducts_WithNonMatchingShopId_ReturnsEmptyPage() {
+        UUID unknownShopId = UUID.randomUUID();
+        Page<Product> emptyPage = new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 24), 0);
+
+        when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(emptyPage);
+
+        PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
+                null, unknownShopId, "newest", 0, 24
+        );
+
+        assertNotNull(response);
+        assertTrue(response.content().isEmpty());
+        assertEquals(0, response.totalElements());
+        assertEquals(0, response.totalPages());
+        verify(productImageRepository, never()).findCoverImagesByProductIds(anyList());
+        verify(productVariantRepository, never()).aggregateActiveVariantMetricsByProductIds(anyList());
+    }
 }

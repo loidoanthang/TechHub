@@ -26,12 +26,13 @@ public class ProductController {
     @GetMapping
     public ApiResponse<PageResponse<ProductSummaryResponse>> getProducts(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) UUID shopId,
             @RequestParam(defaultValue = "newest") String sortBy,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         PageResponse<ProductSummaryResponse> response = productService.getPublicProducts(
-                keyword, sortBy, page, size
+                keyword, shopId, sortBy, page, size
         );
         return ApiResponse.success(response, "Fetched marketplace products successfully", null);
     }

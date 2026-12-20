@@ -10,8 +10,18 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ProductService {
+    default PageResponse<ProductSummaryResponse> getPublicProducts(
+            String keyword,
+            String sortBy,
+            int page,
+            int size
+    ) {
+        return getPublicProducts(keyword, null, sortBy, page, size);
+    }
+
     PageResponse<ProductSummaryResponse> getPublicProducts(
             String keyword,
+            UUID shopId,
             String sortBy,
             int page,
             int size

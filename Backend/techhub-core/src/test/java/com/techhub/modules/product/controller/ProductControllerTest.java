@@ -87,11 +87,11 @@ class ProductControllerTest {
                 List.of(item), 0, 20, 1, 1, true
         );
 
-        when(productService.getPublicProducts(null, "newest", 0, 20))
+        when(productService.getPublicProducts(null, null, "newest", 0, 20))
                 .thenReturn(pageResponse);
 
         ApiResponse<PageResponse<ProductSummaryResponse>> response = productController.getProducts(
-                null, "newest", 0, 20
+                null, null, "newest", 0, 20
         );
 
         assertNotNull(response);
@@ -107,11 +107,11 @@ class ProductControllerTest {
         PageResponse<ProductSummaryResponse> emptyPage = new PageResponse<>(
                 List.of(), 0, 20, 0, 0, true
         );
-        when(productService.getPublicProducts(any(), any(), anyInt(), anyInt()))
+        when(productService.getPublicProducts(any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(emptyPage);
 
         ApiResponse<PageResponse<ProductSummaryResponse>> response = productController.getProducts(
-                null, "newest", 0, 20
+                null, null, "newest", 0, 20
         );
 
         assertNotNull(response);
@@ -126,14 +126,14 @@ class ProductControllerTest {
                 List.of(), 1, 10, 0, 0, true
         );
 
-        when(productService.getPublicProducts("laptop", "price_asc", 1, 10)).thenReturn(pageResponse);
+        when(productService.getPublicProducts("laptop", null, "price_asc", 1, 10)).thenReturn(pageResponse);
 
         ApiResponse<PageResponse<ProductSummaryResponse>> response = productController.getProducts(
-                "laptop", "price_asc", 1, 10
+                "laptop", null, "price_asc", 1, 10
         );
 
         assertNotNull(response);
-        verify(productService).getPublicProducts("laptop", "price_asc", 1, 10);
+        verify(productService).getPublicProducts("laptop", null, "price_asc", 1, 10);
     }
 
     @Test
@@ -143,14 +143,14 @@ class ProductControllerTest {
                 List.of(), 0, 100, 0, 0, true
         );
 
-        when(productService.getPublicProducts(null, "newest", -1, 500)).thenReturn(pageResponse);
+        when(productService.getPublicProducts(null, null, "newest", -1, 500)).thenReturn(pageResponse);
 
         ApiResponse<PageResponse<ProductSummaryResponse>> response = productController.getProducts(
-                null, "newest", -1, 500
+                null, null, "newest", -1, 500
         );
 
         assertNotNull(response);
-        verify(productService).getPublicProducts(null, "newest", -1, 500);
+        verify(productService).getPublicProducts(null, null, "newest", -1, 500);
     }
 
     @Test
@@ -165,9 +165,28 @@ class ProductControllerTest {
         assertFalse(clazz.isAnnotationPresent(PreAuthorize.class), "Controller must NOT have @PreAuthorize");
 
         // Method-level annotations
-        Method method = clazz.getMethod("getProducts", String.class, String.class, int.class, int.class);
+        Method method = clazz.getMethod("getProducts", String.class, UUID.class, String.class, int.class, int.class);
         assertTrue(method.isAnnotationPresent(GetMapping.class));
         assertFalse(method.isAnnotationPresent(PreAuthorize.class), "getProducts method must NOT have @PreAuthorize for public access");
+    }
+
+    @Test
+    @DisplayName("getPublicProducts_WithShopId_BindsCorrectly")
+    void getPublicProducts_WithShopId_BindsCorrectly() {
+        UUID shopId = UUID.randomUUID();
+        PageResponse<ProductSummaryResponse> pageResponse = new PageResponse<>(
+                List.of(), 0, 24, 0, 0, true
+        );
+
+        when(productService.getPublicProducts("macbook", shopId, "price_desc", 0, 24)).thenReturn(pageResponse);
+
+        ApiResponse<PageResponse<ProductSummaryResponse>> response = productController.getProducts(
+                "macbook", shopId, "price_desc", 0, 24
+        );
+
+        assertNotNull(response);
+        assertTrue(response.isSuccess());
+        verify(productService).getPublicProducts("macbook", shopId, "price_desc", 0, 24);
     }
 
     @Test

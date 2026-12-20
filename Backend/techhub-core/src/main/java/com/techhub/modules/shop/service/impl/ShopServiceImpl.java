@@ -12,10 +12,15 @@ import com.techhub.modules.shop.enums.ShopStatus;
 import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.modules.user.repository.AddressRepository;
 import com.techhub.modules.seller.repository.SellerRepository;
+import com.techhub.modules.product.entity.Product;
+import com.techhub.modules.product.repository.ProductRepository;
+import com.techhub.modules.product.specification.ProductSpecification;
+import com.techhub.modules.shop.repository.ShopFollowingRepository;
 import com.techhub.modules.shop.repository.ShopRepository;
 import com.techhub.modules.shop.service.ShopService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +35,8 @@ public class ShopServiceImpl implements ShopService {
     private final SellerRepository sellerRepository;
     private final ShopRepository shopRepository;
     private final AddressRepository addressRepository;
+    private final ShopFollowingRepository shopFollowingRepository;
+    private final ProductRepository productRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -66,6 +73,12 @@ public class ShopServiceImpl implements ShopService {
         String warehouseProvince = addressOpt.map(Address::getProvince).orElse(null);
         String warehouseDistrict = addressOpt.map(Address::getDistrict).orElse(null);
 
+        long followerCount = shopFollowingRepository.countByShopId(shop.getId());
+        Specification<Product> publicShopProductsSpec = ProductSpecification.filterPublicProducts(
+                null, null, null, null, null, false, null, null
+        ).and(ProductSpecification.hasShop(shop.getId()));
+        long productCount = productRepository.count(publicShopProductsSpec);
+
         log.info("Public shop profile retrieved successfully for slug '{}' (shopId: {}, status: {})",
                 normalizedSlug, shop.getId(), shop.getStatus());
 
@@ -80,7 +93,9 @@ public class ShopServiceImpl implements ShopService {
                 warehouseProvince,
                 warehouseDistrict,
                 shop.getCreatedAt(),
-                user != null ? user.getId() : null
+                user != null ? user.getId() : null,
+                followerCount,
+                productCount
         );
     }
 }
