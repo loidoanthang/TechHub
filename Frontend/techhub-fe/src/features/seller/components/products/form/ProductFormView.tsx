@@ -860,6 +860,7 @@ export function ProductFormView({ productId }: ProductFormViewProps = {}) {
       <ProductSubmittedModal
         isOpen={isSubmittedModalOpen}
         productName={submittedProductName}
+        isEditMode={isEditMode}
         onResetForm={handleResetForm}
         onClose={() => setIsSubmittedModalOpen(false)}
       />

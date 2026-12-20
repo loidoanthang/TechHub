@@ -114,11 +114,19 @@ export interface BuyerPaymentStatusResponse {
 
 export interface VNPayCallbackResponse {
   success: boolean;
+  paymentId?: string | null;
   transactionId?: string | null;
+  transactionNo?: string | null;
   orderNumber?: string | null;
+  orderNumbers?: string[];
   amount: number;
+  bankCode?: string | null;
+  orderInfo?: string | null;
   responseCode: string;
   message: string;
+  transactionType?: string | null;
+  isTokenLink?: boolean;
+  cardMask?: string | null;
 }
 
 export interface VNPayQueryDrResponse {

@@ -39,7 +39,23 @@ export function LoginForm() {
   useEffect(() => {
     loginMutation.reset();
     setIsRedirecting(false);
-  }, []);
+
+    const oauthError = searchParams.get("error");
+    if (oauthError) {
+      if (oauthError === "ACCOUNT_SUSPENDED" || oauthError === "ACCOUNT_BANNED") {
+        router.push(ROUTES.SUSPENDED);
+        return;
+      }
+      const oauthErrorMap: Record<string, string> = {
+        ACCOUNT_LOCKED: "Tài khoản của bạn đang bị khóa tạm thời. Vui lòng thử lại sau 15 phút.",
+        ACCOUNT_DELETED: "Tài khoản này đã bị xóa và không thể đăng nhập.",
+        ACCESS_DENIED: "Bạn đã hủy đăng nhập bằng Google.",
+      };
+      setServerError(
+        oauthErrorMap[oauthError] || "Đăng nhập Google không thành công. Vui lòng thử lại."
+      );
+    }
+  }, [searchParams, router]);
 
   const {
     register,

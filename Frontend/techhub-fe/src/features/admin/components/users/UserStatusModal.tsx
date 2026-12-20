@@ -10,6 +10,7 @@ import {
 } from "../../schemas/moderationSchema";
 import { useUpdateUserStatusMutation } from "../../hooks/useAdminOperations";
 import { useAdminDialogA11y } from "../../hooks/useAdminDialogA11y";
+import { getApiErrorMessage } from "@/lib/api/error";
 import type { AdminUserResponse } from "@/types/admin";
 import type { UserStatus } from "@/types/enums";
 
@@ -30,9 +31,10 @@ export function UserStatusModal({
   const [serverError, setServerError] = useState<string | null>(null);
 
   const handleClose = useCallback(() => {
+    if (mutation.isPending) return;
     setServerError(null);
     onClose();
-  }, [onClose]);
+  }, [onClose, mutation.isPending]);
 
   useAdminDialogA11y(Boolean(user && targetStatus), handleClose);
 
@@ -49,6 +51,7 @@ export function UserStatusModal({
   useEffect(() => {
     if (user && targetStatus) {
       reset({ reason: "" });
+      setServerError(null);
     }
   }, [user, targetStatus, reset]);
 
@@ -72,10 +75,9 @@ export function UserStatusModal({
       );
       onClose();
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Cập nhật trạng thái tài khoản thất bại.";
-      setServerError(msg);
+      setServerError(
+        getApiErrorMessage(err, "Cập nhật trạng thái tài khoản thất bại.")
+      );
     }
   };
 
@@ -107,8 +109,9 @@ export function UserStatusModal({
           <button
             type="button"
             aria-label="Đóng hộp thoại"
+            disabled={mutation.isPending}
             onClick={handleClose}
-            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -179,8 +182,9 @@ export function UserStatusModal({
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              onClick={handleClose}
+              disabled={mutation.isPending}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>

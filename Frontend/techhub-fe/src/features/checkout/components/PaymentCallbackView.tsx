@@ -3,25 +3,93 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, XCircle, Loader2, ArrowRight } from "lucide-react";
+import {
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Ban,
+  ShieldAlert,
+  Loader2,
+  ArrowRight,
+  CreditCard,
+} from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { checkoutApi } from "../api/checkoutApi";
 import { PAYMENT_INFO_KEYS } from "@/features/account/hooks/usePaymentInfoQueries";
 import { CART_KEYS } from "@/features/cart/hooks/useCartQueries";
 import { ORDER_KEYS } from "@/features/orders/hooks/useOrderQueries";
 import { getApiErrorMessage } from "@/lib/api/error";
+import type { VNPayCallbackResponse } from "@/types/checkout";
 
-interface CallbackResult {
-  success: boolean;
-  transactionNo?: string;
-  transactionId?: string | null;
-  amount?: number;
-  bankCode?: string;
-  orderNumber?: string | null;
-  orderNumbers?: string[];
-  message?: string;
-  isTokenLink?: boolean;
-  transactionType?: string;
+type CallbackScenario =
+  | "loading"
+  | "invalid_callback"
+  | "token_success"
+  | "token_limit_exceeded"
+  | "token_cancelled"
+  | "token_failed"
+  | "payment_success"
+  | "payment_cancelled"
+  | "payment_failed";
+
+function getParamCaseInsensitive(params: URLSearchParams, key: string): string {
+  const direct = params.get(key);
+  if (direct !== null) return direct;
+  const lower = key.toLowerCase();
+  for (const [k, v] of params.entries()) {
+    if (k.toLowerCase() === lower) return v;
+  }
+  return "";
+}
+
+function inferTokenLinkHint(params: URLSearchParams): boolean {
+  const command = getParamCaseInsensitive(params, "vnp_command");
+  const txnRef = getParamCaseInsensitive(params, "vnp_txn_ref");
+  const hasAppUserId = Boolean(getParamCaseInsensitive(params, "vnp_app_user_id"));
+  return (
+    command.toLowerCase() === "token_create" ||
+    txnRef.startsWith("LINK_") ||
+    hasAppUserId
+  );
+}
+
+function resolveScenario(args: {
+  isLoading: boolean;
+  isInvalidCallback: boolean;
+  isTokenLink: boolean;
+  result: VNPayCallbackResponse | null;
+  urlResponseCode: string;
+}): CallbackScenario {
+  const { isLoading, isInvalidCallback, isTokenLink, result, urlResponseCode } = args;
+  if (isLoading) return "loading";
+  if (isInvalidCallback) return "invalid_callback";
+
+  const code = result?.responseCode || urlResponseCode;
+
+  if (isTokenLink) {
+    if (result?.success) return "token_success";
+    if (code === "LIMIT_EXCEEDED") return "token_limit_exceeded";
+    if (code === "24") return "token_cancelled";
+    return "token_failed";
+  }
+
+  if (result?.success) return "payment_success";
+  if (code === "24") return "payment_cancelled";
+  return "payment_failed";
+}
+
+function formatAmountVnd(amount?: number): string | null {
+  if (typeof amount !== "number" || Number.isNaN(amount) || amount <= 0) {
+    return null;
+  }
+  return new Intl.NumberFormat("vi-VN").format(amount) + "₫";
+}
+
+interface DetailRow {
+  label: string;
+  value: string;
+  mono?: boolean;
+  accent?: boolean;
 }
 
 function PaymentCallbackContent() {
@@ -30,12 +98,20 @@ function PaymentCallbackContent() {
   const isMountedRef = useRef(true);
   const lastVerifiedQueryRef = useRef<string | null>(null);
 
+  const isHintTokenLink = inferTokenLinkHint(searchParams);
+  const urlResponseCode = getParamCaseInsensitive(searchParams, "vnp_response_code");
+  const urlBankCode = getParamCaseInsensitive(searchParams, "vnp_bank_code");
+  const urlCardMask = getParamCaseInsensitive(searchParams, "vnp_card_number");
+  const urlTxnNo = getParamCaseInsensitive(searchParams, "vnp_transaction_no");
+
   const [state, setState] = useState<{
     isLoading: boolean;
-    result: CallbackResult | null;
+    isInvalidCallback: boolean;
+    result: VNPayCallbackResponse | null;
     errorMessage: string | null;
   }>({
     isLoading: true,
+    isInvalidCallback: false,
     result: null,
     errorMessage: null,
   });
@@ -64,8 +140,10 @@ function PaymentCallbackContent() {
         if (isMountedRef.current) {
           setState({
             isLoading: false,
+            isInvalidCallback: true,
             result: null,
-            errorMessage: "Invalid callback request. Missing transaction verification parameters.",
+            errorMessage:
+              "Không tìm thấy thông tin xác thực giao dịch từ cổng VNPay. Liên kết có thể đã hết hạn hoặc bị mở trực tiếp.",
           });
         }
         return;
@@ -80,11 +158,14 @@ function PaymentCallbackContent() {
         const res = await checkoutApi.processVNPayCallback(queryRecord);
 
         if (isMountedRef.current) {
-          const verifiedData = res.data as CallbackResult | undefined;
+          const verifiedData = res.data as VNPayCallbackResponse | undefined;
+          const verifiedIsTokenLink = Boolean(
+            verifiedData?.isTokenLink ??
+              (verifiedData?.transactionType === "TOKEN_LINK" ||
+                isHintTokenLink)
+          );
+
           if (res.success && verifiedData?.success) {
-            const verifiedIsTokenLink = Boolean(
-              verifiedData.isTokenLink ?? verifiedData.transactionType === "TOKEN_LINK"
-            );
             if (verifiedIsTokenLink) {
               queryClient.invalidateQueries({ queryKey: PAYMENT_INFO_KEYS.all });
             } else {
@@ -95,6 +176,7 @@ function PaymentCallbackContent() {
             }
             setState({
               isLoading: false,
+              isInvalidCallback: false,
               result: {
                 ...verifiedData,
                 isTokenLink: verifiedIsTokenLink,
@@ -104,11 +186,16 @@ function PaymentCallbackContent() {
           } else {
             setState({
               isLoading: false,
-              result: verifiedData ?? null,
+              isInvalidCallback: false,
+              result: verifiedData
+                ? { ...verifiedData, isTokenLink: verifiedIsTokenLink }
+                : null,
               errorMessage:
-                res.message ||
                 verifiedData?.message ||
-                "Payment verification failed. Checksum or transaction invalid.",
+                res.message ||
+                (verifiedIsTokenLink
+                  ? "Không thể xác thực thông tin liên kết thẻ với cổng VNPay."
+                  : "Không thể xác thực thanh toán với cổng VNPay."),
             });
           }
         }
@@ -116,10 +203,13 @@ function PaymentCallbackContent() {
         if (isMountedRef.current) {
           setState({
             isLoading: false,
+            isInvalidCallback: false,
             result: null,
             errorMessage: getApiErrorMessage(
               err,
-              "Unable to verify payment with server. Please check your network or try again."
+              isHintTokenLink
+                ? "Không thể kết nối máy chủ để hoàn tất liên kết thẻ. Vui lòng kiểm tra lại danh sách thẻ sau ít phút."
+                : "Không thể kết nối máy chủ để xác thực thanh toán. Vui lòng kiểm tra trạng thái đơn hàng hoặc thử lại."
             ),
           });
         }
@@ -127,20 +217,26 @@ function PaymentCallbackContent() {
     }
 
     verifyPayment();
-  }, [searchParams, queryClient]);
+  }, [searchParams, queryClient, isHintTokenLink]);
 
-  const { isLoading, result, errorMessage } = state;
-  const isSuccess = !isLoading && Boolean(result?.success);
+  const { isLoading, isInvalidCallback, result, errorMessage } = state;
   const isTokenLink = Boolean(
-    result?.isTokenLink ?? result?.transactionType === "TOKEN_LINK"
+    result?.isTokenLink ??
+      (result?.transactionType === "TOKEN_LINK" || isHintTokenLink)
   );
 
-  // Only display verified transaction data from backend response
-  const formattedAmount = result?.amount
-    ? new Intl.NumberFormat("vi-VN").format(result.amount) + "₫"
-    : "---";
+  const scenario = resolveScenario({
+    isLoading,
+    isInvalidCallback,
+    isTokenLink,
+    result,
+    urlResponseCode,
+  });
 
-  const transactionNo = result?.transactionNo || result?.transactionId || "---";
+  const transactionNo = result?.transactionNo || result?.transactionId || urlTxnNo || "";
+  const bankCode = result?.bankCode || urlBankCode || "";
+  const cardMask = result?.cardMask || urlCardMask || "";
+  const formattedAmount = formatAmountVnd(result?.amount);
   const orderNumbers =
     result?.orderNumbers && result.orderNumbers.length > 0
       ? result.orderNumbers
@@ -148,137 +244,279 @@ function PaymentCallbackContent() {
       ? [result.orderNumber]
       : [];
 
+  const rows: DetailRow[] = [];
+  if (scenario.startsWith("token_")) {
+    rows.push({
+      label: "Hình thức",
+      value: "Liên kết thẻ VNPay (1-Click)",
+    });
+    if (bankCode) {
+      rows.push({ label: "Ngân hàng", value: bankCode });
+    }
+    if (cardMask) {
+      rows.push({ label: "Số thẻ", value: cardMask, mono: true });
+    }
+    if (transactionNo) {
+      rows.push({ label: "Mã tham chiếu", value: transactionNo, mono: true });
+    }
+  } else if (scenario.startsWith("payment_")) {
+    if (transactionNo) {
+      rows.push({ label: "Mã giao dịch", value: transactionNo, mono: true });
+    }
+    if (formattedAmount) {
+      rows.push({
+        label: "Số tiền",
+        value: formattedAmount,
+        mono: true,
+        accent: true,
+      });
+    }
+    rows.push({
+      label: "Phương thức",
+      value: "VNPay QR / Ngân hàng",
+    });
+    if (bankCode) {
+      rows.push({ label: "Ngân hàng", value: bankCode });
+    }
+    if (orderNumbers.length > 0) {
+      rows.push({
+        label: "Mã đơn hàng",
+        value: orderNumbers.join(", "),
+        mono: true,
+      });
+    }
+  }
+
+  const config = (() => {
+    switch (scenario) {
+      case "loading":
+        return {
+          role: "status" as const,
+          iconWrap: "bg-[#eff4ff] text-[#0045cc]",
+          icon: <Loader2 className="w-8 h-8 animate-spin" aria-hidden="true" />,
+          title: isTokenLink ? "Đang xác thực liên kết thẻ..." : "Đang xác thực giao dịch...",
+          description: isTokenLink
+            ? "Hệ thống đang kiểm tra chữ ký bảo mật và lưu thông tin thẻ với cổng VNPay."
+            : "Hệ thống đang kiểm tra trạng thái thanh toán và chữ ký bảo mật với cổng VNPay.",
+          primaryAction: null,
+          secondaryAction: null,
+        };
+      case "token_success":
+        return {
+          role: "status" as const,
+          iconWrap: "bg-emerald-50 text-[#006b5b] ring-1 ring-emerald-200/80",
+          icon: <CheckCircle2 className="w-9 h-9" aria-hidden="true" />,
+          title: "Liên kết thẻ thành công!",
+          description:
+            "Thẻ đã được lưu an toàn cho thanh toán 1-Click trên TechHub. Không có khoản tiền nào bị trừ trong bước này.",
+          primaryAction: {
+            href: "/account/payment-methods",
+            label: "Xem danh sách thẻ đã lưu",
+          },
+          secondaryAction: {
+            href: "/",
+            label: "Về trang chủ",
+          },
+        };
+      case "token_limit_exceeded":
+        return {
+          role: "alert" as const,
+          iconWrap: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80",
+          icon: <AlertTriangle className="w-9 h-9" aria-hidden="true" />,
+          title: "Đã đạt giới hạn 5 thẻ",
+          description:
+            "Tài khoản đã liên kết tối đa 5 thẻ đang hoạt động. Thẻ mới chưa được lưu và mã token tạm đã được hủy an toàn. Vui lòng gỡ bớt 1 thẻ cũ rồi thử lại.",
+          primaryAction: {
+            href: "/account/payment-methods",
+            label: "Quản lý thẻ đã lưu",
+          },
+          secondaryAction: {
+            href: "/",
+            label: "Về trang chủ",
+          },
+        };
+      case "token_cancelled":
+        return {
+          role: "status" as const,
+          iconWrap: "bg-slate-100 text-[#434656] ring-1 ring-slate-200",
+          icon: <Ban className="w-9 h-9" aria-hidden="true" />,
+          title: "Đã hủy liên kết thẻ",
+          description:
+            "Bạn đã hủy thao tác liên kết trên cổng VNPay. Không có thẻ nào được thêm và tài khoản không bị trừ tiền.",
+          primaryAction: {
+            href: "/account/payment-methods",
+            label: "Quay lại phương thức thanh toán",
+          },
+          secondaryAction: {
+            href: "/",
+            label: "Về trang chủ",
+          },
+        };
+      case "token_failed":
+        return {
+          role: "alert" as const,
+          iconWrap: "bg-rose-50 text-[#a90900] ring-1 ring-rose-200/80",
+          icon: <XCircle className="w-9 h-9" aria-hidden="true" />,
+          title: "Liên kết thẻ thất bại",
+          description:
+            errorMessage ||
+            "Không thể hoàn tất liên kết thẻ với ngân hàng. Vui lòng kiểm tra thông tin thẻ và thử lại.",
+          primaryAction: {
+            href: "/account/payment-methods",
+            label: "Thử liên kết lại",
+          },
+          secondaryAction: {
+            href: "/",
+            label: "Về trang chủ",
+          },
+        };
+      case "payment_success":
+        return {
+          role: "status" as const,
+          iconWrap: "bg-emerald-50 text-[#006b5b] ring-1 ring-emerald-200/80",
+          icon: <CheckCircle2 className="w-9 h-9" aria-hidden="true" />,
+          title: "Thanh toán thành công!",
+          description:
+            "Giao dịch VNPay của bạn đã được xác nhận. Đơn hàng đang được nhà bán xử lý.",
+          primaryAction: {
+            href: "/account/orders",
+            label: "Xem đơn hàng",
+          },
+          secondaryAction: {
+            href: "/",
+            label: "Về trang chủ",
+          },
+        };
+      case "payment_cancelled":
+        return {
+          role: "status" as const,
+          iconWrap: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80",
+          icon: <Ban className="w-9 h-9" aria-hidden="true" />,
+          title: "Đã hủy thanh toán",
+          description:
+            "Bạn đã hủy giao dịch trên cổng VNPay. Đơn hàng vẫn được giữ tạm ở trạng thái chờ thanh toán.",
+          primaryAction: {
+            href: "/account/orders",
+            label: "Thanh toán lại đơn hàng",
+          },
+          secondaryAction: {
+            href: "/",
+            label: "Về trang chủ",
+          },
+        };
+      case "payment_failed":
+        return {
+          role: "alert" as const,
+          iconWrap: "bg-rose-50 text-[#a90900] ring-1 ring-rose-200/80",
+          icon: <XCircle className="w-9 h-9" aria-hidden="true" />,
+          title: "Thanh toán thất bại",
+          description:
+            errorMessage ||
+            "Không thể xác thực giao dịch thanh toán. Vui lòng kiểm tra trạng thái đơn hàng hoặc thử lại.",
+          primaryAction: {
+            href: "/account/orders",
+            label: "Xem đơn hàng & thử lại",
+          },
+          secondaryAction: {
+            href: "/",
+            label: "Về trang chủ",
+          },
+        };
+      case "invalid_callback":
+      default:
+        return {
+          role: "alert" as const,
+          iconWrap: "bg-slate-100 text-[#434656] ring-1 ring-slate-200",
+          icon: <ShieldAlert className="w-9 h-9" aria-hidden="true" />,
+          title: "Liên kết xác thực không hợp lệ",
+          description:
+            errorMessage ||
+            "Không tìm thấy tham số xác thực từ cổng VNPay. Vui lòng kiểm tra kết quả trực tiếp trong đơn hàng hoặc phương thức thanh toán.",
+          primaryAction: {
+            href: "/account/orders",
+            label: "Xem đơn hàng",
+          },
+          secondaryAction: {
+            href: "/account/payment-methods",
+            label: "Quản lý thẻ đã lưu",
+          },
+        };
+    }
+  })();
+
   return (
-    <div className="w-full bg-[#f8f9ff] min-h-[calc(100vh-160px)] py-16 flex items-center justify-center">
-      <div className="max-w-md w-full mx-4 bg-white rounded-2xl shadow-lg border border-[#c3c5d9]/30 p-8 text-center flex flex-col items-center gap-4">
-        {isLoading ? (
-          <>
-            <div className="w-16 h-16 rounded-full bg-blue-50 text-[#0045cc] flex items-center justify-center">
-              <Loader2 className="w-8 h-8 animate-spin" />
-            </div>
-            <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#0b1c30] tracking-tight">
-              Đang xác thực giao dịch...
-            </h1>
-            <p className="text-sm text-[#434656] leading-relaxed">
-              Vui lòng chờ trong khi hệ thống kiểm tra trạng thái giao dịch và chữ ký bảo mật với cổng VNPay.
-            </p>
-          </>
-        ) : isSuccess ? (
-          <>
-            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="w-10 h-10" />
-            </div>
-            <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#0b1c30] tracking-tight">
-              {isTokenLink ? "Liên kết thẻ thành công!" : "Thanh toán thành công!"}
-            </h1>
-            <p className="text-sm text-[#434656] leading-relaxed">
-              {isTokenLink
-                ? "Thẻ ngân hàng của bạn đã được liên kết thành công với TechHub. Bạn có thể sử dụng thanh toán 1-click cho các lần mua hàng tiếp theo."
-                : "Giao dịch VNPay của bạn đã được xác nhận. Đơn hàng đang được nhà bán xử lý."}
-            </p>
-          </>
-        ) : (
-          <>
-            <div className="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
-              <XCircle className="w-10 h-10" />
-            </div>
-            <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#0b1c30] tracking-tight">
-              {isTokenLink ? "Liên kết thẻ thất bại" : "Thanh toán thất bại"}
-            </h1>
-            <p className="text-sm text-[#434656] leading-relaxed">
-              {errorMessage || "Không thể xác thực giao dịch hoặc giao dịch đã bị hủy."}
-            </p>
-          </>
+    <div className="w-full bg-[#f8f9ff] min-h-[calc(100vh-160px)] px-4 pb-12 sm:pb-16 flex items-center justify-center">
+      <div
+        role={config.role}
+        aria-live="polite"
+        className="w-full max-w-md bg-white rounded-2xl border border-[#c3c5d9]/40 shadow-[0_12px_36px_-12px_rgba(11,28,48,0.12)] p-6 sm:p-8 flex flex-col items-center text-center"
+      >
+        <div
+          className={`w-16 h-16 rounded-full flex items-center justify-center ${config.iconWrap}`}
+        >
+          {config.icon}
+        </div>
+
+        <h1 className="mt-5 font-heading text-xl sm:text-2xl font-bold text-[#0b1c30] tracking-tight text-balance">
+          {config.title}
+        </h1>
+
+        <p className="mt-2.5 text-sm text-[#434656] leading-relaxed max-w-[38ch]">
+          {config.description}
+        </p>
+
+        {!isLoading && rows.length > 0 && (
+          <dl className="mt-6 w-full bg-[#eff4ff] border border-[#dce1ff] rounded-xl p-4 text-xs sm:text-sm flex flex-col gap-2.5 text-left">
+            {rows.map((row) => (
+              <div
+                key={row.label}
+                className="flex items-start justify-between gap-3"
+              >
+                <dt className="text-[#434656] shrink-0">{row.label}</dt>
+                <dd
+                  className={`text-right break-all ${
+                    row.mono ? "font-mono tabular-nums" : ""
+                  } ${
+                    row.accent
+                      ? "font-bold text-[#0045cc]"
+                      : "font-semibold text-[#0b1c30]"
+                  }`}
+                >
+                  {row.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
         )}
 
-        {!isLoading && (
-          <div className="w-full bg-[#eff4ff] rounded-xl p-4 text-xs flex flex-col gap-2 my-2 text-left">
-            <div className="flex justify-between gap-2">
-              <span className="text-[#737688] shrink-0">Mã giao dịch:</span>
-              <span className="font-mono font-bold text-[#0b1c30] text-right break-all">{transactionNo}</span>
-            </div>
-            {!isTokenLink && (
-              <div className="flex justify-between gap-2">
-                <span className="text-[#737688] shrink-0">Số tiền:</span>
-                <span className="font-mono font-bold text-[#0045cc] text-right">{formattedAmount}</span>
-              </div>
-            )}
-            <div className="flex justify-between gap-2">
-              <span className="text-[#737688] shrink-0">Phương thức:</span>
-              <span className="font-semibold text-[#0b1c30] text-right">
-                {isTokenLink ? "VNPAY Token (Liên kết thẻ)" : "VNPay QR / Ngân hàng"}
-              </span>
-            </div>
-            {result?.bankCode && (
-              <div className="flex justify-between gap-2">
-                <span className="text-[#737688] shrink-0">Ngân hàng:</span>
-                <span className="font-semibold text-[#0b1c30] text-right">{result.bankCode}</span>
-              </div>
-            )}
-            {!isTokenLink && orderNumbers.length > 0 && (
-              <div className="flex justify-between gap-2">
-                <span className="text-[#737688] shrink-0">Mã đơn hàng:</span>
-                <span className="font-mono text-[#0b1c30] text-right break-all">{orderNumbers.join(", ")}</span>
-              </div>
-            )}
+        {scenario === "token_success" && (
+          <div className="mt-3 w-full flex items-center justify-center gap-1.5 text-xs text-[#434656]">
+            <CreditCard className="w-3.5 h-3.5 text-[#006b5b] shrink-0" aria-hidden="true" />
+            <span>Bạn có thể đặt làm thẻ mặc định trong trang quản lý thẻ.</span>
           </div>
         )}
 
-        <div className="flex flex-col gap-2.5 w-full mt-2">
-          {isLoading ? null : isSuccess ? (
-            isTokenLink ? (
+        {!isLoading && (config.primaryAction || config.secondaryAction) && (
+          <div className="mt-6 w-full flex flex-col gap-2.5">
+            {config.primaryAction && (
               <Link
-                href="/account/payment-methods"
-                className="w-full py-3 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                href={config.primaryAction.href}
+                className="w-full py-3 px-4 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0045cc] focus-visible:ring-offset-2 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
               >
-                <span>Xem danh sách thẻ đã lưu</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>{config.primaryAction.label}</span>
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </Link>
-            ) : (
+            )}
+            {config.secondaryAction && (
               <Link
-                href="/"
-                className="w-full py-3 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                href={config.secondaryAction.href}
+                className="w-full py-2.5 px-4 rounded-xl border border-[#c3c5d9]/60 hover:bg-[#eff4ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0045cc] focus-visible:ring-offset-2 text-[#0b1c30] text-sm font-semibold transition-colors flex items-center justify-center"
               >
-                <span>Về trang chủ</span>
-                <ArrowRight className="w-4 h-4" />
+                {config.secondaryAction.label}
               </Link>
-            )
-          ) : (
-            isTokenLink ? (
-              <>
-                <Link
-                  href="/account/payment-methods"
-                  className="w-full py-3 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
-                >
-                  <span>Thử liên kết lại</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <Link
-                  href="/"
-                  className="w-full py-3 rounded-xl border border-[#c3c5d9]/40 hover:bg-[#eff4ff] text-[#0b1c30] text-sm font-semibold transition-colors flex items-center justify-center gap-2"
-                >
-                  <span>Về trang chủ</span>
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/account/orders"
-                  className="w-full py-3 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
-                >
-                  <span>Xem đơn hàng (Thanh toán lại)</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <Link
-                  href="/"
-                  className="w-full py-3 rounded-xl border border-[#c3c5d9]/40 hover:bg-[#eff4ff] text-[#0b1c30] text-sm font-semibold transition-colors flex items-center justify-center gap-2"
-                >
-                  <span>Về trang chủ</span>
-                </Link>
-              </>
-            )
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -288,8 +526,8 @@ export function PaymentCallbackView() {
   return (
     <Suspense
       fallback={
-        <div className="w-full bg-[#f8f9ff] min-h-[calc(100vh-160px)] py-16 flex items-center justify-center">
-          <div className="max-w-md w-full mx-4 h-80 bg-white rounded-2xl animate-pulse"></div>
+        <div className="w-full bg-[#f8f9ff] min-h-[calc(100vh-160px)] px-4 pb-12 sm:pb-16 flex items-center justify-center">
+          <div className="max-w-md w-full h-72 bg-white rounded-2xl border border-[#c3c5d9]/30 animate-pulse" />
         </div>
       }
     >

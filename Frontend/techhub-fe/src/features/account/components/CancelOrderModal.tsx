@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { X, AlertTriangle, Loader2 } from "lucide-react";
 import { useCancelOrderMutation, useRequestCancellationMutation } from "@/features/orders/hooks/useOrderQueries";
+import { getApiErrorMessage } from "@/lib/api/error";
 import type { CancellationReasonCode, OrderStatus } from "@/types/enums";
 import { BUYER_CANCELLATION_REASONS } from "@/lib/constants";
 
@@ -73,20 +74,21 @@ export function CancelOrderModal({
     }
   }, [isOpen, reset]);
 
+  // Backend allows direct cancellation for both PENDING_PAYMENT and PENDING_CONFIRMATION
+  const isDirectCancel =
+    status === "PENDING_PAYMENT" || status === "PENDING_CONFIRMATION";
+  const isPending = cancelOrderMutation.isPending || requestCancellationMutation.isPending;
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !isPending) onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, isPending]);
 
   if (!isOpen) return null;
-
-  // Direct cancel if PENDING_PAYMENT, otherwise Request Cancellation if PROCESSING/CONFIRMED
-  const isDirectCancel = status === "PENDING_PAYMENT";
-  const isPending = cancelOrderMutation.isPending || requestCancellationMutation.isPending;
 
   const onSubmit = async (values: CancelOrderFormValues) => {
     setErrorMessage(null);
@@ -115,11 +117,13 @@ export function CancelOrderModal({
       onSuccess(isDirectCancel);
       onClose();
     } catch (err: unknown) {
-      const errObj = err as { response?: { data?: { message?: string } }; message?: string };
       setErrorMessage(
-        errObj?.response?.data?.message ||
-        errObj?.message ||
-        "Không thể gửi yêu cầu hủy đơn. Vui lòng thử lại."
+        getApiErrorMessage(
+          err,
+          isDirectCancel
+            ? "Không thể hủy đơn hàng. Vui lòng thử lại."
+            : "Không thể gửi yêu cầu hủy đơn. Vui lòng thử lại."
+        )
       );
     }
   };
@@ -151,8 +155,9 @@ export function CancelOrderModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={isPending}
             aria-label="Đóng"
-            className="w-8 h-8 rounded-full bg-[#eff4ff] hover:bg-[#c3c5d9]/30 text-[#434656] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-full bg-[#eff4ff] hover:bg-[#c3c5d9]/30 text-[#434656] flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -160,13 +165,17 @@ export function CancelOrderModal({
 
         {/* Notice */}
         <div className="p-3.5 rounded-2xl bg-[#eff4ff] text-xs text-[#434656] leading-relaxed">
-          {isDirectCancel ? (
+          {status === "PENDING_PAYMENT" ? (
             <p>
               Đơn hàng này chưa được thanh toán. Xác nhận hủy sẽ hoàn trả tồn kho ngay lập tức và không phát sinh phí.
             </p>
+          ) : status === "PENDING_CONFIRMATION" ? (
+            <p>
+              Đơn hàng chưa được Shop xác nhận. Xác nhận hủy sẽ hủy ngay lập tức (nếu đã thanh toán online, hệ thống sẽ xử lý hoàn tiền).
+            </p>
           ) : (
             <p>
-              Đơn hàng của bạn đang được người bán xác nhận hoặc đóng gói. Yêu cầu hủy sẽ được gửi tới Shop để xem xét theo quy định của TechHub.
+              Đơn hàng của bạn đã được Shop xác nhận hoặc đang đóng gói. Yêu cầu hủy sẽ được gửi tới Shop để xem xét.
             </p>
           )}
         </div>

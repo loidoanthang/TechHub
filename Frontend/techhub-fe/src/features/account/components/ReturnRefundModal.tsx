@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { X, RotateCcw, AlertCircle, Loader2 } from "lucide-react";
 import { useCreateReturnRequestMutation } from "@/features/orders/hooks/useOrderQueries";
+import { getApiErrorMessage } from "@/lib/api/error";
 import { GalleryImageUploader } from "@/components/shared/upload/GalleryImageUploader";
 import { uploadApi } from "@/lib/api/upload";
 import { UPLOAD_LIMITS } from "@/features/uploads/types";
@@ -36,7 +37,8 @@ const createReturnSchema = (isCod: boolean) =>
       description: z
         .string()
         .trim()
-        .min(10, "Vui lòng mô tả chi tiết vấn đề (tối thiểu 10 ký tự)"),
+        .min(10, "Vui lòng mô tả chi tiết vấn đề (tối thiểu 10 ký tự)")
+        .max(900, "Mô tả tối đa 900 ký tự"),
       bankName: z.string().optional(),
       bankAccountNumber: z.string().optional(),
       bankAccountHolder: z.string().optional(),
@@ -125,14 +127,16 @@ export function ReturnRefundModal({
     }
   }, [isOpen, reset]);
 
+  const isBusy = createReturnRequestMutation.isPending || isUploading;
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !isBusy) onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, isBusy]);
 
   if (!isOpen) return null;
 
@@ -160,11 +164,8 @@ export function ReturnRefundModal({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      const errObj = err as { response?: { data?: { message?: string } }; message?: string };
       setErrorMessage(
-        errObj?.response?.data?.message ||
-        errObj?.message ||
-        "Không thể gửi yêu cầu trả hàng/hoàn tiền. Vui lòng thử lại."
+        getApiErrorMessage(err, "Không thể gửi yêu cầu trả hàng/hoàn tiền. Vui lòng thử lại.")
       );
     }
   };
@@ -196,8 +197,9 @@ export function ReturnRefundModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={isBusy}
             aria-label="Đóng"
-            className="w-8 h-8 rounded-full bg-[#eff4ff] hover:bg-[#c3c5d9]/30 text-[#434656] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-full bg-[#eff4ff] hover:bg-[#c3c5d9]/30 text-[#434656] flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -251,6 +253,7 @@ export function ReturnRefundModal({
             <textarea
               id="return-description"
               rows={3}
+              maxLength={900}
               aria-invalid={Boolean(errors.description)}
               aria-describedby={errors.description ? "return-description-error" : undefined}
               {...register("description")}
@@ -359,7 +362,7 @@ export function ReturnRefundModal({
             <button
               type="button"
               onClick={onClose}
-              disabled={createReturnRequestMutation.isPending}
+              disabled={isBusy}
               className="px-5 py-2.5 rounded-xl border border-[#c3c5d9]/40 hover:bg-[#eff4ff] text-xs font-semibold text-[#434656] transition-colors cursor-pointer disabled:opacity-50"
             >
               Hủy

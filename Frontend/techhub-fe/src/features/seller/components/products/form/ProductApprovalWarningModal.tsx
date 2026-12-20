@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { AlertTriangle, Loader2, ArrowRight } from "lucide-react";
 
 interface ProductApprovalWarningModalProps {
@@ -16,10 +16,24 @@ export function ProductApprovalWarningModal({
   onConfirm,
   isLoading = false,
 }: ProductApprovalWarningModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isLoading) onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isLoading, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Xác nhận thay đổi thông tin quan trọng"
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+    >
       <div className="bg-white rounded-3xl p-6 sm:p-7 max-w-md w-full relative border border-slate-200 shadow-2xl flex flex-col items-center text-center animate-in zoom-in-95 duration-200">
         {/* Warning Icon Badge */}
         <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mb-4 ring-8 ring-amber-50/50">
@@ -33,8 +47,8 @@ export function ProductApprovalWarningModal({
 
         {/* Body Copy */}
         <p className="text-xs text-slate-600 leading-relaxed mb-6">
-          Bạn đang chỉnh sửa thông tin cốt lõi (Tên sản phẩm, Ảnh hoặc Thông số kỹ thuật) của sản phẩm đã được phê duyệt.
-          Theo quy định sàn, sản phẩm sẽ tạm thời chuyển về trạng thái <strong>Chờ duyệt</strong> và tạm ẩn khỏi marketplace để Ban quản trị thẩm định lại (khoảng 2–4 giờ).
+          Bạn đang chỉnh sửa thông tin quan trọng (Tên, Danh mục, Thương hiệu, Mô tả, Hình ảnh, Thông số hoặc Phân loại) của sản phẩm đã được phê duyệt.
+          Sản phẩm sẽ tạm chuyển về trạng thái <strong>Chờ duyệt</strong> và tạm ẩn để Ban quản trị thẩm định lại (khoảng 2–4 giờ).
         </p>
 
         {/* Action Buttons */}

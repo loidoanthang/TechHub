@@ -50,8 +50,9 @@ export function SubmitApprovalModal({
           <button
             type="button"
             aria-label="Đóng"
+            disabled={isLoading}
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-1"
+            className="text-slate-400 hover:text-slate-600 p-1 disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -111,7 +112,7 @@ export function DeleteProductModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Gửi Duyệt Sản Phẩm"
+      aria-label="Xóa Sản Phẩm"
       tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !isLoading) onClose();
@@ -137,8 +138,9 @@ export function DeleteProductModal({
           <button
             type="button"
             aria-label="Đóng"
+            disabled={isLoading}
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-1"
+            className="text-slate-400 hover:text-slate-600 p-1 disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>

@@ -293,6 +293,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   }, [realShop?.createdAt, product.merchant.joinedText]);
 
   const totalShopProducts = shopProductsData?.totalElements ?? product.merchant.totalProducts;
+  const isBuyerSuspended = user?.status === "SUSPENDED";
   const isShopPaused = realShop
     ? realShop.status === "PAUSED"
     : product.merchant.status === "PAUSED";
@@ -429,7 +430,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   });
 
   const handleAddToCart = async () => {
-    if (isShopPaused || isOutOfStock || isAddingToCart || isBuyNowPending) return;
+    if (isBuyerSuspended || isShopPaused || isOutOfStock || isAddingToCart || isBuyNowPending) return;
     setActionError(null);
     setActionSuccess(null);
     if (!activeVariant) {
@@ -454,7 +455,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   };
 
   const handleBuyNow = async () => {
-    if (isShopPaused || isOutOfStock || isAddingToCart || isBuyNowPending) return;
+    if (isBuyerSuspended || isShopPaused || isOutOfStock || isAddingToCart || isBuyNowPending) return;
     setActionError(null);
     setActionSuccess(null);
     if (!activeVariant) {
@@ -902,8 +903,9 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
             {/* Action Buttons */}
             <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <button
-                disabled={isOutOfStock || isShopPaused || isAddingToCart || isBuyNowPending}
+                disabled={isBuyerSuspended || isOutOfStock || isShopPaused || isAddingToCart || isBuyNowPending}
                 onClick={handleAddToCart}
+                title={isBuyerSuspended ? "Tài khoản đang tạm ngưng quyền mua sắm" : undefined}
                 className="py-3.5 px-6 rounded-xl bg-[#eff4ff] hover:bg-[#dce9ff] text-[#0045cc] font-bold text-sm transition-colors flex items-center justify-center gap-2 border border-[#0045cc]/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isAddingToCart ? (
@@ -914,6 +916,8 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                 <span>
                   {isAddingToCart
                     ? "Đang thêm..."
+                    : isBuyerSuspended
+                    ? "Tạm ngưng mua hàng"
                     : isShopPaused
                     ? "Cửa hàng tạm nghỉ"
                     : isOutOfStock
@@ -922,14 +926,15 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                 </span>
               </button>
               <button
-                disabled={isOutOfStock || isShopPaused || isAddingToCart || isBuyNowPending}
+                disabled={isBuyerSuspended || isOutOfStock || isShopPaused || isAddingToCart || isBuyNowPending}
                 onClick={handleBuyNow}
+                title={isBuyerSuspended ? "Tài khoản đang tạm ngưng quyền mua sắm" : undefined}
                 className="py-3.5 px-6 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white font-bold text-sm transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isBuyNowPending ? (
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
                 ) : (
-                  <span>Mua ngay</span>
+                  <span>{isBuyerSuspended ? "Tạm ngưng mua hàng" : "Mua ngay"}</span>
                 )}
               </button>
             </div>
@@ -1665,7 +1670,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
 
         <button
           type="button"
-          disabled={isOutOfStock || isShopPaused || isAddingToCart || isBuyNowPending}
+          disabled={isBuyerSuspended || isOutOfStock || isShopPaused || isAddingToCart || isBuyNowPending}
           onClick={handleBuyNow}
           className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0045cc] to-[#0d5bff] text-white font-bold text-xs text-center shadow-md active:scale-[0.99] flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         >
@@ -1673,13 +1678,19 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
             <Loader2 className="w-4 h-4 animate-spin text-white" />
           ) : (
             <span>
-              {isShopPaused ? "Tạm nghỉ" : isOutOfStock ? "Hết hàng" : "Mua ngay"}
+              {isBuyerSuspended
+                ? "Tạm ngưng mua hàng"
+                : isShopPaused
+                ? "Tạm nghỉ"
+                : isOutOfStock
+                ? "Hết hàng"
+                : "Mua ngay"}
             </span>
           )}
         </button>
 
         <button
-          disabled={isOutOfStock || isShopPaused || isAddingToCart || isBuyNowPending}
+          disabled={isBuyerSuspended || isOutOfStock || isShopPaused || isAddingToCart || isBuyNowPending}
           onClick={handleAddToCart}
           className="p-2.5 rounded-xl bg-[#eff4ff] text-[#0045cc] border border-[#0045cc]/20 font-bold hover:bg-[#dce9ff] disabled:opacity-50"
           aria-label="Thêm vào giỏ"

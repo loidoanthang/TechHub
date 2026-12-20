@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import type { BuyerOrderItemResponse } from "@/types/order";
 import type { CreateReviewFormValues } from "@/features/account/schemas/reviewSchema";
-import { createReviewSchema } from "@/features/account/schemas/reviewSchema";
+import { createReviewSchema, updateReviewSchema } from "@/features/account/schemas/reviewSchema";
+import { getApiErrorMessage } from "@/lib/api/error";
 import {
   useCreateReviewMutation,
   useUpdateReviewMutation,
@@ -82,7 +83,7 @@ export function ReviewProductModal({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<CreateReviewFormValues>({
-    resolver: zodResolver(createReviewSchema),
+    resolver: zodResolver(isEditMode ? updateReviewSchema : createReviewSchema) as never,
     defaultValues: {
       orderItemId: item?.orderItemId || "",
       rating: initialData?.rating || 5,
@@ -90,6 +91,21 @@ export function ReviewProductModal({
       mediaList: initialData?.mediaList || [],
     },
   });
+
+  const isPending =
+    isSubmitting ||
+    createReviewMutation.isPending ||
+    updateReviewMutation.isPending;
+  const isBusy = isPending || isUploading;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isBusy) onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose, isBusy]);
 
   const rating = watch("rating");
   const comment = watch("comment") || "";
@@ -167,17 +183,11 @@ export function ReviewProductModal({
 
       onClose();
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Không thể gửi đánh giá. Vui lòng thử lại sau.";
-      setErrorMsg(msg);
+      setErrorMsg(
+        getApiErrorMessage(err, "Không thể gửi đánh giá. Vui lòng thử lại sau.")
+      );
     }
   };
-
-  const isPending =
-    isSubmitting ||
-    createReviewMutation.isPending ||
-    updateReviewMutation.isPending;
 
   return (
     <div
@@ -196,15 +206,13 @@ export function ReviewProductModal({
               <h2 className="text-base font-bold text-[#0b1c30]">
                 {isEditMode ? "Chỉnh sửa Đánh giá" : "Đánh giá Sản phẩm"}
               </h2>
-              <p className="text-[11px] text-[#737688]">
-                Chia sẻ trải nghiệm sử dụng thực tế của bạn
-              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-slate-200/60 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+            disabled={isBusy}
+            className="w-8 h-8 rounded-full hover:bg-slate-200/60 text-slate-500 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
             aria-label="Đóng"
           >
             <X className="w-4 h-4" />
@@ -324,7 +332,7 @@ export function ReviewProductModal({
                 <span>Thêm hình ảnh thực tế</span>
               </label>
               <span className="text-[11px] text-[#737688] font-mono">
-                {currentUrls.length}/5 ảnh (tối đa 5)
+                {currentUrls.length}/5 ảnh
               </span>
             </div>
 
@@ -353,8 +361,8 @@ export function ReviewProductModal({
             <button
               type="button"
               onClick={onClose}
-              disabled={isPending}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold cursor-pointer transition-colors"
+              disabled={isBusy}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50"
             >
               Hủy bỏ
             </button>

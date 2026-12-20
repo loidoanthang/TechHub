@@ -16,6 +16,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useCart } from "@/features/cart/context/CartContext";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import {
   useDeleteCartItemsMutation,
   usePreviewCartMutation,
@@ -48,6 +49,8 @@ function formatCurrency(amount: number): string {
 
 export function CartView() {
   const router = useRouter();
+  const { user } = useAuth();
+  const isBuyerSuspended = user?.status === "SUSPENDED";
   const { items, rawCart, updateQuantity, removeItem, isLoading, refetchCart } = useCart();
   const previewMutation = usePreviewCartMutation();
   const deleteManyMutation = useDeleteCartItemsMutation();
@@ -799,12 +802,17 @@ export function CartView() {
               <div className="hidden lg:block pt-2 border-t border-[#c3c5d9]/20 space-y-3">
                 <button
                   type="button"
-                  disabled={selectedIds.length === 0 || hasInvalidSelectedItem}
+                  disabled={isBuyerSuspended || selectedIds.length === 0 || hasInvalidSelectedItem}
                   onClick={handleProceedToCheckout}
+                  title={isBuyerSuspended ? "Tài khoản đang tạm ngưng quyền mua sắm" : undefined}
                   className="w-full flex items-center justify-center gap-2 py-3.5 px-4 bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-bold rounded-xl shadow-md transition-all cursor-pointer disabled:cursor-not-allowed"
                 >
-                  <span>Tiến hành thanh toán ({selectedIds.length})</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>
+                    {isBuyerSuspended
+                      ? "Tài khoản tạm ngưng mua hàng"
+                      : `Tiến hành thanh toán (${selectedIds.length})`}
+                  </span>
+                  {!isBuyerSuspended && <ArrowRight className="w-4 h-4" />}
                 </button>
               </div>
             </div>
@@ -830,12 +838,14 @@ export function CartView() {
           </div>
           <button
             type="button"
-            disabled={selectedIds.length === 0 || hasInvalidSelectedItem}
+            disabled={isBuyerSuspended || selectedIds.length === 0 || hasInvalidSelectedItem}
             onClick={handleProceedToCheckout}
             className="shrink-0 inline-flex items-center gap-1.5 px-5 py-3 bg-[#0045cc] hover:bg-[#0d5bff] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
-            <span>Thanh toán ({selectedIds.length})</span>
-            <ArrowRight className="w-4 h-4" />
+            <span>
+              {isBuyerSuspended ? "Tạm ngưng" : `Thanh toán (${selectedIds.length})`}
+            </span>
+            {!isBuyerSuspended && <ArrowRight className="w-4 h-4" />}
           </button>
         </div>
       )}

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
@@ -40,7 +39,6 @@ const DELETE_REASONS = [
 ];
 
 export function DeleteAccountModal({ isOpen, onClose }: DeleteAccountModalProps) {
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   const [showPassword, setShowPassword] = useState(false);
@@ -65,21 +63,35 @@ export function DeleteAccountModal({ isOpen, onClose }: DeleteAccountModalProps)
     mode: "onTouched",
   });
 
-  const handleClose = () => {
+  const isPending = isSubmitting || deleteAccountMutation.isPending;
+
+  const resetModalState = useCallback(() => {
     reset();
     setServerError(null);
+    setSelectedReason(DELETE_REASONS[0]);
     setCustomReasonNote("");
+    setShowPassword(false);
+  }, [reset]);
+
+  const handleClose = useCallback(() => {
+    resetModalState();
     onClose();
-  };
+  }, [resetModalState, onClose]);
+
+  useEffect(() => {
+    if (isOpen) {
+      resetModalState();
+    }
+  }, [isOpen, resetModalState]);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !deleteAccountMutation.isPending) handleClose();
+      if (e.key === "Escape" && !isPending) handleClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  });
+  }, [isOpen, isPending, handleClose]);
 
   if (!isOpen) return null;
 
@@ -124,8 +136,6 @@ export function DeleteAccountModal({ isOpen, onClose }: DeleteAccountModalProps)
     }
   };
 
-  const isPending = isSubmitting || deleteAccountMutation.isPending;
-
   return (
     <div
       role="dialog"
@@ -143,9 +153,6 @@ export function DeleteAccountModal({ isOpen, onClose }: DeleteAccountModalProps)
               <h3 className="font-heading text-lg font-bold text-slate-900">
                 Xóa tài khoản vĩnh viễn
               </h3>
-              <p className="text-xs text-rose-600 font-medium">
-                Vùng nguy hiểm • Không thể khôi phục
-              </p>
             </div>
           </div>
           <button
@@ -249,6 +256,9 @@ export function DeleteAccountModal({ isOpen, onClose }: DeleteAccountModalProps)
             {errors.password && (
               <p className="text-[11px] text-rose-500 font-medium">{errors.password.message}</p>
             )}
+            <p className="text-[11px] text-slate-500">
+              Đăng nhập bằng Google và chưa đặt mật khẩu? Hãy dùng chức năng Quên mật khẩu để tạo mật khẩu trước.
+            </p>
           </div>
 
           {/* Consent Checkbox */}

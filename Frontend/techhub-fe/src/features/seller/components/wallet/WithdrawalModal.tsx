@@ -23,6 +23,7 @@ import {
   type SellerBankAccountSummary,
 } from "../../types/wallet";
 import { formatPrice } from "@/lib/utils";
+import { getApiErrorMessage } from "@/lib/api/error";
 import { toast } from "@/lib/toast";
 import { ROUTES } from "@/lib/constants";
 import { isBankAccountIncomplete } from "../../utils/walletUtils";
@@ -114,16 +115,14 @@ export function WithdrawalModal({
               ? `****${bankInfo.bankAccountNumber.slice(-4)}`
               : "");
           toast.success(
-            `Yêu cầu rút ${formatPrice(data.amount)} thành công! Tiền sẽ được chuyển về ${bankDisplay} ${maskedAcc} trong 24h làm việc.`
+            `Yêu cầu rút ${formatPrice(data.amount)} đã được ghi nhận và đang chờ duyệt. Sau khi duyệt, tiền sẽ chuyển về ${bankDisplay} ${maskedAcc} trong 24h làm việc.`
           );
           onClose();
         },
         onError: (err: unknown) => {
-          const apiError = err as { response?: { data?: { message?: string } } };
-          const msg =
-            apiError?.response?.data?.message ||
-            "Không thể tạo yêu cầu rút tiền. Vui lòng thử lại sau.";
-          toast.error(msg);
+          toast.error(
+            getApiErrorMessage(err, "Không thể tạo yêu cầu rút tiền. Vui lòng thử lại sau.")
+          );
         },
       }
     );
@@ -141,7 +140,7 @@ export function WithdrawalModal({
       aria-label="Yêu cầu Rút tiền Doanh thu"
       tabIndex={-1}
       onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
+        if (e.key === "Escape" && !withdrawMutation.isPending) onClose();
       }}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
     >
@@ -156,16 +155,14 @@ export function WithdrawalModal({
               <h3 className="font-heading font-bold text-base text-slate-900">
                 Yêu cầu Rút tiền Doanh thu
               </h3>
-              <p className="text-xs text-slate-500">
-                Giải ngân về tài khoản ngân hàng chính chủ đã đăng ký
-              </p>
             </div>
           </div>
           <button
             type="button"
             aria-label="Đóng"
+            disabled={withdrawMutation.isPending}
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>

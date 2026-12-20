@@ -21,18 +21,19 @@ import {
   Loader2,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
+import { getApiErrorMessage } from "@/lib/api/error";
 import type { SellerOrderResponse } from "@/types/sellerOrders";
 import type { OrderStatus, CancellationReasonCode } from "@/types/enums";
 import { SELLER_CANCELLATION_REASONS } from "@/lib/constants";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
 
 // Helper hook for Accessible Dialogs (Escape key + body scroll lock)
-function useModalAccessibility(isOpen: boolean, onClose: () => void) {
+function useModalAccessibility(isOpen: boolean, onClose: () => void, isLocked = false) {
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !isLocked) {
         onClose();
       }
     };
@@ -45,7 +46,7 @@ function useModalAccessibility(isOpen: boolean, onClose: () => void) {
       window.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = originalOverflow;
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, isLocked]);
 }
 
 // 1. STATUS TRANSITION MODAL
@@ -85,7 +86,7 @@ export function StatusTransitionModal({
 
   const noteValue = watch("note") ?? "";
 
-  useModalAccessibility(isOpen, onClose);
+  useModalAccessibility(isOpen, onClose, Boolean(isLoading));
 
   useEffect(() => {
     if (isOpen) {
@@ -103,11 +104,9 @@ export function StatusTransitionModal({
       reset({ note: "" });
       onClose();
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Không thể cập nhật trạng thái đơn hàng. Vui lòng thử lại.";
-      setErrorMessage(msg);
+      setErrorMessage(
+        getApiErrorMessage(err, "Không thể cập nhật trạng thái đơn hàng. Vui lòng thử lại.")
+      );
     }
   };
 
@@ -135,8 +134,9 @@ export function StatusTransitionModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={isLoading}
             aria-label="Đóng hộp thoại"
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-on-surface hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-on-surface hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -234,7 +234,7 @@ export function CancelOrderModal({
 }: CancelOrderModalProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useModalAccessibility(isOpen, onClose);
+  useModalAccessibility(isOpen, onClose, Boolean(isLoading));
 
   const {
     register: registerCancel,
@@ -272,11 +272,9 @@ export function CancelOrderModal({
       );
       onClose();
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Không thể hủy đơn hàng vào lúc này. Vui lòng kiểm tra lại.";
-      setErrorMessage(msg);
+      setErrorMessage(
+        getApiErrorMessage(err, "Không thể hủy đơn hàng vào lúc này. Vui lòng kiểm tra lại.")
+      );
     }
   };
 
@@ -299,8 +297,9 @@ export function CancelOrderModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={isLoading}
             aria-label="Đóng hộp thoại"
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-on-surface hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-on-surface hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -405,10 +404,9 @@ export function RejectRequestModal({
   onConfirm,
   isLoading,
 }: RejectRequestModalProps) {
-  const [note, setNote] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useModalAccessibility(isOpen, onClose);
+  useModalAccessibility(isOpen, onClose, Boolean(isLoading));
 
   const {
     register: registerReject,
@@ -440,9 +438,9 @@ export function RejectRequestModal({
       await onConfirm(values.note);
       onClose();
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Thao tác từ chối thất bại. Vui lòng thử lại.";
-      setErrorMessage(msg);
+      setErrorMessage(
+        getApiErrorMessage(err, "Thao tác từ chối thất bại. Vui lòng thử lại.")
+      );
     }
   };
 
@@ -469,8 +467,9 @@ export function RejectRequestModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={isLoading}
             aria-label="Đóng hộp thoại"
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-on-surface hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-on-surface hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -646,7 +645,9 @@ export function PrintShippingLabelModal({
               <p className="font-mono font-extrabold text-base text-red-700">
                 {order.paymentMethod === "COD"
                   ? formatPrice(order.buyerTotalAmount)
-                  : "0₫ (ĐÃ THANH TOÁN ONLINE)"}
+                  : order.paymentStatus === "COMPLETED"
+                  ? "0₫ (ĐÃ THANH TOÁN ONLINE)"
+                  : `${formatPrice(order.buyerTotalAmount)} (CHƯA THANH TOÁN)`}
               </p>
             </div>
 

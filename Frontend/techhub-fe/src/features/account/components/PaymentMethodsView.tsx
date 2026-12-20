@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AccountPageHeader } from "./AccountPageHeader";
 import { toast } from "@/lib/toast";
+import { getApiErrorMessage } from "@/lib/api/error";
 import { isSafeExternalRedirectUrl } from "@/lib/security";
 import {
   CreditCard,
@@ -24,12 +25,23 @@ import {
 import type { PaymentInfoResponse } from "@/types/paymentInfo";
 
 export function PaymentMethodsView() {
-  const { data: cards = [], isLoading, refetch } = usePaymentInfosQuery();
+  const { data: cards = [], isLoading, isError, refetch } = usePaymentInfosQuery();
   const initiateMutation = useInitiateTokenLinkMutation();
   const setDefaultMutation = useSetDefaultPaymentInfoMutation();
   const deleteMutation = useDeletePaymentInfoMutation();
 
   const [cardToDelete, setCardToDelete] = useState<PaymentInfoResponse | null>(null);
+
+  useEffect(() => {
+    if (!cardToDelete) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !deleteMutation.isPending) {
+        setCardToDelete(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [cardToDelete, deleteMutation.isPending]);
 
   const isLimitReached = cards.length >= 5;
 
@@ -47,8 +59,7 @@ export function PaymentMethodsView() {
         toast.error("Không nhận được đường dẫn liên kết thẻ hợp lệ từ VNPAY.");
       }
     } catch (err: unknown) {
-      const errObj = err as { response?: { data?: { message?: string } }; message?: string };
-      toast.error(errObj?.response?.data?.message || errObj?.message || "Không thể khởi tạo liên kết thẻ.");
+      toast.error(getApiErrorMessage(err, "Không thể khởi tạo liên kết thẻ. Vui lòng thử lại."));
     }
   };
 
@@ -56,8 +67,8 @@ export function PaymentMethodsView() {
     try {
       await setDefaultMutation.mutateAsync(cardId);
       toast.success("Đã đặt làm thẻ thanh toán mặc định.");
-    } catch {
-      toast.error("Không thể cập nhật thẻ mặc định. Vui lòng thử lại.");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể cập nhật thẻ mặc định. Vui lòng thử lại."));
     }
   };
 
@@ -65,11 +76,11 @@ export function PaymentMethodsView() {
     if (!cardToDelete) return;
     try {
       await deleteMutation.mutateAsync(cardToDelete.id);
-      toast.success(`Đã hủy liên kết thẻ ${cardToDelete.cardMask || ""}.`);
+      toast.success(`Đã hủy liên kết thẻ ${cardToDelete.cardMask || "đã chọn"}.`);
       setCardToDelete(null);
       refetch();
-    } catch {
-      toast.error("Không thể hủy liên kết thẻ. Vui lòng thử lại sau.");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Không thể hủy liên kết thẻ. Vui lòng thử lại sau."));
     }
   };
 
@@ -78,12 +89,11 @@ export function PaymentMethodsView() {
       {/* Header */}
       <AccountPageHeader
         title="Phương thức thanh toán"
-        subtitle="Quản lý thẻ ngân hàng và ví điện tử liên kết"
         action={
           <button
             type="button"
             onClick={handleLinkNewCard}
-            disabled={isLimitReached || initiateMutation.isPending}
+            disabled={isLoading || isLimitReached || initiateMutation.isPending}
             className="px-4 py-2.5 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-xs font-semibold flex items-center gap-2 transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
             title={isLimitReached ? "Đã đạt giới hạn tối đa 5 thẻ" : "Thêm thẻ mới"}
           >
@@ -109,6 +119,23 @@ export function PaymentMethodsView() {
       {isLoading ? (
         <div className="bg-white rounded-2xl p-12 border border-[#c3c5d9]/25 flex items-center justify-center">
           <Loader2 className="w-8 h-8 animate-spin text-[#0045cc]" />
+        </div>
+      ) : isError ? (
+        <div className="bg-white rounded-2xl p-10 border border-rose-200 text-center flex flex-col items-center justify-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-rose-50 flex items-center justify-center text-rose-600">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <h3 className="text-sm font-bold text-[#0b1c30]">Không thể tải danh sách thẻ</h3>
+          <p className="text-xs text-[#737688] max-w-sm">
+            Vui lòng kiểm tra kết nối mạng và thử tải lại.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-1 px-4 py-2 rounded-xl bg-[#0045cc] hover:bg-[#0d5bff] text-white text-xs font-semibold cursor-pointer"
+          >
+            Thử lại
+          </button>
         </div>
       ) : cards.length === 0 ? (
         <div className="bg-white rounded-2xl p-12 border border-[#c3c5d9]/25 text-center flex flex-col items-center justify-center gap-3">
@@ -232,7 +259,13 @@ export function PaymentMethodsView() {
           aria-label="Xác nhận hủy liên kết thẻ"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4"
         >
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-[#c3c5d9]/30 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-200">
+          <div
+            className="fixed inset-0"
+            onClick={() => {
+              if (!deleteMutation.isPending) setCardToDelete(null);
+            }}
+          />
+          <div className="relative z-10 bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-[#c3c5d9]/30 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-200">
             <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
               <Trash2 className="w-6 h-6" />
             </div>
@@ -241,16 +274,21 @@ export function PaymentMethodsView() {
               <h3 className="text-sm font-bold text-[#0b1c30]">Xác nhận hủy liên kết thẻ</h3>
               <p className="text-xs text-[#737688] mt-1.5 leading-relaxed">
                 Bạn có chắc chắn muốn hủy liên kết thẻ{" "}
-                <strong className="text-[#0b1c30]">{cardToDelete.cardMask}</strong>? Bạn sẽ không thể sử dụng thanh toán 1-Click bằng thẻ này trừ khi liên kết lại.
+                <strong className="text-[#0b1c30]">{cardToDelete.cardMask || "đã chọn"}</strong>? Bạn sẽ không thể thanh toán 1-Click bằng thẻ này cho đến khi liên kết lại.
               </p>
+              {cardToDelete.isDefault && (
+                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mt-3 leading-relaxed">
+                  Đây là thẻ thanh toán mặc định. Hệ thống sẽ chuyển quyền mặc định sang thẻ khác nếu còn.
+                </p>
+              )}
             </div>
 
-            <div className="flex items-center gap-3 mt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 mt-2">
               <button
                 type="button"
                 onClick={() => setCardToDelete(null)}
                 disabled={deleteMutation.isPending}
-                className="flex-1 py-2.5 rounded-xl border border-[#c3c5d9]/40 hover:bg-[#eff4ff] text-[#0b1c30] text-xs font-semibold transition-colors cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl border border-[#c3c5d9]/40 hover:bg-[#eff4ff] text-[#0b1c30] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
               >
                 Hủy bỏ
               </button>
@@ -261,9 +299,12 @@ export function PaymentMethodsView() {
                 className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
                 {deleteMutation.isPending ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Đang hủy...</span>
+                  </>
                 ) : (
-                  <span>Xác nhận xóa</span>
+                  <span>Xác nhận hủy liên kết</span>
                 )}
               </button>
             </div>
