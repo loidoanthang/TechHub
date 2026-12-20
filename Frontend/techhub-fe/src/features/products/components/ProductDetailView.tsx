@@ -30,8 +30,6 @@ import {
 import { ProductCard, UserAvatar, ImageLightboxModal } from "@/components/shared";
 import { Pagination } from "@/components/shared/Pagination";
 import { useCart } from "@/features/cart/context/CartContext";
-import { cartApi } from "@/features/cart/api/cartApi";
-import { saveSelectedCartItemIds } from "@/features/cart/utils/cartSelectionStorage";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useChat } from "@/features/chat";
 import { useToggleWishlist } from "@/features/account/api/wishlistApi";
@@ -60,7 +58,6 @@ import {
 import { buyerReviewApi } from "@/features/account/api/buyerReviewApi";
 import type { ReviewDetailResponse } from "@/types/review";
 import { ROUTES } from "@/lib/constants";
-import { isBuyerSuspendedError, getApiErrorMessage } from "@/lib/api/error";
 import type { ProductDetailData, ProductVariant } from "@/types/productDetail";
 
 interface ProductDetailViewProps {
@@ -163,7 +160,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
   }, [highlightReviewId]);
 
   const { addToCart, isAddingToCart } = useCart();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const { openChatWithSeller } = useChat();
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -415,6 +412,22 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
     }
   };
 
+  const buildAddToCartPayload = (variant: ProductVariant) => ({
+    variantId: variant.id,
+    quantity,
+    title: product.title,
+    price: variant.price,
+    imageUrl: variant.imageUrl || product.images[0] || "",
+    specs:
+      variant.name ||
+      Object.entries(selectedAttributes)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(" • ") ||
+      "Tiêu chuẩn",
+    storeName: product.merchant.name,
+    storeId: product.merchant.id,
+  });
+
   const handleAddToCart = async () => {
     if (isShopPaused || isOutOfStock || isAddingToCart || isBuyNowPending) return;
     setActionError(null);
@@ -424,21 +437,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       return;
     }
     try {
-      await addToCart({
-        variantId: activeVariant.id,
-        quantity,
-        title: product.title,
-        price: activeVariant.price,
-        imageUrl: activeVariant.imageUrl || product.images[0] || "",
-        specs:
-          activeVariant.name ||
-          Object.entries(selectedAttributes)
-            .map(([k, v]) => `${k}: ${v}`)
-            .join(" • ") ||
-          "Tiêu chuẩn",
-        storeName: product.merchant.name,
-        storeId: product.merchant.id,
-      });
+      await addToCart(buildAddToCartPayload(activeVariant));
 
       const variantDesc = activeVariant.name || Object.values(selectedAttributes).join(", ");
       toast.success("Đã thêm vào giỏ hàng thành công!", {
@@ -449,11 +448,8 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         },
         duration: 5000,
       });
-    } catch (err: unknown) {
-      const msg = isBuyerSuspendedError(err)
-        ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
-        : getApiErrorMessage(err, "Không thể thêm sản phẩm vào giỏ hàng. Vui lòng thử lại.");
-      toast.error(msg);
+    } catch {
+      // Error toast is already surfaced by CartContext.addToCart.
     }
   };
 
@@ -465,38 +461,25 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
       toast.error("Vui lòng chọn phân loại sản phẩm.");
       return;
     }
+    if (isAuthLoading) return;
+    if (!isAuthenticated) {
+      const returnUrl =
+        typeof window !== "undefined"
+          ? `${window.location.pathname}${window.location.search}`
+          : ROUTES.PRODUCTS;
+      router.push(`${ROUTES.LOGIN}?returnUrl=${encodeURIComponent(returnUrl)}`);
+      return;
+    }
     setIsBuyNowPending(true);
     try {
-      await addToCart({
-        variantId: activeVariant.id,
-        quantity,
-        title: product.title,
-        price: activeVariant.price,
-        imageUrl: activeVariant.imageUrl || product.images[0] || "",
-        specs:
-          activeVariant.name ||
-          Object.entries(selectedAttributes)
-            .map(([k, v]) => `${k}: ${v}`)
-            .join(" • ") ||
-          "Tiêu chuẩn",
-        storeName: product.merchant.name,
-        storeId: product.merchant.id,
-      });
-      const cartRes = await cartApi.getCart();
-      const matchedItem = cartRes.data.shops
-        .flatMap((shop) => shop.items)
-        .find((item) => item.variantId === activeVariant.id);
-      if (!matchedItem) {
-        toast.error("Không tìm thấy sản phẩm vừa thêm trong giỏ hàng. Vui lòng thử lại.");
+      const addedItem = await addToCart(buildAddToCartPayload(activeVariant));
+      if (!addedItem?.id) {
+        toast.error("Không thể xác định sản phẩm vừa thêm để thanh toán. Vui lòng thử lại.");
         return;
       }
-      saveSelectedCartItemIds([matchedItem.id]);
-      router.push(`${ROUTES.CHECKOUT}?buyNow=${encodeURIComponent(matchedItem.id)}`);
-    } catch (err: unknown) {
-      const msg = isBuyerSuspendedError(err)
-        ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
-        : getApiErrorMessage(err, "Không thể tiến hành mua ngay. Vui lòng thử lại.");
-      toast.error(msg);
+      router.push(`${ROUTES.CHECKOUT}?buyNow=${encodeURIComponent(addedItem.id)}`);
+    } catch {
+      // Error toast is already surfaced by CartContext.addToCart.
     } finally {
       setIsBuyNowPending(false);
     }
@@ -531,13 +514,20 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
           </Link>
           <ChevronRight className="w-3 h-3 text-slate-300 shrink-0" />
           <Link
-            href={`/products?category=${product.categorySlug}`}
+            href={
+              product.categorySlug
+                ? `/categories/${product.categorySlug}`
+                : "/products"
+            }
             className="hover:text-[#0045cc] transition-colors whitespace-nowrap shrink-0"
           >
             {product.categoryName}
           </Link>
           <ChevronRight className="hidden sm:inline w-3 h-3 text-slate-300 shrink-0" />
-          <span className="hidden sm:inline text-slate-800 font-semibold truncate max-w-md">
+          <span
+            title={product.title}
+            className="hidden sm:inline text-slate-800 font-semibold truncate max-w-md"
+          >
             {product.title}
           </span>
         </nav>
@@ -1689,7 +1679,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
         </button>
 
         <button
-          disabled={isOutOfStock || isShopPaused || isAddingToCart}
+          disabled={isOutOfStock || isShopPaused || isAddingToCart || isBuyNowPending}
           onClick={handleAddToCart}
           className="p-2.5 rounded-xl bg-[#eff4ff] text-[#0045cc] border border-[#0045cc]/20 font-bold hover:bg-[#dce9ff] disabled:opacity-50"
           aria-label="Thêm vào giỏ"

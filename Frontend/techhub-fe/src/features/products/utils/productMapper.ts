@@ -12,6 +12,20 @@ import type {
 } from "@/types/productDetail";
 import { normalizeVariantAttributes } from "@/lib/utils";
 
+// Mirror backend SlugUtils.slugify because PublicProductDetailResponse omits categorySlug.
+function toCategorySlug(name?: string | null): string {
+  if (!name?.trim()) return "";
+  return name
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
 export interface CreateCardFallbackProductOptions {
   id: string;
   slug?: string;
@@ -167,7 +181,7 @@ export function mapPublicDetailToProductDetailData(
     title: detail.name,
     brandName: detail.brandName || undefined,
     categoryName: detail.categoryName || "Thiết bị",
-    categorySlug: detail.categoryName ? detail.categoryName.toLowerCase().replace(/\s+/g, "-") : "all",
+    categorySlug: toCategorySlug(detail.categoryName),
     rating: 0,
     reviewsCount: 0,
     soldCount: detail.soldCount ?? 0,

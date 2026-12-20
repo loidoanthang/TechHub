@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -29,7 +29,6 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useCart } from "@/features/cart/context/CartContext";
 import {
   loadSelectedCartItemIds,
-  saveSelectedCartItemIds,
   clearSelectedCartItemIds,
   loadSelectedCartVouchers,
   clearSelectedCartVouchers,
@@ -53,6 +52,7 @@ import { ROUTES } from "@/lib/constants";
 import { isSafeExternalRedirectUrl } from "@/lib/security";
 import { isValidUuid as isUuid } from "@/lib/utils";
 import { isApiError, isBuyerSuspendedError, getApiErrorMessage } from "@/lib/api/error";
+import { toast } from "@/lib/toast";
 import type { PaymentMethod } from "@/types/enums";
 import type { PlaceOrderResponse, ShopOrderRequest } from "@/types/checkout";
 import type { CartPlatformVoucherResponse } from "@/types/voucher";
@@ -62,9 +62,16 @@ export function CheckoutView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const buyNowItemId = searchParams.get("buyNow");
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const isBuyerSuspended = user?.status === "SUSPENDED";
-  const { items, totalCount, refetchCart } = useCart();
+  const {
+    items,
+    totalCount,
+    isLoading: isLoadingCart,
+    isFetching: isFetchingCart,
+    isFetched: isCartFetched,
+    refetchCart,
+  } = useCart();
   const { data: addresses = [], isLoading: isLoadingAddresses } = useAddressesQuery();
 
   // Selection state
@@ -127,10 +134,35 @@ export function CheckoutView() {
   const [confirmedOrder, setConfirmedOrder] = useState<PlaceOrderResponse | null>(null);
   const [isPlaced, setIsPlaced] = useState(false);
 
-  useEffect(() => {
-    const isCardLimitReached = savedCards.length >= 5;
+  const [hasHydratedCartVouchers, setHasHydratedCartVouchers] = useState(false);
+  const handledInvalidBuyNowRef = useRef<{ id: string; at: number } | null>(null);
+  const hasRedirectedBuyNowRef = useRef(false);
 
-  if (isPlaced) {
+  const resetCheckoutState = useCallback(() => {
+    idempotencyKeyRef.current = null;
+    isSubmittingRef.current = false;
+    hasRedirectedBuyNowRef.current = false;
+    setIsSubmitting(false);
+    setSubmitError(null);
+    setConfirmedOrder(null);
+    setIsPlaced(false);
+    setSelectedIds([]);
+    setHasInitializedSelection(false);
+    setSelectedPlatformVouchers([]);
+    setSelectedShopVouchers({});
+    setHasHydratedCartVouchers(false);
+  }, []);
+
+  // Reset ephemeral state when Next.js Cache Components hides this route via <Activity>
+  // or when navigating between different buyNow targets.
+  useLayoutEffect(() => {
+    return () => {
+      resetCheckoutState();
+    };
+  }, [buyNowItemId, resetCheckoutState]);
+
+  useEffect(() => {
+    if (isPlaced) {
       window.scrollTo(0, 0);
     }
   }, [isPlaced]);
@@ -145,62 +177,104 @@ export function CheckoutView() {
     }
   }, [addresses, selectedAddressId]);
 
-  // Initialize selected items from buyNow query param or /cart sessionStorage; redirect to /cart if empty
+  const availableIds = useMemo(
+    () =>
+      new Set(
+        items
+          .filter(
+            (item) =>
+              !item.isOutOfStock &&
+              item.isAvailable !== false &&
+              (item.stockQuantity === undefined || item.quantity <= item.stockQuantity)
+          )
+          .map((item) => item.id)
+      ),
+    [items]
+  );
+
+  // Initialize selected items from buyNow query param or /cart sessionStorage.
+  // Buy Now never overwrites or clears /cart sessionStorage state.
   useEffect(() => {
-    if (hasInitializedSelection || items.length === 0) return;
+    if (hasInitializedSelection || isPlaced) return;
 
-    const availableIds = new Set(
-      items
-        .filter(
-          (item) =>
-            !item.isOutOfStock &&
-            item.isAvailable !== false &&
-            (item.stockQuantity === undefined || item.quantity <= item.stockQuantity)
-        )
-        .map((item) => item.id)
-    );
-
-    if (buyNowItemId && availableIds.has(buyNowItemId)) {
-      saveSelectedCartItemIds([buyNowItemId]);
-      clearSelectedCartVouchers();
-      setSelectedIds([buyNowItemId]);
-      setHasInitializedSelection(true);
+    if (buyNowItemId) {
+      if (availableIds.has(buyNowItemId)) {
+        handledInvalidBuyNowRef.current = null;
+        hasRedirectedBuyNowRef.current = false;
+        setSelectedIds([buyNowItemId]);
+        setHasInitializedSelection(true);
+        return;
+      }
+      if (isAuthLoading) {
+        return;
+      }
+      if (!isAuthenticated) {
+        if (!hasRedirectedBuyNowRef.current) {
+          hasRedirectedBuyNowRef.current = true;
+          const returnUrl = `${ROUTES.CHECKOUT}?buyNow=${encodeURIComponent(buyNowItemId)}`;
+          router.replace(`${ROUTES.LOGIN}?returnUrl=${encodeURIComponent(returnUrl)}`);
+        }
+        return;
+      }
+      if (isLoadingCart || isFetchingCart || !isCartFetched) {
+        return;
+      }
+      if (hasRedirectedBuyNowRef.current) {
+        return;
+      }
+      hasRedirectedBuyNowRef.current = true;
+      const now = Date.now();
+      const last = handledInvalidBuyNowRef.current;
+      // Suppress repeat toast across React Strict Mode double-mount while still redirecting on real re-entry.
+      if (!last || last.id !== buyNowItemId || now - last.at > 1500) {
+        handledInvalidBuyNowRef.current = { id: buyNowItemId, at: now };
+        toast.error("Sản phẩm mua ngay không còn khả dụng. Vui lòng kiểm tra lại giỏ hàng.");
+      }
+      router.replace(ROUTES.CART);
       return;
     }
+
+    handledInvalidBuyNowRef.current = null;
+    hasRedirectedBuyNowRef.current = false;
+    if (items.length === 0) return;
 
     const savedIds = loadSelectedCartItemIds();
     const validSaved = savedIds.filter((id) => availableIds.has(id));
     if (validSaved.length === 0) {
-      router.replace("/cart");
+      router.replace(ROUTES.CART);
       return;
     }
     setSelectedIds(validSaved);
     setHasInitializedSelection(true);
-  }, [items, hasInitializedSelection, buyNowItemId, router]);
+  }, [
+    items.length,
+    availableIds,
+    hasInitializedSelection,
+    isPlaced,
+    buyNowItemId,
+    isAuthLoading,
+    isAuthenticated,
+    isLoadingCart,
+    isFetchingCart,
+    isCartFetched,
+    router,
+  ]);
 
   // Sync selectedIds when cart items change to avoid stale IDs
   useEffect(() => {
     if (!hasInitializedSelection || isPlaced) return;
-    const availableIds = new Set(
-      items
-        .filter(
-          (item) =>
-            !item.isOutOfStock &&
-            item.isAvailable !== false &&
-            (item.stockQuantity === undefined || item.quantity <= item.stockQuantity)
-        )
-        .map((item) => item.id)
-    );
     const next = selectedIds.filter((id) => availableIds.has(id));
     if (next.length === 0) {
-      clearSelectedCartItemIds();
-      router.replace("/cart");
+      if (!buyNowItemId) {
+        clearSelectedCartItemIds();
+      }
+      router.replace(ROUTES.CART);
       return;
     }
     if (next.length !== selectedIds.length) {
       setSelectedIds(next);
     }
-  }, [items, selectedIds, hasInitializedSelection, isPlaced, router]);
+  }, [availableIds, selectedIds, hasInitializedSelection, isPlaced, buyNowItemId, router]);
 
   const formatPrice = (val: number) => {
     return new Intl.NumberFormat("vi-VN", {
@@ -407,8 +481,6 @@ export function CheckoutView() {
     };
   });
 
-  const [hasHydratedCartVouchers, setHasHydratedCartVouchers] = useState(false);
-
   // Hydrate vouchers pre-selected in /cart once voucher lists finish loading.
   useEffect(() => {
     if (hasHydratedCartVouchers || buyNowItemId) return;
@@ -609,7 +681,9 @@ export function CheckoutView() {
       // VNPay Payment redirect
       if (mappedPaymentMethod === "VNPAY" && res.data.paymentUrl) {
         idempotencyKeyRef.current = null;
-        clearSelectedCartItemIds();
+        if (!buyNowItemId) {
+          clearSelectedCartItemIds();
+        }
         if (!isSafeExternalRedirectUrl(res.data.paymentUrl)) {
           setSubmitError("Đơn hàng đã được tạo nhưng đường dẫn thanh toán không hợp lệ. Vui lòng thanh toán lại trong mục Đơn mua.");
           return;
@@ -618,10 +692,12 @@ export function CheckoutView() {
         return;
       }
 
-      // 1-Click Token Pay or COD success -> Open Confirmation Modal
+      // 1-Click Token Pay or COD success -> Show confirmation screen
       idempotencyKeyRef.current = null;
       setConfirmedOrder(res.data);
-      clearSelectedCartItemIds();
+      if (!buyNowItemId) {
+        clearSelectedCartItemIds();
+      }
       setIsPlaced(true);
       refetchCart();
     } catch (err: unknown) {
@@ -638,7 +714,9 @@ export function CheckoutView() {
         : getApiErrorMessage(err, "Đặt hàng thất bại. Vui lòng kiểm tra lại thông tin hoặc thử lại sau.");
 
       if (rawMsg.toLowerCase().includes("cart item not found")) {
-        clearSelectedCartItemIds();
+        if (!buyNowItemId) {
+          clearSelectedCartItemIds();
+        }
         await refetchCart();
         setSubmitError("Một số sản phẩm trong giỏ hàng đã thay đổi hoặc không còn tồn tại. Vui lòng quay lại giỏ hàng để chọn lại.");
       } else {
@@ -655,32 +733,32 @@ export function CheckoutView() {
   const isCardLimitReached = savedCards.length >= 5;
 
   if (isPlaced) {
-    const orderNumbers = confirmedOrder?.orders?.map((o) => o.orderNumber).join(", ") || "#TH-94812";
+    const orderNumbers = confirmedOrder?.orders?.map((o) => o.orderNumber).join(", ") || "Đang cập nhật";
     const finalPaid = confirmedOrder?.finalTotalAmount ?? grandTotal;
 
     return (
-      <div className="w-full bg-[#f8f9ff] min-h-[calc(100vh-160px)] py-12 flex items-center justify-center overflow-hidden">
-        <div className="max-w-md w-full mx-4 bg-white rounded-2xl shadow-lg border border-[#c3c5d9]/30 p-8 text-center flex flex-col items-center gap-4">
+      <div className="w-full bg-[#f8f9ff] min-h-[calc(100vh-160px)] py-12 flex items-center justify-center">
+        <div className="max-w-md w-full mx-4 bg-white rounded-2xl shadow-lg border border-[#c3c5d9]/30 p-6 sm:p-8 text-center flex flex-col items-center gap-4">
           <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
             <CheckCircle2 className="w-10 h-10" />
           </div>
           <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#0b1c30] tracking-tight">
             Đặt hàng thành công!
           </h1>
-          <p className="text-sm text-[#434656] leading-relaxed">
+          <p className="text-sm text-[#434656] leading-relaxed break-words">
             Cảm ơn bạn đã mua sắm tại TechHub. Mã đơn hàng của bạn là{" "}
-            <span className="font-mono font-bold text-[#0b1c30]">{orderNumbers}</span>.
+            <span className="font-mono font-bold text-[#0b1c30] break-all">{orderNumbers}</span>.
           </p>
           <div className="w-full bg-[#eff4ff] rounded-xl p-4 text-xs flex flex-col gap-2 my-2 text-left">
-            <div className="flex justify-between">
-              <span className="text-[#737688]">Tổng thanh toán:</span>
-              <span className="font-bold text-[#0045cc] font-mono">
+            <div className="flex justify-between gap-2 min-w-0">
+              <span className="text-[#737688] shrink-0">Tổng thanh toán:</span>
+              <span className="font-bold text-[#0045cc] font-mono text-right break-words min-w-0">
                 {formatPrice(finalPaid)}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#737688]">Phương thức:</span>
-              <span className="font-semibold text-emerald-600 uppercase">
+            <div className="flex justify-between gap-2 min-w-0">
+              <span className="text-[#737688] shrink-0">Phương thức:</span>
+              <span className="font-semibold text-emerald-600 uppercase text-right break-words min-w-0">
                 {paymentMethod === "vnpay"
                   ? "VNPay QR"
                   : paymentMethod === "token"
@@ -688,9 +766,9 @@ export function CheckoutView() {
                   : "Thanh toán khi nhận hàng (COD)"}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#737688]">Dự kiến giao hàng:</span>
-              <span className="font-semibold text-[#0b1c30]">
+            <div className="flex justify-between gap-2 min-w-0">
+              <span className="text-[#737688] shrink-0">Dự kiến giao hàng:</span>
+              <span className="font-semibold text-[#0b1c30] text-right break-words min-w-0">
                 2-3 ngày làm việc (Giao tiêu chuẩn)
               </span>
             </div>
@@ -710,6 +788,15 @@ export function CheckoutView() {
             </Link>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (buyNowItemId && !hasInitializedSelection) {
+    return (
+      <div className="w-full bg-[#f8f9ff] min-h-[calc(100vh-160px)] py-16 flex flex-col items-center justify-center gap-3 text-sm text-[#434656]">
+        <Loader2 className="w-7 h-7 animate-spin text-[#0045cc]" />
+        <span>Đang chuẩn bị thông tin thanh toán...</span>
       </div>
     );
   }

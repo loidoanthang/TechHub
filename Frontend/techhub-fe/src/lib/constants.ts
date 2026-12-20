@@ -18,6 +18,7 @@ export const STORAGE_KEYS = {
   PENDING_RESET_TOKEN: "techhub_pending_reset_token",
   CHAT_UI: "techhub.chat.ui",
   SELECTED_CART_ITEMS: "techhub_selected_cart_item_ids",
+  SELECTED_CART_VOUCHERS: "techhub_selected_cart_vouchers",
 } as const;
 
 const encodeSegment = (value: string | number): string =>

@@ -19,7 +19,7 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import { isValidUuid as isUuid } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { getApiErrorMessage, isBuyerSuspendedError } from "@/lib/api/error";
-import type { CartItem, CartResponse } from "@/types/cart";
+import type { CartItem, CartItemResponse, CartResponse } from "@/types/cart";
 
 export interface AddToCartPayload {
   variantId: string;
@@ -39,10 +39,15 @@ export interface CartContextType {
   rawCart?: CartResponse;
   updateQuantity: (id: string, delta: number) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
-  addToCart: (input: AddToCartInput, quantity?: number) => Promise<void>;
+  addToCart: (
+    input: AddToCartInput,
+    quantity?: number
+  ) => Promise<CartItemResponse | undefined>;
   subtotal: number;
   totalCount: number;
   isLoading: boolean;
+  isFetching: boolean;
+  isFetched: boolean;
   isAddingToCart: boolean;
   error: string | null;
   clearError: () => void;
@@ -186,11 +191,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       // Case 1: Authenticated AND valid UUID -> sync with Backend API
       if (isAuthenticated && isUuid(variantId)) {
         try {
-          await addToCartMutation.mutateAsync({
+          const res = await addToCartMutation.mutateAsync({
             productVariantId: variantId,
             quantity: qty,
           });
-          return;
+          return res.data;
         } catch (err: unknown) {
           const displayMsg = isBuyerSuspendedError(err)
             ? "Tài khoản của bạn đang bị tạm ngưng đặc quyền mua sắm."
@@ -203,6 +208,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
       // Case 2: Guest or mock variant ID -> seamlessly store in local cart
       addToLocal();
+      return undefined;
     },
     [isAuthenticated, localItems, addToCartMutation, saveLocalItems]
   );
@@ -295,6 +301,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       subtotal,
       totalCount,
       isLoading,
+      isFetching: cartQuery.isFetching,
+      isFetched: cartQuery.isFetched,
       isAddingToCart: addToCartMutation.isPending,
       error,
       clearError,
@@ -303,6 +311,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [
       items,
       cartQuery.data,
+      cartQuery.isFetching,
+      cartQuery.isFetched,
       updateQuantity,
       removeItem,
       addToCart,

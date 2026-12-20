@@ -1,41 +1,56 @@
 import { STORAGE_KEYS } from "@/lib/constants";
 
 const SELECTED_CART_ITEMS_KEY = STORAGE_KEYS.SELECTED_CART_ITEMS;
+const SELECTED_CART_VOUCHERS_KEY = STORAGE_KEYS.SELECTED_CART_VOUCHERS;
 
-/** Save selected cart item IDs to sessionStorage for checkout. */
-export function saveSelectedCartItemIds(ids: string[]): void {
+function readSessionStorage<T>(key: string): T | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionStorage(key: string, value: unknown): void {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(SELECTED_CART_ITEMS_KEY, JSON.stringify(ids));
+    window.sessionStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Ignore storage errors in restricted environments
   }
 }
 
-/** Load selected cart item IDs from sessionStorage. */
-export function loadSelectedCartItemIds(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.sessionStorage.getItem(SELECTED_CART_ITEMS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Clear selected cart item IDs after order placement. */
-export function clearSelectedCartItemIds(): void {
+function removeSessionStorage(key: string): void {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.removeItem(SELECTED_CART_ITEMS_KEY);
+    window.sessionStorage.removeItem(key);
   } catch {
     // Ignore storage errors
   }
 }
 
-const SELECTED_CART_VOUCHERS_KEY = "techhub_selected_cart_vouchers";
+function filterStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+/** Save selected cart item IDs to sessionStorage for checkout. */
+export function saveSelectedCartItemIds(ids: string[]): void {
+  writeSessionStorage(SELECTED_CART_ITEMS_KEY, ids);
+}
+
+/** Load selected cart item IDs from sessionStorage. */
+export function loadSelectedCartItemIds(): string[] {
+  return filterStringArray(readSessionStorage<unknown>(SELECTED_CART_ITEMS_KEY));
+}
+
+/** Clear selected cart item IDs after order placement. */
+export function clearSelectedCartItemIds(): void {
+  removeSessionStorage(SELECTED_CART_ITEMS_KEY);
+}
 
 export interface StoredCartVoucherSelection {
   platformVoucherIds: string[];
@@ -46,44 +61,36 @@ export interface StoredCartVoucherSelection {
 export function saveSelectedCartVouchers(
   selection: StoredCartVoucherSelection
 ): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(
-      SELECTED_CART_VOUCHERS_KEY,
-      JSON.stringify(selection)
-    );
-  } catch {
-    // Ignore storage errors in restricted environments
-  }
+  writeSessionStorage(SELECTED_CART_VOUCHERS_KEY, selection);
 }
 
 /** Load selected voucher IDs saved from cart. */
 export function loadSelectedCartVouchers(): StoredCartVoucherSelection | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(SELECTED_CART_VOUCHERS_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredCartVoucherSelection>;
-    return {
-      platformVoucherIds: Array.isArray(parsed.platformVoucherIds)
-        ? parsed.platformVoucherIds.filter((id): id is string => typeof id === "string")
-        : [],
-      shopVoucherIds:
-        parsed.shopVoucherIds && typeof parsed.shopVoucherIds === "object"
-          ? parsed.shopVoucherIds
-          : {},
-    };
-  } catch {
+  const parsed = readSessionStorage<unknown>(SELECTED_CART_VOUCHERS_KEY);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return null;
   }
+  const record = parsed as Partial<StoredCartVoucherSelection>;
+  const shopVoucherIds: Record<string, string[]> = {};
+  if (
+    record.shopVoucherIds &&
+    typeof record.shopVoucherIds === "object" &&
+    !Array.isArray(record.shopVoucherIds)
+  ) {
+    Object.entries(record.shopVoucherIds).forEach(([shopId, ids]) => {
+      const validIds = filterStringArray(ids);
+      if (validIds.length > 0) {
+        shopVoucherIds[shopId] = validIds;
+      }
+    });
+  }
+  return {
+    platformVoucherIds: filterStringArray(record.platformVoucherIds),
+    shopVoucherIds,
+  };
 }
 
 /** Clear selected voucher IDs from sessionStorage. */
 export function clearSelectedCartVouchers(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(SELECTED_CART_VOUCHERS_KEY);
-  } catch {
-    // Ignore storage errors
-  }
+  removeSessionStorage(SELECTED_CART_VOUCHERS_KEY);
 }
