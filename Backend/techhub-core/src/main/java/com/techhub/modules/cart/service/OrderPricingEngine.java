@@ -576,6 +576,29 @@ public class OrderPricingEngine {
         return allocatedMap;
     }
 
+    /**
+     * Allocates a shop-level product discount pro-rata across items by their original subtotals.
+     * Used when computing item-level commission bases without subtracting platform vouchers.
+     */
+    public Map<UUID, BigDecimal> calculateItemShopDiscounts(
+            List<CartItemPreviewResponse> items,
+            BigDecimal shopSubtotal,
+            BigDecimal shopProductDiscount
+    ) {
+        Map<UUID, BigDecimal> result = new LinkedHashMap<>();
+        if (items == null || items.isEmpty()) {
+            return result;
+        }
+        List<BigDecimal> subtotals = items.stream()
+                .map(CartItemPreviewResponse::originalSubtotal)
+                .toList();
+        List<BigDecimal> discounts = computeProRataItemDiscounts(subtotals, shopSubtotal, shopProductDiscount);
+        for (int i = 0; i < items.size(); i++) {
+            result.put(items.get(i).cartItemId(), discounts.get(i));
+        }
+        return result;
+    }
+
     private List<CartItemPreviewResponse> allocateProRataToItems(
             List<CartItemPreviewResponse> rawItems,
             BigDecimal shopSubtotal,
@@ -585,23 +608,15 @@ public class OrderPricingEngine {
             return new ArrayList<>(rawItems);
         }
 
-        List<CartItemPreviewResponse> finalItems = new ArrayList<>(rawItems.size());
-        BigDecimal allocatedSum = BigDecimal.ZERO;
-        int maxItemIndex = -1;
-        BigDecimal maxItemSubtotal = BigDecimal.valueOf(-1);
+        List<BigDecimal> subtotals = rawItems.stream()
+                .map(CartItemPreviewResponse::originalSubtotal)
+                .toList();
+        List<BigDecimal> discounts = computeProRataItemDiscounts(subtotals, shopSubtotal, totalProductDiscountForShop);
 
+        List<CartItemPreviewResponse> finalItems = new ArrayList<>(rawItems.size());
         for (int i = 0; i < rawItems.size(); i++) {
             CartItemPreviewResponse item = rawItems.get(i);
-            if (item.originalSubtotal().compareTo(maxItemSubtotal) > 0) {
-                maxItemSubtotal = item.originalSubtotal();
-                maxItemIndex = i;
-            }
-
-            BigDecimal itemDiscount = totalProductDiscountForShop.multiply(item.originalSubtotal())
-                    .divide(shopSubtotal, 2, RoundingMode.HALF_UP)
-                    .min(item.originalSubtotal());
-            allocatedSum = allocatedSum.add(itemDiscount);
-
+            BigDecimal itemDiscount = discounts.get(i);
             BigDecimal finalItemSubtotal = item.originalSubtotal().subtract(itemDiscount).max(BigDecimal.ZERO);
             int qty = Math.max(1, item.quantity());
             BigDecimal discountedUnitPrice = finalItemSubtotal.divide(BigDecimal.valueOf(qty), 2, RoundingMode.HALF_UP);
@@ -621,30 +636,49 @@ public class OrderPricingEngine {
             ));
         }
 
-        BigDecimal diff = totalProductDiscountForShop.subtract(allocatedSum);
-        if (diff.compareTo(BigDecimal.ZERO) != 0 && maxItemIndex >= 0) {
-            CartItemPreviewResponse maxItem = finalItems.get(maxItemIndex);
-            BigDecimal adjustedDiscount = maxItem.itemDiscountAmount().add(diff)
-                    .max(BigDecimal.ZERO).min(maxItem.originalSubtotal());
-            BigDecimal adjustedFinalSubtotal = maxItem.originalSubtotal().subtract(adjustedDiscount).max(BigDecimal.ZERO);
-            int qty = Math.max(1, maxItem.quantity());
-            BigDecimal adjustedUnitPrice = adjustedFinalSubtotal.divide(BigDecimal.valueOf(qty), 2, RoundingMode.HALF_UP);
+        return finalItems;
+    }
 
-            finalItems.set(maxItemIndex, new CartItemPreviewResponse(
-                    maxItem.cartItemId(),
-                    maxItem.productVariantId(),
-                    maxItem.productName(),
-                    maxItem.variantName(),
-                    maxItem.imageUrl(),
-                    maxItem.originalPrice(),
-                    maxItem.quantity(),
-                    maxItem.originalSubtotal(),
-                    adjustedDiscount,
-                    adjustedUnitPrice,
-                    adjustedFinalSubtotal
-            ));
+    private List<BigDecimal> computeProRataItemDiscounts(
+            List<BigDecimal> itemSubtotals,
+            BigDecimal shopSubtotal,
+            BigDecimal totalDiscount
+    ) {
+        BigDecimal zero = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        List<BigDecimal> discounts = new ArrayList<>(itemSubtotals.size());
+        if (itemSubtotals.isEmpty() || totalDiscount == null || totalDiscount.compareTo(BigDecimal.ZERO) <= 0
+                || shopSubtotal == null || shopSubtotal.compareTo(BigDecimal.ZERO) <= 0) {
+            for (int i = 0; i < itemSubtotals.size(); i++) {
+                discounts.add(zero);
+            }
+            return discounts;
         }
 
-        return finalItems;
+        BigDecimal allocatedSum = BigDecimal.ZERO;
+        int maxItemIndex = -1;
+        BigDecimal maxItemSubtotal = BigDecimal.valueOf(-1);
+
+        for (int i = 0; i < itemSubtotals.size(); i++) {
+            BigDecimal subtotal = itemSubtotals.get(i);
+            if (subtotal.compareTo(maxItemSubtotal) > 0) {
+                maxItemSubtotal = subtotal;
+                maxItemIndex = i;
+            }
+            BigDecimal itemDiscount = totalDiscount.multiply(subtotal)
+                    .divide(shopSubtotal, 2, RoundingMode.HALF_UP)
+                    .min(subtotal);
+            discounts.add(itemDiscount);
+            allocatedSum = allocatedSum.add(itemDiscount);
+        }
+
+        BigDecimal diff = totalDiscount.subtract(allocatedSum);
+        if (diff.compareTo(BigDecimal.ZERO) != 0 && maxItemIndex >= 0) {
+            BigDecimal maxSubtotal = itemSubtotals.get(maxItemIndex);
+            BigDecimal adjusted = discounts.get(maxItemIndex).add(diff)
+                    .max(BigDecimal.ZERO).min(maxSubtotal);
+            discounts.set(maxItemIndex, adjusted);
+        }
+
+        return discounts;
     }
 }

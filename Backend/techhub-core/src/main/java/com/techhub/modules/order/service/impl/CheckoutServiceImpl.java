@@ -399,11 +399,24 @@ public class CheckoutServiceImpl implements CheckoutService {
 
             BigDecimal orderTotalCommission = BigDecimal.ZERO;
             List<OrderItem> orderItems = new ArrayList<>(itemPreviews.size());
+            // BR-14: Commission is calculated on net product revenue after Shop Product Voucher only (excluding Platform Voucher).
+            Map<UUID, BigDecimal> shopItemDiscountMap = orderPricingEngine.calculateItemShopDiscounts(
+                    itemPreviews,
+                    shopGroup.shopSubtotal(),
+                    shopGroup.shopProductDiscount()
+            );
 
             for (CartItemPreviewResponse itemPreview : itemPreviews) {
                 CartItem ci = cartItemById.get(itemPreview.cartItemId());
                 BigDecimal finalSubtotal = itemPreview.finalItemSubtotal();
-                BigDecimal commissionAmount = finalSubtotal.multiply(commissionRate).setScale(2, RoundingMode.HALF_UP);
+                BigDecimal shopItemDiscount = shopItemDiscountMap.getOrDefault(
+                        itemPreview.cartItemId(),
+                        BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
+                );
+                BigDecimal commissionBase = itemPreview.originalSubtotal()
+                        .subtract(shopItemDiscount)
+                        .max(BigDecimal.ZERO);
+                BigDecimal commissionAmount = commissionBase.multiply(commissionRate).setScale(2, RoundingMode.HALF_UP);
                 orderTotalCommission = orderTotalCommission.add(commissionAmount);
 
                 orderItems.add(OrderItem.builder()

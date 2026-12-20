@@ -380,17 +380,24 @@ class AuthServiceImplTest {
     }
 
     @Test
-    @DisplayName("Reset mật khẩu thất bại - Tài khoản bị tạm ngưng thì ném lỗi ACCOUNT_SUSPENDED")
-    void resetPassword_AccountSuspended_ThrowsAccountSuspended() {
+    @DisplayName("Reset mật khẩu thành công - Tài khoản bị tạm ngưng vẫn có thể reset mật khẩu")
+    void resetPassword_AccountSuspended_Success() {
         sampleUser.setStatus(UserStatus.SUSPENDED);
         when(userRepository.findByEmail("test@techhub.com")).thenReturn(Optional.of(sampleUser));
 
+        VerificationTokens resetToken = new VerificationTokens();
+        resetToken.setToken("123456");
+        when(verificationTokensService.validate(sampleUser, "123456", VerificationTokenType.PASSWORD_RESET)).thenReturn(resetToken);
+        when(passwordEncoder.matches("newPass123", sampleUser.getPassword())).thenReturn(false);
+        when(passwordEncoder.encode("newPass123")).thenReturn("encodedNewPass");
+
         ResetPasswordRequest request = new ResetPasswordRequest("test@techhub.com", "123456", "newPass123");
 
-        BusinessException exception = assertThrows(BusinessException.class, () -> authService.resetPassword(request));
-        assertEquals(ErrorCode.ACCOUNT_SUSPENDED, exception.getErrorCode());
-        verify(verificationTokensService, never()).validate(any(), anyString(), any());
-        verify(userRepository, never()).save(any());
+        assertDoesNotThrow(() -> authService.resetPassword(request));
+        assertEquals("encodedNewPass", sampleUser.getPassword());
+        verify(userRepository, times(1)).save(sampleUser);
+        verify(refreshTokenService, times(1)).revokeAll(sampleUser);
+        verify(verificationTokensService, times(1)).delete(resetToken);
     }
 
     @Test
@@ -655,18 +662,26 @@ class AuthServiceImplTest {
     }
 
     @Test
-    @DisplayName("Refresh token thất bại - Tài khoản bị tạm ngưng thì ném lỗi ACCOUNT_SUSPENDED")
-    void refreshToken_SuspendedAccount_ThrowsAccountSuspended() {
+    @DisplayName("Refresh token thành công - Tài khoản bị tạm ngưng vẫn có thể làm mới token")
+    void refreshToken_SuspendedAccount_Success() {
         sampleUser.setStatus(UserStatus.SUSPENDED);
         RefreshToken mockRefreshToken = new RefreshToken();
         mockRefreshToken.setUser(sampleUser);
         when(refreshTokenService.validate("mockToken")).thenReturn(mockRefreshToken);
+        when(jwtService.generateAccessToken(sampleUser)).thenReturn("newAccessToken");
+
+        RefreshToken mockNewToken = new RefreshToken();
+        mockNewToken.setToken("newRefreshTokenUuid");
+        when(refreshTokenService.create(sampleUser)).thenReturn(mockNewToken);
 
         RefreshTokenRequest request = new RefreshTokenRequest("mockToken");
 
-        BusinessException exception = assertThrows(BusinessException.class, () -> authService.refreshToken(request));
-        assertEquals(ErrorCode.ACCOUNT_SUSPENDED, exception.getErrorCode());
-        verify(refreshTokenService, never()).revoke(any());
+        TokenResponse response = authService.refreshToken(request);
+        assertNotNull(response);
+        assertEquals("newAccessToken", response.accessToken());
+        assertEquals("newRefreshTokenUuid", response.refreshToken());
+        verify(refreshTokenService, times(1)).revoke(mockRefreshToken);
+        verify(refreshTokenService, times(1)).create(sampleUser);
     }
 
     @Test
@@ -716,16 +731,20 @@ class AuthServiceImplTest {
     }
 
     @Test
-    @DisplayName("Quên mật khẩu thất bại - Tài khoản bị tạm ngưng thì ném lỗi ACCOUNT_SUSPENDED")
-    void forgotPassword_SuspendedAccount_ThrowsAccountSuspended() {
+    @DisplayName("Quên mật khẩu thành công - Tài khoản bị tạm ngưng vẫn có thể gửi email reset")
+    void forgotPassword_SuspendedAccount_Success() {
         sampleUser.setStatus(UserStatus.SUSPENDED);
         when(userRepository.findByEmail("test@techhub.com")).thenReturn(Optional.of(sampleUser));
 
+        VerificationTokens resetToken = new VerificationTokens();
+        resetToken.setToken("123456");
+        when(verificationTokensService.create(sampleUser, VerificationTokenType.PASSWORD_RESET)).thenReturn(resetToken);
+
         ForgotPasswordRequest request = new ForgotPasswordRequest("test@techhub.com");
 
-        BusinessException exception = assertThrows(BusinessException.class, () -> authService.forgotPassword(request));
-        assertEquals(ErrorCode.ACCOUNT_SUSPENDED, exception.getErrorCode());
-        verify(verificationTokensService, never()).create(any(), any());
+        assertDoesNotThrow(() -> authService.forgotPassword(request));
+        verify(verificationTokensService, times(1)).create(sampleUser, VerificationTokenType.PASSWORD_RESET);
+        verify(emailService, times(1)).sendPasswordResetEmail("test@techhub.com", "123456");
     }
 
     @Test
@@ -812,28 +831,40 @@ class AuthServiceImplTest {
     }
 
     @Test
-    @DisplayName("Xác thực email thất bại - Tài khoản bị tạm ngưng thì ném lỗi ACCOUNT_SUSPENDED")
-    void verifyEmail_SuspendedAccount_ThrowsAccountSuspended() {
+    @DisplayName("Xác thực email thành công - Tài khoản bị tạm ngưng vẫn có thể xác thực email")
+    void verifyEmail_SuspendedAccount_Success() {
         sampleUser.setStatus(UserStatus.SUSPENDED);
+        sampleUser.setEmailVerified(false);
         when(userRepository.findByEmail("test@techhub.com")).thenReturn(Optional.of(sampleUser));
 
+        VerificationTokens token = new VerificationTokens();
+        token.setToken("123456");
+        when(verificationTokensService.validate(sampleUser, "123456", VerificationTokenType.EMAIL_VERIFICATION)).thenReturn(token);
+
         VerifyEmailRequest request = new VerifyEmailRequest("test@techhub.com", "123456");
-        BusinessException exception = assertThrows(BusinessException.class, () -> authService.verifyEmail(request));
-        assertEquals(ErrorCode.ACCOUNT_SUSPENDED, exception.getErrorCode());
-        verify(verificationTokensService, never()).validate(any(), anyString(), any());
+        assertDoesNotThrow(() -> authService.verifyEmail(request));
+
+        assertTrue(sampleUser.isEmailVerified());
+        verify(userRepository, times(1)).save(sampleUser);
+        verify(verificationTokensService, times(1)).delete(token);
     }
 
     @Test
-    @DisplayName("Gửi lại email xác thực thất bại - Tài khoản bị tạm ngưng thì ném lỗi ACCOUNT_SUSPENDED")
-    void resendVerificationEmail_SuspendedAccount_ThrowsAccountSuspended() {
+    @DisplayName("Gửi lại email xác thực thành công - Tài khoản bị tạm ngưng vẫn có thể gửi lại email xác thực")
+    void resendVerificationEmail_SuspendedAccount_Success() {
         sampleUser.setStatus(UserStatus.SUSPENDED);
+        sampleUser.setEmailVerified(false);
         when(userRepository.findByEmail("test@techhub.com")).thenReturn(Optional.of(sampleUser));
+
+        VerificationTokens token = new VerificationTokens();
+        token.setToken("654321");
+        when(verificationTokensService.create(sampleUser, VerificationTokenType.EMAIL_VERIFICATION)).thenReturn(token);
 
         ResendVerificationRequest request = new ResendVerificationRequest("test@techhub.com");
 
-        BusinessException exception = assertThrows(BusinessException.class, () -> authService.resendVerificationEmail(request));
-        assertEquals(ErrorCode.ACCOUNT_SUSPENDED, exception.getErrorCode());
-        verify(verificationTokensService, never()).create(any(), any());
+        assertDoesNotThrow(() -> authService.resendVerificationEmail(request));
+        verify(verificationTokensService, times(1)).create(sampleUser, VerificationTokenType.EMAIL_VERIFICATION);
+        verify(emailService, times(1)).sendVerificationEmail("test@techhub.com", "654321");
     }
 
     @Test
@@ -946,18 +977,21 @@ class AuthServiceImplTest {
     }
 
     @Test
-    @DisplayName("Đổi mật khẩu thất bại - Tài khoản bị tạm ngưng thì ném lỗi ACCOUNT_SUSPENDED")
-    void changePassword_AccountSuspended_ThrowsException() {
+    @DisplayName("Đổi mật khẩu thành công - Tài khoản bị tạm ngưng vẫn có thể đổi mật khẩu")
+    void changePassword_AccountSuspended_Success() {
         sampleUser.setStatus(UserStatus.SUSPENDED);
         setSecurityContextUser(sampleUser);
         when(userRepository.findById(sampleUser.getId())).thenReturn(Optional.of(sampleUser));
+        when(passwordEncoder.matches("currentPassword123", sampleUser.getPassword())).thenReturn(true);
+        when(passwordEncoder.matches("newPassword123", sampleUser.getPassword())).thenReturn(false);
+        when(passwordEncoder.encode("newPassword123")).thenReturn("encodedNewPassword");
 
         ChangePasswordRequest request = new ChangePasswordRequest("currentPassword123", "newPassword123");
 
-        BusinessException exception = assertThrows(BusinessException.class, () -> authService.changePassword(request));
-        assertEquals(ErrorCode.ACCOUNT_SUSPENDED, exception.getErrorCode());
-        verify(userRepository, never()).save(any());
-        verify(refreshTokenService, never()).revokeAll(any());
+        assertDoesNotThrow(() -> authService.changePassword(request));
+        assertEquals("encodedNewPassword", sampleUser.getPassword());
+        verify(userRepository, times(1)).save(sampleUser);
+        verify(refreshTokenService, times(1)).revokeAll(sampleUser);
     }
 
     @Test

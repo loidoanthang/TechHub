@@ -1571,4 +1571,160 @@ class CheckoutServiceImplTest {
         assertEquals(ErrorCode.ACCESS_DENIED, ex.getErrorCode());
         verifyNoInteractions(orderRepository);
     }
+
+    @Test
+    @DisplayName("TC-21: placeOrder_Commission_Way2_SubtractsOnlyShopProductVoucher_NotPlatformVoucher (BR-14)")
+    void placeOrder_Commission_Way2_SubtractsOnlyShopProductVoucher_NotPlatformVoucher() {
+        mockActiveUser();
+        mockAddress();
+        mockOrderPersistence();
+
+        variantA.setPrice(BigDecimal.valueOf(100000));
+        cartItemA.setQuantity(1);
+        when(cartItemRepository.findByUserIdAndIdInWithDetails(eq(userId), any())).thenReturn(List.of(cartItemA));
+        when(productVariantRepository.findAllByIdInForUpdate(any())).thenReturn(List.of(variantA));
+        when(shippingOptionRepository.findByShopIdIn(any())).thenReturn(List.of(createShippingOption(shopA, BigDecimal.valueOf(30000))));
+
+        Voucher shopVoucher = new Voucher();
+        shopVoucher.setId(UUID.randomUUID());
+        shopVoucher.setCode("SHOP20K");
+        shopVoucher.setType(VoucherType.SHOP);
+        shopVoucher.setShop(shopA);
+        shopVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
+        shopVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
+        shopVoucher.setDiscountValue(BigDecimal.valueOf(20000));
+
+        Voucher platformVoucher = new Voucher();
+        platformVoucher.setId(UUID.randomUUID());
+        platformVoucher.setCode("PLAT30K");
+        platformVoucher.setType(VoucherType.PLATFORM);
+        platformVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
+        platformVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
+        platformVoucher.setDiscountValue(BigDecimal.valueOf(30000));
+
+        when(voucherRepository.findAllWithShopByIdInForUpdate(any())).thenReturn(List.of(shopVoucher, platformVoucher));
+        when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
+
+        PlaceOrderRequest request = new PlaceOrderRequest(
+                defaultAddress.getId(),
+                PaymentMethod.COD,
+                null,
+                List.of(cartItemA.getId()),
+                List.of(new ShopOrderRequest(shopA.getId(), List.of(shopVoucher.getId()), null)),
+                platformVoucher.getId(),
+                null,
+                null
+        );
+
+        checkoutService.placeOrder(userId, request);
+
+        org.mockito.ArgumentCaptor<Order> orderCaptor = org.mockito.ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository).save(orderCaptor.capture());
+        Order savedOrder = orderCaptor.getValue();
+
+        // Giá gốc 100k, Shop Voucher 20k, Platform Voucher 30k, Ship 30k -> Buyer trả 80k
+        assertEquals(0, BigDecimal.valueOf(100000).setScale(2, RoundingMode.HALF_UP).compareTo(savedOrder.getTotalProductAmount()));
+        assertEquals(0, BigDecimal.valueOf(20000).setScale(2, RoundingMode.HALF_UP).compareTo(savedOrder.getShopDiscountAmount()));
+        assertEquals(0, BigDecimal.valueOf(30000).setScale(2, RoundingMode.HALF_UP).compareTo(savedOrder.getPlatformDiscountAmount()));
+        assertEquals(0, BigDecimal.valueOf(80000).setScale(2, RoundingMode.HALF_UP).compareTo(savedOrder.getTotalAmount()));
+        // BR-14 Cách 2: Hoa hồng = (100k - 20k) * 5% = 4k (không trừ 30k Platform Voucher)
+        assertEquals(0, BigDecimal.valueOf(4000).setScale(2, RoundingMode.HALF_UP).compareTo(savedOrder.getTotalCommission()));
+        // Seller nhận = 100k - 20k - 4k = 76k
+        assertEquals(0, BigDecimal.valueOf(76000).setScale(2, RoundingMode.HALF_UP).compareTo(savedOrder.getTotalSellerEarnings()));
+
+        org.mockito.ArgumentCaptor<List<OrderItem>> itemsCaptor = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(orderItemRepository).saveAll(itemsCaptor.capture());
+        OrderItem savedItem = itemsCaptor.getValue().get(0);
+        assertEquals(0, BigDecimal.valueOf(50000).setScale(2, RoundingMode.HALF_UP).compareTo(savedItem.getFinalSubtotal()));
+        assertEquals(0, BigDecimal.valueOf(4000).setScale(2, RoundingMode.HALF_UP).compareTo(savedItem.getCommissionAmount()));
+    }
+
+    @Test
+    @DisplayName("TC-22: placeOrder_Commission_Way2_MultiItemProRata_ExcludesShopShippingDiscountFromCommissionBase (BR-14)")
+    void placeOrder_Commission_Way2_MultiItemProRata_ExcludesShopShippingDiscountFromCommissionBase() {
+        mockActiveUser();
+        mockAddress();
+        mockOrderPersistence();
+
+        variantA.setPrice(BigDecimal.valueOf(60000));
+        cartItemA.setQuantity(1);
+
+        ProductVariant variantB = new ProductVariant();
+        variantB.setId(UUID.randomUUID());
+        variantB.setVariantName("Màu Đen");
+        variantB.setPrice(BigDecimal.valueOf(40000));
+        variantB.setStockQuantity(10);
+        variantB.setStatus(ProductVariantStatus.ACTIVE);
+
+        CartItem cartItemB = new CartItem();
+        cartItemB.setId(UUID.randomUUID());
+        cartItemB.setCart(cartA);
+        cartItemB.setProduct(productA);
+        cartItemB.setProductVariant(variantB);
+        cartItemB.setQuantity(1);
+
+        when(cartItemRepository.findByUserIdAndIdInWithDetails(eq(userId), any())).thenReturn(List.of(cartItemA, cartItemB));
+        when(productVariantRepository.findAllByIdInForUpdate(any())).thenReturn(List.of(variantA, variantB));
+        when(shippingOptionRepository.findByShopIdIn(any())).thenReturn(List.of(createShippingOption(shopA, BigDecimal.valueOf(30000))));
+
+        Voucher shopProductVoucher = new Voucher();
+        shopProductVoucher.setId(UUID.randomUUID());
+        shopProductVoucher.setCode("SHOPPROD20K");
+        shopProductVoucher.setType(VoucherType.SHOP);
+        shopProductVoucher.setShop(shopA);
+        shopProductVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
+        shopProductVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
+        shopProductVoucher.setDiscountValue(BigDecimal.valueOf(20000));
+
+        Voucher shopShippingVoucher = new Voucher();
+        shopShippingVoucher.setId(UUID.randomUUID());
+        shopShippingVoucher.setCode("SHOPSHIP10K");
+        shopShippingVoucher.setType(VoucherType.SHOP);
+        shopShippingVoucher.setShop(shopA);
+        shopShippingVoucher.setAppliesTo(VoucherAppliesTo.SHIPPING_FEE);
+        shopShippingVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
+        shopShippingVoucher.setDiscountValue(BigDecimal.valueOf(10000));
+
+        Voucher platformVoucher = new Voucher();
+        platformVoucher.setId(UUID.randomUUID());
+        platformVoucher.setCode("PLAT30K");
+        platformVoucher.setType(VoucherType.PLATFORM);
+        platformVoucher.setAppliesTo(VoucherAppliesTo.PRODUCT);
+        platformVoucher.setDiscountType(DiscountType.FIXED_AMOUNT);
+        platformVoucher.setDiscountValue(BigDecimal.valueOf(30000));
+
+        when(voucherRepository.findAllWithShopByIdInForUpdate(any())).thenReturn(
+                List.of(shopProductVoucher, shopShippingVoucher, platformVoucher));
+        when(voucherRedemptionRepository.countByUserIdAndVoucherIdInAndStatusIn(any(), any(), any())).thenReturn(List.of());
+
+        PlaceOrderRequest request = new PlaceOrderRequest(
+                defaultAddress.getId(),
+                PaymentMethod.COD,
+                null,
+                List.of(cartItemA.getId(), cartItemB.getId()),
+                List.of(new ShopOrderRequest(shopA.getId(), List.of(shopProductVoucher.getId(), shopShippingVoucher.getId()), null)),
+                platformVoucher.getId(),
+                null,
+                null
+        );
+
+        checkoutService.placeOrder(userId, request);
+
+        org.mockito.ArgumentCaptor<Order> orderCaptor = org.mockito.ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository).save(orderCaptor.capture());
+        Order savedOrder = orderCaptor.getValue();
+
+        // Hoa hồng chỉ trừ Shop Product Voucher (100k - 20k = 80k -> 5% = 4k), không trừ Shop Shipping Voucher 10k hay Platform Voucher 30k
+        assertEquals(0, BigDecimal.valueOf(4000).setScale(2, RoundingMode.HALF_UP).compareTo(savedOrder.getTotalCommission()));
+        // Seller nhận = 100k - 20k (shop product) - 10k (shop ship) - 4k (commission) = 66k
+        assertEquals(0, BigDecimal.valueOf(66000).setScale(2, RoundingMode.HALF_UP).compareTo(savedOrder.getTotalSellerEarnings()));
+
+        org.mockito.ArgumentCaptor<List<OrderItem>> itemsCaptor = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(orderItemRepository).saveAll(itemsCaptor.capture());
+        List<OrderItem> savedItems = itemsCaptor.getValue();
+        // Item 1 (60k): shopDiscount = 12k -> commissionBase = 48k -> commission = 2.4k
+        assertEquals(0, BigDecimal.valueOf(2400).setScale(2, RoundingMode.HALF_UP).compareTo(savedItems.get(0).getCommissionAmount()));
+        // Item 2 (40k): shopDiscount = 8k -> commissionBase = 32k -> commission = 1.6k
+        assertEquals(0, BigDecimal.valueOf(1600).setScale(2, RoundingMode.HALF_UP).compareTo(savedItems.get(1).getCommissionAmount()));
+    }
 }
