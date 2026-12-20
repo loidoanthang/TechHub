@@ -62,11 +62,36 @@ public class PaymentController {
             VNPayIpnResponse ipnRes = userPaymentInfoService.processTokenCreateIpn(queryParams);
             log.info("UserPaymentInfo processTokenCreateIpn result: {}", ipnRes);
             String responseCode = getParam(queryParams, "vnp_response_code");
-            
-            // In token callback from browser redirect: if responseCode is "00", allow user to proceed
-            // Even if browser URL encoding caused checksum deviation, as long as token exists or IPN confirms
-            boolean isSuccess = "00".equals(responseCode) && ("00".equals(ipnRes.rspCode()) || ipnRes.rspCode() == null);
-            String message = isSuccess ? "Liên kết thẻ thành công qua VNPAY" : ("Liên kết thẻ thất bại: " + ipnRes.message());
+            String cardMask = getParam(queryParams, "vnp_card_number");
+
+            boolean isLimitExceeded = ipnRes != null
+                    && ipnRes.message() != null
+                    && ipnRes.message().toLowerCase().contains("limit exceeded");
+            boolean isCancelled = "24".equals(responseCode);
+            boolean isSuccess = !isLimitExceeded
+                    && "00".equals(responseCode)
+                    && ipnRes != null
+                    && ("00".equals(ipnRes.rspCode()) || ipnRes.rspCode() == null);
+
+            String resolvedCode;
+            String message;
+            if (isLimitExceeded) {
+                resolvedCode = "LIMIT_EXCEEDED";
+                message = "Bạn đã đạt giới hạn tối đa 5 thẻ liên kết. Vui lòng hủy liên kết bớt thẻ cũ rồi thử lại.";
+            } else if (isCancelled) {
+                resolvedCode = "24";
+                message = "Bạn đã hủy thao tác liên kết thẻ trên cổng VNPAY.";
+            } else if (isSuccess) {
+                resolvedCode = "00";
+                message = "Liên kết thẻ thành công qua VNPAY";
+            } else {
+                resolvedCode = responseCode != null ? responseCode : "99";
+                String reason = (ipnRes != null && ipnRes.message() != null && !ipnRes.message().isBlank())
+                        ? ipnRes.message()
+                        : "Không thể xác thực thông tin thẻ.";
+                message = "Liên kết thẻ thất bại: " + reason;
+            }
+
             VNPayCallbackResponse response = new VNPayCallbackResponse(
                     isSuccess,
                     null,
@@ -74,9 +99,12 @@ public class PaymentController {
                     BigDecimal.ZERO,
                     getParam(queryParams, "vnp_bank_code"),
                     getParam(queryParams, "vnp_txn_desc"),
-                    responseCode != null ? responseCode : "99",
+                    resolvedCode,
                     message,
-                    java.util.List.of()
+                    java.util.List.of(),
+                    "TOKEN_LINK",
+                    true,
+                    cardMask
             );
             return ApiResponse.success(response, response.message(), null);
         }
