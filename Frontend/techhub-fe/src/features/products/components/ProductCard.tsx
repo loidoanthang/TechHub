@@ -11,9 +11,10 @@ import { ProductThumbnail } from "@/components/shared";
 
 interface ProductCardProps {
   product: Product;
+  hideVendor?: boolean;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, hideVendor = false }: ProductCardProps) {
   const router = useRouter();
   const { isWishlisted, toggleWishlist, isPending } = useToggleWishlist(product.id);
 
@@ -94,19 +95,21 @@ export function ProductCard({ product }: ProductCardProps) {
       {/* Product Details */}
       <div className="flex flex-col flex-1">
         {/* Vendor tag */}
-        <div className="flex items-center gap-1.5 text-[11px] text-[#434656] mb-1 z-10">
-          {product.vendorSlug ? (
-            <Link
-              href={`/shops/${product.vendorSlug}`}
-              className="font-semibold truncate hover:text-[#0045cc] transition-colors hover:underline"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {product.vendorName}
-            </Link>
-          ) : (
-            <span className="font-semibold truncate">{product.vendorName}</span>
-          )}
-        </div>
+        {!hideVendor && (
+          <div className="flex items-center gap-1.5 text-[11px] text-[#434656] mb-1 z-10">
+            {product.vendorSlug ? (
+              <Link
+                href={`/shops/${product.vendorSlug}`}
+                className="font-semibold truncate hover:text-[#0045cc] transition-colors hover:underline"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {product.vendorName}
+              </Link>
+            ) : (
+              <span className="font-semibold truncate">{product.vendorName}</span>
+            )}
+          </div>
+        )}
 
         {/* Title */}
         <Link
