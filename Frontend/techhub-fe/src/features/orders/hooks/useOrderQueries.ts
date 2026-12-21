@@ -143,6 +143,7 @@ export function useCancelReturnRequestMutation() {
 }
 
 export function useRetryOrderPaymentMutation() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
       orderId,
@@ -151,6 +152,11 @@ export function useRetryOrderPaymentMutation() {
       orderId: string;
       bankCode?: string;
     }) => orderApi.retryVNPayPaymentByOrder(orderId, bankCode),
+    onError: (_, { orderId }) => {
+      // Refresh order queries in case payment expired or was cancelled concurrently
+      queryClient.invalidateQueries({ queryKey: ORDER_KEYS.all });
+      queryClient.invalidateQueries({ queryKey: ORDER_KEYS.detail(orderId) });
+    },
   });
 }
 export function useReorderMutation() {

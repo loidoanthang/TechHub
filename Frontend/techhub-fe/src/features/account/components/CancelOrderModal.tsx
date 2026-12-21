@@ -167,7 +167,7 @@ export function CancelOrderModal({
         <div className="p-3.5 rounded-2xl bg-[#eff4ff] text-xs text-[#434656] leading-relaxed">
           {status === "PENDING_PAYMENT" ? (
             <p>
-              Đơn hàng này chưa được thanh toán. Xác nhận hủy sẽ hoàn trả tồn kho ngay lập tức và không phát sinh phí.
+              Đơn hàng này chưa được thanh toán. Xác nhận hủy sẽ hoàn trả tồn kho ngay lập tức và không phát sinh phí. Lưu ý: nếu đây là đơn thanh toán qua VNPAY, toàn bộ các đơn khác trong cùng phiên thanh toán (nếu có) cũng sẽ được hủy cùng lúc.
             </p>
           ) : status === "PENDING_CONFIRMATION" ? (
             <p>

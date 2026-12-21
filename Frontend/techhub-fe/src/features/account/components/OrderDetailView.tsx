@@ -470,9 +470,11 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
               <span className="text-[#737688]">Trạng thái:</span>
               <strong
                 className={
-                  order.paymentStatus === "COMPLETED"
+                  order.paymentStatus === "COMPLETED" || order.paymentStatus === "PAID"
                     ? "text-emerald-600"
-                    : order.paymentStatus === "FAILED"
+                    : order.paymentStatus === "FAILED" ||
+                      order.paymentStatus === "CANCELLED" ||
+                      order.paymentStatus === "EXPIRED"
                     ? "text-rose-600"
                     : "text-amber-600"
                 }
