@@ -42,7 +42,8 @@ import {
 } from "@/features/checkout/components/UnifiedVoucherSection";
 import { shopApi } from "@/features/shops/api/shopApi";
 import { SHOP_KEYS } from "@/features/shops/hooks/useShopQueries";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { ORDER_KEYS } from "@/features/orders/hooks/useOrderQueries";
 import { checkoutApi } from "@/features/checkout/api/checkoutApi";
 import {
   usePaymentInfosQuery,
@@ -60,6 +61,7 @@ import type { CartShopVoucherResponse } from "@/features/shops/types/shop";
 
 export function CheckoutView() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const buyNowItemId = searchParams.get("buyNow");
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuth();
@@ -684,6 +686,7 @@ export function CheckoutView() {
         if (!buyNowItemId) {
           clearSelectedCartItemIds();
         }
+        queryClient.invalidateQueries({ queryKey: ORDER_KEYS.all });
         if (!isSafeExternalRedirectUrl(res.data.paymentUrl)) {
           setSubmitError("Đơn hàng đã được tạo nhưng đường dẫn thanh toán không hợp lệ. Vui lòng thanh toán lại trong mục Đơn mua.");
           return;
@@ -698,6 +701,7 @@ export function CheckoutView() {
       if (!buyNowItemId) {
         clearSelectedCartItemIds();
       }
+      queryClient.invalidateQueries({ queryKey: ORDER_KEYS.all });
       setIsPlaced(true);
       refetchCart();
     } catch (err: unknown) {
