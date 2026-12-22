@@ -54,7 +54,15 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const PAYMENT_METHODS = ["COD", "VNPAY", "VNPAY_TOKEN"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-export const PAYMENT_STATUSES = ["PENDING", "COMPLETED", "FAILED", "EXPIRED", "REFUNDED"] as const;
+export const PAYMENT_STATUSES = [
+  "PENDING",
+  "PAID",
+  "COMPLETED",
+  "FAILED",
+  "EXPIRED",
+  "CANCELLED",
+  "REFUNDED",
+] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 export const PAYMENT_INFO_STATUSES = ["ACTIVE", "INACTIVE", "REMOVED"] as const;
