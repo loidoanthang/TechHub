@@ -287,18 +287,25 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
         </div>
 
         {/* Shop Info */}
-        <Link
-          href={`/shops/${order.shopSlug || order.shopName}`}
-          className="flex items-center gap-2.5 px-3.5 py-2 bg-white hover:bg-[#eff4ff] rounded-xl border border-[#c3c5d9]/25 hover:border-[#0045cc]/30 transition-all group cursor-pointer shadow-2xs"
-        >
-          <Store className="w-4 h-4 text-[#0045cc]" />
-          <span className="text-xs font-bold text-[#0b1c30] group-hover:text-[#0045cc] transition-colors">
-            {order.shopName}
-          </span>
-          <span className="text-[11px] font-semibold text-[#0045cc] ml-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            Xem Shop &rarr;
-          </span>
-        </Link>
+        {order.shopSlug ? (
+          <Link
+            href={`/shops/${encodeURIComponent(order.shopSlug)}`}
+            className="flex items-center gap-2.5 px-3.5 py-2 bg-white hover:bg-[#eff4ff] rounded-xl border border-[#c3c5d9]/25 hover:border-[#0045cc]/30 transition-all group cursor-pointer shadow-2xs"
+          >
+            <Store className="w-4 h-4 text-[#0045cc]" />
+            <span className="text-xs font-bold text-[#0b1c30] group-hover:text-[#0045cc] transition-colors">
+              {order.shopName}
+            </span>
+            <span className="text-[11px] font-semibold text-[#0045cc] ml-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              Xem Shop &rarr;
+            </span>
+          </Link>
+        ) : (
+          <div className="flex items-center gap-2.5 px-3.5 py-2 bg-white rounded-xl border border-[#c3c5d9]/25 shadow-2xs">
+            <Store className="w-4 h-4 text-[#0045cc]" />
+            <span className="text-xs font-bold text-[#0b1c30]">{order.shopName}</span>
+          </div>
+        )}
       </div>
 
       {/* Return / Refund request outcome banner */}
@@ -523,21 +530,45 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
               item.discountedUnitPrice !== undefined &&
               item.discountedUnitPrice < item.originalPrice;
 
+            const productTarget = item.productSlug || item.productId;
+            const productHref = productTarget
+              ? `/products/${encodeURIComponent(productTarget)}`
+              : null;
+
             return (
               <div
                 key={item.orderItemId}
                 className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
               >
                 <div className="flex items-start gap-4 flex-1 min-w-0">
-                  <ProductThumbnail
-                    src={item.imageUrl}
-                    alt={item.productName}
-                    sizeClassName="w-16 h-16"
-                  />
+                  {productHref ? (
+                    <Link href={productHref} className="shrink-0">
+                      <ProductThumbnail
+                        src={item.imageUrl}
+                        alt={item.productName}
+                        sizeClassName="w-16 h-16"
+                      />
+                    </Link>
+                  ) : (
+                    <ProductThumbnail
+                      src={item.imageUrl}
+                      alt={item.productName}
+                      sizeClassName="w-16 h-16"
+                    />
+                  )}
                   <div className="flex flex-col min-w-0">
-                    <h3 className="text-xs font-bold text-[#0b1c30] line-clamp-1">
-                      {item.productName}
-                    </h3>
+                    {productHref ? (
+                      <Link
+                        href={productHref}
+                        className="text-xs font-bold text-[#0b1c30] hover:text-[#0045cc] hover:underline transition-colors line-clamp-1"
+                      >
+                        {item.productName}
+                      </Link>
+                    ) : (
+                      <h3 className="text-xs font-bold text-[#0b1c30] line-clamp-1">
+                        {item.productName}
+                      </h3>
+                    )}
                     <span className="text-[11px] text-[#737688] mt-0.5">
                       {skuText ? `SKU: ${skuText} • ` : ""}{item.variantName}
                     </span>

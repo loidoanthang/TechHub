@@ -272,13 +272,20 @@ export function OrdersListView() {
                 {/* Order Header */}
                 <div className="bg-[#eff4ff]/60 px-4 sm:px-5 py-3 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-2.5 border-b border-[#eff4ff]">
                   <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 min-w-0">
-                    <Link
-                      href={`/shops/${order.shopSlug || order.shopName}`}
-                      className="flex items-center gap-1.5 text-xs font-bold text-[#0b1c30] hover:text-[#0045cc] transition-colors cursor-pointer group truncate"
-                    >
-                      <Store className="w-4 h-4 text-[#0045cc] shrink-0" />
-                      <span className="group-hover:underline truncate">{order.shopName}</span>
-                    </Link>
+                    {order.shopSlug ? (
+                      <Link
+                        href={`/shops/${encodeURIComponent(order.shopSlug)}`}
+                        className="flex items-center gap-1.5 text-xs font-bold text-[#0b1c30] hover:text-[#0045cc] transition-colors cursor-pointer group truncate"
+                      >
+                        <Store className="w-4 h-4 text-[#0045cc] shrink-0" />
+                        <span className="group-hover:underline truncate">{order.shopName}</span>
+                      </Link>
+                    ) : (
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#0b1c30] truncate">
+                        <Store className="w-4 h-4 text-[#0045cc] shrink-0" />
+                        <span className="truncate">{order.shopName}</span>
+                      </div>
+                    )}
                     <span className="hidden sm:inline text-[#c3c5d9]">•</span>
                     <span className="text-xs text-[#737688] font-mono break-all sm:break-normal">
                       #{order.orderNumber}
@@ -337,22 +344,46 @@ export function OrdersListView() {
                       item.discountedUnitPrice !== undefined &&
                       item.discountedUnitPrice < item.originalPrice;
 
+                    const productTarget = item.productSlug || item.productId;
+                    const productHref = productTarget
+                      ? `/products/${encodeURIComponent(productTarget)}`
+                      : null;
+
                     return (
                       <div
                         key={item.orderItemId}
                         className="p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
                       >
                         <div className="flex items-start gap-4 flex-1 min-w-0">
-                          <ProductThumbnail
-                            src={item.imageUrl}
-                            alt={item.productName}
-                            sizeClassName="w-20 h-20"
-                          />
+                          {productHref ? (
+                            <Link href={productHref} className="shrink-0">
+                              <ProductThumbnail
+                                src={item.imageUrl}
+                                alt={item.productName}
+                                sizeClassName="w-20 h-20"
+                              />
+                            </Link>
+                          ) : (
+                            <ProductThumbnail
+                              src={item.imageUrl}
+                              alt={item.productName}
+                              sizeClassName="w-20 h-20"
+                            />
+                          )}
 
                           <div className="flex flex-col min-w-0">
-                            <h3 className="text-sm font-bold text-[#0b1c30] hover:text-[#0045cc] transition-colors line-clamp-2 leading-snug">
-                              {item.productName}
-                            </h3>
+                            {productHref ? (
+                              <Link
+                                href={productHref}
+                                className="text-sm font-bold text-[#0b1c30] hover:text-[#0045cc] hover:underline transition-colors line-clamp-2 leading-snug"
+                              >
+                                {item.productName}
+                              </Link>
+                            ) : (
+                              <h3 className="text-sm font-bold text-[#0b1c30] line-clamp-2 leading-snug">
+                                {item.productName}
+                              </h3>
+                            )}
                             <div className="flex items-center gap-2 mt-1 text-xs text-[#737688]">
                               <span className="bg-[#eff4ff] px-2 py-0.5 rounded text-[11px] font-medium text-[#434656]">
                                 {item.variantName}
