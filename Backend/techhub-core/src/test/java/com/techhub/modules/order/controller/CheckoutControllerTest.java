@@ -7,6 +7,7 @@ import com.techhub.modules.user.entity.User;
 import com.techhub.modules.user.enums.Role;
 import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.security.CustomUserDetails;
+import com.techhub.security.annotation.RequireActiveBuyer;
 import com.techhub.modules.order.service.CheckoutService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -178,12 +179,8 @@ class CheckoutControllerTest {
         assertArrayEquals(new String[]{"/place-order"}, postMapping.value(),
                 "PostMapping path phải là /place-order");
 
-        assertTrue(method.isAnnotationPresent(PreAuthorize.class),
-                "placeOrder phải có annotation @PreAuthorize");
-
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertEquals("hasRole('BUYER')", preAuthorize.value(),
-                "Quyền hạn yêu cầu phải là hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "placeOrder phải có annotation @RequireActiveBuyer");
 
         assertTrue(method.isAnnotationPresent(org.springframework.web.bind.annotation.ResponseStatus.class),
                 "placeOrder phải có annotation @ResponseStatus");

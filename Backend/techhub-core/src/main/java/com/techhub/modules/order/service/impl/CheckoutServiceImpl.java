@@ -101,6 +101,9 @@ public class CheckoutServiceImpl implements CheckoutService {
     private final OrderPricingEngine orderPricingEngine;
     private final PurchaseEligibilityGatekeeper purchaseEligibilityGatekeeper;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     @Override
     @Transactional(readOnly = true)
     public CheckoutPreviewResponse previewCheckout(UUID userId, CheckoutPreviewRequest request) {
@@ -256,6 +259,10 @@ public class CheckoutServiceImpl implements CheckoutService {
                 .toList();
 
         List<ProductVariant> lockedVariants = productVariantRepository.findAllByIdInForUpdate(sortedVariantIds);
+        if (entityManager != null) {
+            // Refresh after acquiring FOR UPDATE so Hibernate L1 cache from CartItem @EntityGraph never serves stale stock
+            lockedVariants.forEach(entityManager::refresh);
+        }
         Map<UUID, ProductVariant> lockedVariantsMap = lockedVariants.stream()
                 .collect(Collectors.toMap(ProductVariant::getId, v -> v));
 

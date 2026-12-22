@@ -8,6 +8,7 @@ import com.techhub.modules.payment.enums.PaymentInfoStatus;
 import com.techhub.modules.payment.enums.PaymentType;
 import com.techhub.modules.user.service.UserPaymentInfoService;
 import com.techhub.security.CustomUserDetails;
+import com.techhub.security.annotation.RequireActiveBuyer;
 import com.techhub.modules.user.entity.User;
 import com.techhub.modules.user.enums.UserStatus;
 import org.junit.jupiter.api.AfterEach;
@@ -74,10 +75,8 @@ class UserPaymentInfoControllerTest {
     @DisplayName("initiateTokenLink: Phải có @PreAuthorize yêu cầu ROLE_BUYER")
     void controller_initiateTokenLink_PreAuthorize_RequiresRoleBuyer() throws NoSuchMethodException {
         Method method = UserPaymentInfoController.class.getMethod("initiateTokenLink", jakarta.servlet.http.HttpServletRequest.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-
-        assertNotNull(preAuthorize, "Method initiateTokenLink phải có annotation @PreAuthorize");
-        assertTrue(preAuthorize.value().contains("hasRole('BUYER')"));
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method initiateTokenLink phải có annotation @RequireActiveBuyer");
     }
 
     @Test
@@ -128,10 +127,8 @@ class UserPaymentInfoControllerTest {
     @DisplayName("setDefaultPaymentInfo: Phải có @PreAuthorize yêu cầu ROLE_BUYER")
     void controller_setDefaultPaymentInfo_PreAuthorize_RequiresRoleBuyer() throws NoSuchMethodException {
         Method method = UserPaymentInfoController.class.getMethod("setDefaultPaymentInfo", UUID.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-
-        assertNotNull(preAuthorize, "Method setDefaultPaymentInfo phải có annotation @PreAuthorize");
-        assertTrue(preAuthorize.value().contains("hasRole('BUYER')"));
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method setDefaultPaymentInfo phải có annotation @RequireActiveBuyer");
     }
 
     @Test
@@ -163,10 +160,8 @@ class UserPaymentInfoControllerTest {
     @DisplayName("deletePaymentInfo: Phải có @PreAuthorize yêu cầu ROLE_BUYER")
     void controller_deletePaymentInfo_PreAuthorize_RequiresRoleBuyer() throws NoSuchMethodException {
         Method method = UserPaymentInfoController.class.getMethod("deletePaymentInfo", UUID.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-
-        assertNotNull(preAuthorize, "Method deletePaymentInfo phải có annotation @PreAuthorize");
-        assertTrue(preAuthorize.value().contains("hasRole('BUYER')"));
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method deletePaymentInfo phải có annotation @RequireActiveBuyer");
     }
 
     @Test

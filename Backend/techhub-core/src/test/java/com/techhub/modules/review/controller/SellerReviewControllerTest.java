@@ -61,7 +61,7 @@ class SellerReviewControllerTest {
     @DisplayName("TC-60: controller_getShopReviews_PreAuthorize_RequiresRoleSeller - Bắt buộc quyền ROLE_SELLER")
     void controller_getShopReviews_PreAuthorize_RequiresRoleSeller() throws NoSuchMethodException {
         Method method = SellerReviewController.class.getMethod("getShopReviews",
-                Integer.class, Boolean.class, Boolean.class, UUID.class, String.class,
+                UUID.class, Integer.class, Boolean.class, Boolean.class, UUID.class, String.class,
                 LocalDate.class, LocalDate.class, int.class, int.class, String.class, String.class);
         PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
 

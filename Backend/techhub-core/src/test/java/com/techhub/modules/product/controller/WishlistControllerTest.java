@@ -7,6 +7,7 @@ import com.techhub.modules.user.entity.User;
 import com.techhub.modules.user.enums.Role;
 import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.security.CustomUserDetails;
+import com.techhub.security.annotation.RequireActiveBuyer;
 import com.techhub.modules.product.service.WishlistService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -101,12 +102,8 @@ class WishlistControllerTest {
         assertArrayEquals(new String[]{"/{productId}"}, postMapping.value(),
                 "PostMapping sub-path phải là /{productId}");
 
-        assertTrue(method.isAnnotationPresent(PreAuthorize.class),
-                "Method addToWishlist phải có annotation @PreAuthorize");
-
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertEquals("hasRole('BUYER')", preAuthorize.value(),
-                "Quyền truy cập phải là hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method addToWishlist phải có annotation @RequireActiveBuyer");
 
         Parameter[] parameters = method.getParameters();
         assertEquals(1, parameters.length);
@@ -167,12 +164,8 @@ class WishlistControllerTest {
         assertArrayEquals(new String[]{"/{productId}"}, deleteMapping.value(),
                 "DeleteMapping path phải là /{productId}");
 
-        assertTrue(method.isAnnotationPresent(PreAuthorize.class),
-                "Method removeFromWishlist phải có annotation @PreAuthorize");
-
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertEquals("hasRole('BUYER')", preAuthorize.value(),
-                "Quyền truy cập phải là hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method removeFromWishlist phải có annotation @RequireActiveBuyer");
 
         Parameter[] parameters = method.getParameters();
         assertEquals(1, parameters.length);
@@ -199,11 +192,9 @@ class WishlistControllerTest {
     @DisplayName("TC-12: testController_RemoveFromWishlist_Forbidden_SellerRole - Kiểm tra chỉ BUYER mới có quyền xóa")
     void testController_RemoveFromWishlist_Forbidden_SellerRole() throws NoSuchMethodException {
         Method method = WishlistController.class.getMethod("removeFromWishlist", UUID.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
+        RequireActiveBuyer requireActiveBuyer = method.getAnnotation(RequireActiveBuyer.class);
 
-        assertNotNull(preAuthorize);
-        assertFalse(preAuthorize.value().contains("SELLER"), "Role SELLER không được phép gọi endpoint này");
-        assertTrue(preAuthorize.value().contains("BUYER"), "Bắt buộc phải có Role BUYER");
+        assertNotNull(requireActiveBuyer, "Method removeFromWishlist phải có annotation @RequireActiveBuyer");
     }
 
     // =========================================================================

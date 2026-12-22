@@ -6,6 +6,7 @@ import com.techhub.modules.user.entity.User;
 import com.techhub.modules.user.enums.Role;
 import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.security.CustomUserDetails;
+import com.techhub.security.annotation.RequireActiveBuyer;
 import com.techhub.modules.review.service.ReviewService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,11 +55,8 @@ class ReviewControllerTest {
     @DisplayName("TC-41: controller_toggleHelpful_PreAuthorize_RequiresRoleBuyer - Bắt buộc quyền ROLE_BUYER cho endpoint toggle")
     void controller_toggleHelpful_PreAuthorize_RequiresRoleBuyer() throws NoSuchMethodException {
         Method method = ReviewController.class.getMethod("toggleHelpfulVote", UUID.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-
-        assertNotNull(preAuthorize, "Method toggleHelpfulVote phải có annotation @PreAuthorize");
-        assertTrue(preAuthorize.value().contains("hasRole('BUYER')"),
-                "@PreAuthorize phải yêu cầu hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method toggleHelpfulVote phải có annotation @RequireActiveBuyer");
     }
 
     @Test

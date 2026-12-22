@@ -799,7 +799,7 @@ class ConversationServiceImplTest {
                 .createdAt(LocalDateTime.now().minusMinutes(10))
                 .build();
 
-        when(messageRepository.findMessagesBefore(eq(convId), eq(null), eq(PageRequest.of(0, 31))))
+        when(messageRepository.findMessagesBefore(eq(convId), eq(LocalDateTime.of(9999, 12, 31, 23, 59, 59)), eq(PageRequest.of(0, 31))))
                 .thenReturn(List.of(msg1, msg2));
 
         // When
@@ -853,7 +853,7 @@ class ConversationServiceImplTest {
                     .build());
         }
 
-        when(messageRepository.findMessagesBefore(eq(convId), eq(null), eq(PageRequest.of(0, 31))))
+        when(messageRepository.findMessagesBefore(eq(convId), eq(LocalDateTime.of(9999, 12, 31, 23, 59, 59)), eq(PageRequest.of(0, 31))))
                 .thenReturn(mockMessages);
 
         // When
@@ -955,7 +955,7 @@ class ConversationServiceImplTest {
 
         when(conversationParticipantRepository.findByConversationIdAndUserId(convId, buyerId))
                 .thenReturn(Optional.of(participant));
-        when(messageRepository.findMessagesBefore(eq(convId), eq(null), eq(PageRequest.of(0, 31))))
+        when(messageRepository.findMessagesBefore(eq(convId), eq(LocalDateTime.of(9999, 12, 31, 23, 59, 59)), eq(PageRequest.of(0, 31))))
                 .thenReturn(Collections.emptyList());
 
         // When
@@ -996,7 +996,7 @@ class ConversationServiceImplTest {
                 .createdAt(LocalDateTime.now())
                 .build();
 
-        when(messageRepository.findMessagesBefore(eq(convId), eq(null), eq(PageRequest.of(0, 31))))
+        when(messageRepository.findMessagesBefore(eq(convId), eq(LocalDateTime.of(9999, 12, 31, 23, 59, 59)), eq(PageRequest.of(0, 31))))
                 .thenReturn(List.of(msg));
 
         // When

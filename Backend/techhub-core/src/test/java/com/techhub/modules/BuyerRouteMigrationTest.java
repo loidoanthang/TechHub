@@ -57,7 +57,7 @@ class BuyerRouteMigrationTest {
                 "GET /api/orders/{id}/return-request", "GET /api/return-requests/{id}",
                 "POST /api/return-requests/{id}/cancel", "GET /api/payment-methods",
                 "GET /api/payments/{id}/status", "POST /api/reviews", "PUT /api/reviews/{id}",
-                "POST /api/reviews/{id}/helpful", "GET /api/followed-shops");
+                "GET /api/reviews/{id}", "POST /api/reviews/{id}/helpful", "GET /api/followed-shops");
         for (String route : expected) {
             assertTrue(all.contains(route), "Missing route: " + route);
         }

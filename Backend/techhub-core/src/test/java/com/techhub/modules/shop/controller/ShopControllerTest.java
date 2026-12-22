@@ -14,6 +14,7 @@ import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.modules.voucher.enums.VoucherAppliesTo;
 import com.techhub.modules.voucher.enums.VoucherType;
 import com.techhub.security.CustomUserDetails;
+import com.techhub.security.annotation.RequireActiveBuyer;
 import com.techhub.modules.shop.service.ShopFollowingService;
 import com.techhub.modules.shop.service.ShopService;
 import com.techhub.modules.voucher.service.ShopVoucherService;
@@ -177,11 +178,8 @@ class ShopControllerTest {
     @DisplayName("TC-15: controller_followShop_PreAuthorize_RequiresRoleBuyer - Bắt buộc quyền ROLE_BUYER")
     void controller_followShop_PreAuthorize_RequiresRoleBuyer() throws NoSuchMethodException {
         Method method = ShopController.class.getMethod("followShop", String.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-
-        assertNotNull(preAuthorize, "Method followShop phải có annotation @PreAuthorize");
-        assertTrue(preAuthorize.value().contains("hasRole('BUYER')"),
-                "@PreAuthorize phải yêu cầu hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method followShop phải có annotation @RequireActiveBuyer");
     }
 
     @Test
@@ -235,11 +233,8 @@ class ShopControllerTest {
     @DisplayName("TC-13: controller_unfollowShop_PreAuthorize_RequiresRoleBuyer - Bắt buộc quyền ROLE_BUYER")
     void controller_unfollowShop_PreAuthorize_RequiresRoleBuyer() throws NoSuchMethodException {
         Method method = ShopController.class.getMethod("unfollowShop", String.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-
-        assertNotNull(preAuthorize, "Method unfollowShop phải có annotation @PreAuthorize");
-        assertTrue(preAuthorize.value().contains("hasRole('BUYER')"),
-                "@PreAuthorize phải yêu cầu hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method unfollowShop phải có annotation @RequireActiveBuyer");
     }
 
     @Test

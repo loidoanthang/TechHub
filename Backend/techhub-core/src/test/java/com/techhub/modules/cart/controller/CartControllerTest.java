@@ -12,6 +12,7 @@ import com.techhub.modules.user.enums.Role;
 import com.techhub.modules.shop.enums.ShopStatus;
 import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.security.CustomUserDetails;
+import com.techhub.security.annotation.RequireActiveBuyer;
 import com.techhub.modules.cart.service.CartService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -233,12 +234,8 @@ class CartControllerTest {
         assertArrayEquals(new String[]{"/items"}, postMapping.value(),
                 "PostMapping path phải là /items");
 
-        assertTrue(method.isAnnotationPresent(PreAuthorize.class),
-                "Method addToCart phải có annotation @PreAuthorize");
-
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertEquals("hasRole('BUYER')", preAuthorize.value(),
-                "Quyền truy cập phải là hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method addToCart phải có annotation @RequireActiveBuyer");
 
         Parameter parameter = method.getParameters()[0];
         assertTrue(parameter.isAnnotationPresent(Valid.class),
@@ -304,12 +301,8 @@ class CartControllerTest {
         assertArrayEquals(new String[]{"/items/{itemId}"}, putMapping.value(),
                 "PutMapping path phải là /items/{itemId}");
 
-        assertTrue(method.isAnnotationPresent(PreAuthorize.class),
-                "Method updateCartItem phải có annotation @PreAuthorize");
-
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertEquals("hasRole('BUYER')", preAuthorize.value(),
-                "Quyền truy cập phải là hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method updateCartItem phải có annotation @RequireActiveBuyer");
 
         Parameter pathVarParam = method.getParameters()[0];
         assertTrue(pathVarParam.isAnnotationPresent(PathVariable.class),
@@ -408,12 +401,8 @@ class CartControllerTest {
         assertArrayEquals(new String[]{"/items/{itemId}"}, deleteMapping.value(),
                 "DeleteMapping path phải là /items/{itemId}");
 
-        assertTrue(method.isAnnotationPresent(PreAuthorize.class),
-                "Method deleteCartItem phải có annotation @PreAuthorize");
-
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertEquals("hasRole('BUYER')", preAuthorize.value(),
-                "Quyền truy cập phải là hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method deleteCartItem phải có annotation @RequireActiveBuyer");
 
         Parameter parameter = method.getParameters()[0];
         assertTrue(parameter.isAnnotationPresent(PathVariable.class),

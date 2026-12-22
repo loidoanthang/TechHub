@@ -21,6 +21,7 @@ import com.techhub.modules.product.enums.ProductVisibilityStatus;
 import com.techhub.modules.user.enums.Role;
 import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.security.CustomUserDetails;
+import com.techhub.security.annotation.RequireActiveShop;
 import com.techhub.modules.product.service.SellerProductService;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -140,9 +141,8 @@ class SellerProductControllerTest {
     @DisplayName("TC-19: controller_createProduct_HasPreAuthorizeSeller - Kiểm tra bảo mật @PreAuthorize hasRole SELLER")
     void controller_createProduct_HasPreAuthorizeSeller() throws NoSuchMethodException {
         Method method = SellerProductController.class.getMethod("createProduct", CreateProductRequest.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuthorize, "Method createProduct phải được đánh dấu @PreAuthorize");
-        assertEquals("hasRole('SELLER')", preAuthorize.value());
+        assertTrue(method.isAnnotationPresent(RequireActiveShop.class),
+                "Method createProduct phải được đánh dấu @RequireActiveShop");
     }
 
     @Test
@@ -336,8 +336,7 @@ class SellerProductControllerTest {
         assertEquals("iPhone 15 Pro Max Updated", response.getData().name());
 
         Method method = SellerProductController.class.getMethod("updateProduct", UUID.class, UpdateProductRequest.class);
-        assertTrue(method.isAnnotationPresent(PreAuthorize.class));
-        assertEquals("hasRole('SELLER')", method.getAnnotation(PreAuthorize.class).value());
+        assertTrue(method.isAnnotationPresent(RequireActiveShop.class));
     }
 
     @Test
@@ -400,9 +399,7 @@ class SellerProductControllerTest {
     @DisplayName("TC-32: controller_deleteProduct_HasPreAuthorizeSeller - Kiểm tra @PreAuthorize hasRole SELLER")
     void controller_deleteProduct_HasPreAuthorizeSeller() throws NoSuchMethodException {
         Method method = SellerProductController.class.getMethod("deleteProduct", UUID.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuthorize);
-        assertEquals("hasRole('SELLER')", preAuthorize.value());
+        assertTrue(method.isAnnotationPresent(RequireActiveShop.class));
     }
 
     @Test
@@ -468,9 +465,7 @@ class SellerProductControllerTest {
     @DisplayName("TC-35: controller_addProductVariant_HasPreAuthorizeSeller - Kiểm tra @PreAuthorize hasRole SELLER")
     void controller_addProductVariant_HasPreAuthorizeSeller() throws NoSuchMethodException {
         Method method = SellerProductController.class.getMethod("addProductVariant", UUID.class, CreateProductVariantRequest.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuthorize);
-        assertEquals("hasRole('SELLER')", preAuthorize.value());
+        assertTrue(method.isAnnotationPresent(RequireActiveShop.class));
     }
 
     @Test
@@ -565,9 +560,7 @@ class SellerProductControllerTest {
     @DisplayName("TC-39: controller_updateProductVariant_HasPreAuthorizeSeller - Kiểm tra @PreAuthorize hasRole SELLER")
     void controller_updateProductVariant_HasPreAuthorizeSeller() throws NoSuchMethodException {
         Method method = SellerProductController.class.getMethod("updateProductVariant", UUID.class, UUID.class, UpdateProductVariantRequest.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuthorize);
-        assertEquals("hasRole('SELLER')", preAuthorize.value());
+        assertTrue(method.isAnnotationPresent(RequireActiveShop.class));
     }
 
     @Test
@@ -639,9 +632,7 @@ class SellerProductControllerTest {
     @DisplayName("TC-43: controller_deleteProductVariant_HasPreAuthorizeSeller - Kiểm tra @PreAuthorize hasRole SELLER")
     void controller_deleteProductVariant_HasPreAuthorizeSeller() throws NoSuchMethodException {
         Method method = SellerProductController.class.getMethod("deleteProductVariant", UUID.class, UUID.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuthorize);
-        assertEquals("hasRole('SELLER')", preAuthorize.value());
+        assertTrue(method.isAnnotationPresent(RequireActiveShop.class));
     }
 
     @Test
@@ -719,9 +710,7 @@ class SellerProductControllerTest {
     @DisplayName("TC-47: controller_submitProductForApproval_HasPreAuthorizeSeller - Kiểm tra @PreAuthorize hasRole SELLER")
     void controller_submitProductForApproval_HasPreAuthorizeSeller() throws NoSuchMethodException {
         Method method = SellerProductController.class.getMethod("submitProductForApproval", UUID.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuthorize);
-        assertEquals("hasRole('SELLER')", preAuthorize.value());
+        assertTrue(method.isAnnotationPresent(RequireActiveShop.class));
     }
 
     @Test
@@ -797,9 +786,7 @@ class SellerProductControllerTest {
     @DisplayName("TC-51: controller_updateProductVisibility_HasPreAuthorizeSeller - Kiểm tra @PreAuthorize hasRole SELLER")
     void controller_updateProductVisibility_HasPreAuthorizeSeller() throws NoSuchMethodException {
         Method method = SellerProductController.class.getMethod("updateProductVisibility", UUID.class, UpdateProductVisibilityRequest.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-        assertNotNull(preAuthorize);
-        assertEquals("hasRole('SELLER')", preAuthorize.value());
+        assertTrue(method.isAnnotationPresent(RequireActiveShop.class));
     }
 
     @Test

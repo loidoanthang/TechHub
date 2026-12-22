@@ -8,6 +8,7 @@ import com.techhub.modules.user.entity.User;
 import com.techhub.modules.user.enums.Role;
 import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.security.CustomUserDetails;
+import com.techhub.security.annotation.RequireActiveBuyer;
 import com.techhub.modules.review.service.ReviewService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,11 +60,8 @@ class ReviewWriteControllerTest {
     @DisplayName("TC-14: controller_createReview_PreAuthorize_RequiresRoleBuyer - Bắt buộc quyền ROLE_BUYER")
     void controller_createReview_PreAuthorize_RequiresRoleBuyer() throws NoSuchMethodException {
         Method method = ReviewController.class.getMethod("createReview", CreateReviewRequest.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-
-        assertNotNull(preAuthorize, "Method createReview phải có annotation @PreAuthorize");
-        assertTrue(preAuthorize.value().contains("hasRole('BUYER')"),
-                "@PreAuthorize phải yêu cầu hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method createReview phải có annotation @RequireActiveBuyer");
     }
 
     @Test
@@ -139,11 +137,8 @@ class ReviewWriteControllerTest {
     @DisplayName("TC-30: controller_updateReview_PreAuthorize_RequiresRoleBuyer - Bắt buộc quyền ROLE_BUYER cho endpoint PUT")
     void controller_updateReview_PreAuthorize_RequiresRoleBuyer() throws NoSuchMethodException {
         Method method = ReviewController.class.getMethod("updateReview", UUID.class, UpdateReviewRequest.class);
-        PreAuthorize preAuthorize = method.getAnnotation(PreAuthorize.class);
-
-        assertNotNull(preAuthorize, "Method updateReview phải có annotation @PreAuthorize");
-        assertTrue(preAuthorize.value().contains("hasRole('BUYER')"),
-                "@PreAuthorize phải yêu cầu hasRole('BUYER')");
+        assertTrue(method.isAnnotationPresent(RequireActiveBuyer.class),
+                "Method updateReview phải có annotation @RequireActiveBuyer");
 
         PutMapping putMapping = method.getAnnotation(PutMapping.class);
         assertNotNull(putMapping, "Method updateReview phải có annotation @PutMapping");
