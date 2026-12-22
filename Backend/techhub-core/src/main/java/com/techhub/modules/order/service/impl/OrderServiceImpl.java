@@ -2,7 +2,6 @@ package com.techhub.modules.order.service.impl;
 
 import com.techhub.common.PageResponse;
 import com.techhub.common.PurchaseEligibilityGatekeeper;
-import com.techhub.common.SlugUtils;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.order.dto.response.AddressSnapshotResponse;
@@ -174,19 +173,7 @@ public class OrderServiceImpl implements OrderService {
 
     private BuyerOrderResponse mapToBuyerOrderResponse(Order order, List<OrderItem> orderItems) {
         List<BuyerOrderItemResponse> itemResponses = orderItems.stream()
-                .map(item -> new BuyerOrderItemResponse(
-                        item.getId(),
-                        item.getProductVariant() != null ? item.getProductVariant().getId() : null,
-                        item.getProductNameSnapshot(),
-                        item.getVariantNameSnapshot(),
-                        item.getSkuSnapshot(),
-                        item.getImageUrlSnapshot(),
-                        item.getOriginalPrice(),
-                        item.getQuantity(),
-                        item.getItemDiscountAmount(),
-                        item.getDiscountedUnitPrice(),
-                        item.getFinalSubtotal()
-                ))
+                .map(this::mapToBuyerOrderItemResponse)
                 .toList();
 
         int totalItemsCount = orderItems.stream()
@@ -199,7 +186,7 @@ public class OrderServiceImpl implements OrderService {
 
         String shopName = order.getShop() != null ? order.getShop().getName() : "";
         UUID shopId = order.getShop() != null ? order.getShop().getId() : null;
-        String shopSlug = (shopName != null && !shopName.isBlank()) ? SlugUtils.slugify(shopName) : "";
+        String shopSlug = resolveShopSlug(order);
 
         return new BuyerOrderResponse(
                 order.getId(),
@@ -517,25 +504,41 @@ public class OrderServiceImpl implements OrderService {
         );
     }
 
+    private BuyerOrderItemResponse mapToBuyerOrderItemResponse(OrderItem item) {
+        var variant = item.getProductVariant();
+        var product = variant != null ? variant.getProduct() : null;
+        return new BuyerOrderItemResponse(
+                item.getId(),
+                variant != null ? variant.getId() : null,
+                product != null ? product.getId() : null,
+                product != null ? product.getSlug() : null,
+                item.getProductNameSnapshot(),
+                item.getVariantNameSnapshot(),
+                item.getSkuSnapshot(),
+                item.getImageUrlSnapshot(),
+                item.getOriginalPrice(),
+                item.getQuantity(),
+                item.getItemDiscountAmount(),
+                item.getDiscountedUnitPrice(),
+                item.getFinalSubtotal()
+        );
+    }
+
+    private String resolveShopSlug(Order order) {
+        if (order.getShop() == null || order.getShop().getSeller() == null) {
+            return "";
+        }
+        String sellerName = order.getShop().getSeller().getSellerName();
+        return (sellerName != null && !sellerName.isBlank()) ? sellerName.trim().toLowerCase() : "";
+    }
+
     private BuyerOrderDetailResponse buildBuyerOrderDetailResponse(Order order) {
         // 1. Fetch OrderItems with ProductVariant via EntityGraph (Zero N+1 Query)
         List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
 
         // 2. Map Items to BuyerOrderItemResponse
         List<BuyerOrderItemResponse> itemResponses = items.stream()
-                .map(item -> new BuyerOrderItemResponse(
-                        item.getId(),
-                        item.getProductVariant() != null ? item.getProductVariant().getId() : null,
-                        item.getProductNameSnapshot(),
-                        item.getVariantNameSnapshot(),
-                        item.getSkuSnapshot(),
-                        item.getImageUrlSnapshot(),
-                        item.getOriginalPrice(),
-                        item.getQuantity(),
-                        item.getItemDiscountAmount(),
-                        item.getDiscountedUnitPrice(),
-                        item.getFinalSubtotal()
-                ))
+                .map(this::mapToBuyerOrderItemResponse)
                 .toList();
 
         int totalItemsCount = items.stream()
@@ -554,7 +557,7 @@ public class OrderServiceImpl implements OrderService {
         // 5. Shop & Payment Metadata
         String shopName = order.getShop() != null ? order.getShop().getName() : "";
         UUID shopId = order.getShop() != null ? order.getShop().getId() : null;
-        String shopSlug = (shopName != null && !shopName.isBlank()) ? SlugUtils.slugify(shopName) : "";
+        String shopSlug = resolveShopSlug(order);
         String shopAvatarUrl = order.getShop() != null ? order.getShop().getAvatarUrl() : null;
 
         PaymentMethod paymentMethod = order.getPayment() != null ? order.getPayment().getPaymentMethod() : PaymentMethod.COD;

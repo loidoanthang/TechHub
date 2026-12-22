@@ -6,6 +6,8 @@ import java.util.UUID;
 public record BuyerOrderItemResponse(
         UUID orderItemId,
         UUID productVariantId,
+        UUID productId,
+        String productSlug,
         String productName,
         String variantName,
         String sku,

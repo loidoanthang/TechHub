@@ -38,7 +38,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
 
     boolean existsByOrderNumber(String orderNumber);
 
-    @EntityGraph(attributePaths = {"shop", "payment"})
+    @EntityGraph(attributePaths = {"shop", "shop.seller", "payment"})
     Optional<Order> findByIdAndUserId(UUID id, UUID userId);
 
     @EntityGraph(attributePaths = {"shop", "payment", "user"})

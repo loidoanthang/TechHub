@@ -172,9 +172,16 @@ class OrderServiceImplTest {
     }
 
     private Shop createMockShop(UUID shopId, String name) {
+        return createMockShop(shopId, name, com.techhub.common.SlugUtils.slugify(name));
+    }
+
+    private Shop createMockShop(UUID shopId, String name, String sellerName) {
         Shop shop = new Shop();
         shop.setId(shopId);
         shop.setName(name);
+        com.techhub.modules.seller.entity.Seller seller = new com.techhub.modules.seller.entity.Seller();
+        seller.setSellerName(sellerName);
+        shop.setSeller(seller);
         return shop;
     }
 
@@ -1050,7 +1057,7 @@ class OrderServiceImplTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
 
         UUID orderId = UUID.randomUUID();
-        Shop shop = createMockShop(UUID.randomUUID(), "Cửa hàng Công Nghệ & Phụ Kiện Cao Cấp");
+        Shop shop = createMockShop(UUID.randomUUID(), "Cửa hàng Công Nghệ & Phụ Kiện Cao Cấp", "cong-nghe-pro-vn");
         Payment payment = createMockPayment(UUID.randomUUID(), PaymentMethod.COD, PaymentStatus.PENDING);
         Order order = createMockOrder(orderId, "ORD-20261015-SPEC", OrderStatus.PREPARING, shop, payment);
         order.setNote("Giao trước 17h chiều! Đồ dễ vỡ 📦⚡");
@@ -1061,7 +1068,7 @@ class OrderServiceImplTest {
         com.techhub.modules.order.dto.response.BuyerOrderDetailResponse response = orderService.getBuyerOrderDetail(userId, orderId);
 
         assertNotNull(response);
-        assertEquals("cua-hang-cong-nghe-phu-kien-cao-cap", response.shopSlug());
+        assertEquals("cong-nghe-pro-vn", response.shopSlug());
         assertEquals("Giao trước 17h chiều! Đồ dễ vỡ 📦⚡", response.note());
         assertEquals(OrderStatus.PREPARING, response.status());
         assertEquals("Người bán đang chuẩn bị hàng", response.statusDescription());

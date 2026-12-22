@@ -14,10 +14,10 @@ import com.techhub.modules.order.entity.OrderItem;
 @Repository
 public interface OrderItemRepository extends JpaRepository<OrderItem, UUID> {
 
-    @EntityGraph(attributePaths = {"productVariant"})
+    @EntityGraph(attributePaths = {"productVariant", "productVariant.product"})
     List<OrderItem> findByOrderId(UUID orderId);
 
-    @EntityGraph(attributePaths = {"productVariant"})
+    @EntityGraph(attributePaths = {"productVariant", "productVariant.product"})
     List<OrderItem> findByOrderIdIn(Collection<UUID> orderIds);
 
     @EntityGraph(attributePaths = {"order", "order.user", "productVariant", "productVariant.product"})
