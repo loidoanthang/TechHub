@@ -121,7 +121,8 @@ class OrderControllerTest {
         BuyerOrderItemResponse item = new BuyerOrderItemResponse(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "cu-sac-20w", "Củ sạc 20W", "Trắng", "SKU-20W",
                 "http://img.png", new BigDecimal("500000.00"), 1,
-                BigDecimal.ZERO, new BigDecimal("500000.00"), new BigDecimal("500000.00")
+                BigDecimal.ZERO, new BigDecimal("500000.00"), new BigDecimal("500000.00"),
+                false
         );
 
         BuyerOrderResponse orderResponse = new BuyerOrderResponse(
@@ -223,7 +224,8 @@ class OrderControllerTest {
         BuyerOrderItemResponse item = new BuyerOrderItemResponse(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "cu-sac-20w", "Củ sạc 20W", "Trắng", "SKU-20W",
                 "http://img.png", new BigDecimal("500000.00"), 1,
-                BigDecimal.ZERO, new BigDecimal("500000.00"), new BigDecimal("500000.00")
+                BigDecimal.ZERO, new BigDecimal("500000.00"), new BigDecimal("500000.00"),
+                false
         );
 
         com.techhub.modules.order.dto.response.BuyerOrderDetailResponse detailResponse = new com.techhub.modules.order.dto.response.BuyerOrderDetailResponse(
@@ -283,7 +285,8 @@ class OrderControllerTest {
         BuyerOrderItemResponse item = new BuyerOrderItemResponse(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "chuot-techpro-x1", "Chuột TechPro X1", "Đen", "SKU-TPX1",
                 "http://img.png", new BigDecimal("650000.00"), 1,
-                new BigDecimal("50000.00"), new BigDecimal("600000.00"), new BigDecimal("600000.00")
+                new BigDecimal("50000.00"), new BigDecimal("600000.00"), new BigDecimal("600000.00"),
+                false
         );
 
         BuyerOrderDetailResponse completedResponse = new BuyerOrderDetailResponse(

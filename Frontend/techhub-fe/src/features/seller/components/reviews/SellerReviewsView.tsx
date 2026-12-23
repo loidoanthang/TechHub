@@ -18,11 +18,13 @@ import {
   X,
   Send,
   Eye,
+  Play,
   Store,
   Calendar,
 } from "lucide-react";
 import { SelectDropdown } from "@/components/shared/SelectDropdown";
 import { StatusChip } from "@/components/shared";
+import { isVideoUrl } from "@/features/uploads/types";
 import {
   useSellerReviewsQuery,
   useRespondToReviewMutation,
@@ -483,22 +485,43 @@ export function SellerReviewsView() {
               {/* Customer Uploaded Media */}
               {rev.mediaList && rev.mediaList.length > 0 && (
                 <div className="flex items-center gap-2 pt-1 flex-wrap">
-                  {rev.mediaList.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setPreviewImageUrl(m.mediaUrl)}
-                      className="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-200 bg-white group cursor-pointer hover:ring-2 hover:ring-primary transition-all shrink-0"
-                    >
-                      <Image
-                        src={m.mediaUrl}
-                        alt="Ảnh khách gửi"
-                        fill
-                        className="object-cover group-hover:scale-105 transition-transform"
-                        unoptimized
-                      />
-                    </button>
-                  ))}
+                  {rev.mediaList.map((m) => {
+                    const isVideo = m.mediaType === "VIDEO";
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setPreviewImageUrl(m.mediaUrl)}
+                        className="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-200 bg-white group cursor-pointer hover:ring-2 hover:ring-primary transition-all shrink-0"
+                        aria-label={isVideo ? "Xem video khách gửi" : "Xem ảnh khách gửi"}
+                      >
+                        {isVideo ? (
+                          <>
+                            <video
+                              src={m.mediaUrl}
+                              muted
+                              preload="metadata"
+                              playsInline
+                              className="w-full h-full object-cover bg-slate-900"
+                            />
+                            <span className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                              <span className="w-6 h-6 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow">
+                                <Play className="w-3 h-3 fill-slate-900 ml-0.5" />
+                              </span>
+                            </span>
+                          </>
+                        ) : (
+                          <Image
+                            src={m.mediaUrl}
+                            alt="Ảnh khách gửi"
+                            fill
+                            className="object-cover group-hover:scale-105 transition-transform"
+                            unoptimized
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
@@ -687,14 +710,24 @@ export function SellerReviewsView() {
             >
               <X className="w-4 h-4" />
             </button>
-            <div className="relative w-full h-[70vh]">
-              <Image
-                src={previewImageUrl}
-                alt="Ảnh khách hàng"
-                fill
-                className="object-contain"
-                unoptimized
-              />
+            <div className="relative w-full h-[70vh] flex items-center justify-center">
+              {isVideoUrl(previewImageUrl) ? (
+                <video
+                  src={previewImageUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full max-h-[70vh] object-contain"
+                />
+              ) : (
+                <Image
+                  src={previewImageUrl}
+                  alt="Ảnh khách hàng"
+                  fill
+                  className="object-contain"
+                  unoptimized
+                />
+              )}
             </div>
           </div>
         </div>

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { X, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 import { isSafeMediaUrl } from "@/lib/security";
+import { isVideoUrl } from "@/features/uploads/types";
 
 export interface ImageLightboxModalProps {
   src: string | null;
@@ -25,6 +26,7 @@ export function ImageLightboxModal({
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
 
   const isVisible = Boolean(src && isSafeMediaUrl(src));
+  const isVideo = Boolean(src && isVideoUrl(src));
 
   useEffect(() => {
     setZoom(1);
@@ -51,6 +53,39 @@ export function ImageLightboxModal({
   }, [isVisible, onClose]);
 
   if (!isVisible || !src) return null;
+
+  if (isVideo) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={alt}
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/85 p-4 overscroll-contain"
+        onClick={onClose}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Đóng xem video"
+          className="absolute top-4 right-4 z-10 p-2 rounded-full bg-slate-900/80 border border-white/15 text-white hover:bg-white/20 transition-colors cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+        <div
+          className="max-w-3xl w-full max-h-[85vh] rounded-2xl overflow-hidden bg-black shadow-2xl border border-white/15 flex items-center justify-center"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <video
+            src={src}
+            controls
+            autoPlay
+            playsInline
+            className="w-full max-h-[80vh] object-contain"
+          />
+        </div>
+      </div>
+    );
+  }
 
   const updateZoom = (nextZoom: number) => {
     const clamped = Math.min(3, Math.max(0.5, Number(nextZoom.toFixed(2))));

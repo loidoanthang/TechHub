@@ -69,6 +69,7 @@ import com.techhub.modules.payment.repository.RefundTransactionRepository;
 import com.techhub.modules.product.entity.Product;
 import com.techhub.modules.product.entity.ProductVariant;
 import com.techhub.modules.product.repository.ProductVariantRepository;
+import com.techhub.modules.review.repository.ReviewRepository;
 import com.techhub.modules.seller.entity.Seller;
 import com.techhub.modules.seller.entity.SellerWalletTransaction;
 import com.techhub.modules.seller.repository.SellerRepository;
@@ -108,6 +109,7 @@ public class OrderServiceImpl implements OrderService {
     private final ProductSalesRecorder productSalesRecorder;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
+    private final ReviewRepository reviewRepository;
     private final PaymentRepository paymentRepository;
     private final CancellationRequestRepository cancellationRequestRepository;
     private final SellerRepository sellerRepository;
@@ -160,20 +162,29 @@ public class OrderServiceImpl implements OrderService {
                 .toList();
 
         List<OrderItem> allItems = orderItemRepository.findByOrderIdIn(orderIds);
+        Set<UUID> reviewedOrderItemIds = getReviewedOrderItemIds(allItems);
         Map<UUID, List<OrderItem>> itemsByOrderId = allItems.stream()
                 .collect(Collectors.groupingBy(oi -> oi.getOrder().getId()));
 
         // 6. Phase 3: In-Memory Stitching & Dynamic Available Actions (BR-13, BR-15)
         List<BuyerOrderResponse> buyerOrderResponses = ordersPage.getContent().stream()
-                .map(order -> mapToBuyerOrderResponse(order, itemsByOrderId.getOrDefault(order.getId(), Collections.emptyList())))
+                .map(order -> mapToBuyerOrderResponse(
+                        order,
+                        itemsByOrderId.getOrDefault(order.getId(), Collections.emptyList()),
+                        reviewedOrderItemIds
+                ))
                 .toList();
 
         return PageResponse.from(ordersPage, buyerOrderResponses);
     }
 
-    private BuyerOrderResponse mapToBuyerOrderResponse(Order order, List<OrderItem> orderItems) {
+    private BuyerOrderResponse mapToBuyerOrderResponse(
+            Order order,
+            List<OrderItem> orderItems,
+            Set<UUID> reviewedOrderItemIds
+    ) {
         List<BuyerOrderItemResponse> itemResponses = orderItems.stream()
-                .map(this::mapToBuyerOrderItemResponse)
+                .map(item -> mapToBuyerOrderItemResponse(item, reviewedOrderItemIds.contains(item.getId())))
                 .toList();
 
         int totalItemsCount = orderItems.stream()
@@ -504,7 +515,22 @@ public class OrderServiceImpl implements OrderService {
         );
     }
 
-    private BuyerOrderItemResponse mapToBuyerOrderItemResponse(OrderItem item) {
+    private Set<UUID> getReviewedOrderItemIds(List<OrderItem> items) {
+        if (items == null || items.isEmpty() || reviewRepository == null) {
+            return Collections.emptySet();
+        }
+        List<UUID> itemIds = items.stream()
+                .map(OrderItem::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (itemIds.isEmpty()) {
+            return Collections.emptySet();
+        }
+        Set<UUID> result = reviewRepository.findReviewedOrderItemIds(itemIds);
+        return result != null ? result : Collections.emptySet();
+    }
+
+    private BuyerOrderItemResponse mapToBuyerOrderItemResponse(OrderItem item, boolean hasReviewed) {
         var variant = item.getProductVariant();
         var product = variant != null ? variant.getProduct() : null;
         return new BuyerOrderItemResponse(
@@ -520,7 +546,8 @@ public class OrderServiceImpl implements OrderService {
                 item.getQuantity(),
                 item.getItemDiscountAmount(),
                 item.getDiscountedUnitPrice(),
-                item.getFinalSubtotal()
+                item.getFinalSubtotal(),
+                hasReviewed
         );
     }
 
@@ -536,9 +563,10 @@ public class OrderServiceImpl implements OrderService {
         // 1. Fetch OrderItems with ProductVariant via EntityGraph (Zero N+1 Query)
         List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
 
-        // 2. Map Items to BuyerOrderItemResponse
+        // 2. Map Items to BuyerOrderItemResponse with batch review status lookup
+        Set<UUID> reviewedOrderItemIds = getReviewedOrderItemIds(items);
         List<BuyerOrderItemResponse> itemResponses = items.stream()
-                .map(this::mapToBuyerOrderItemResponse)
+                .map(item -> mapToBuyerOrderItemResponse(item, reviewedOrderItemIds.contains(item.getId())))
                 .toList();
 
         int totalItemsCount = items.stream()

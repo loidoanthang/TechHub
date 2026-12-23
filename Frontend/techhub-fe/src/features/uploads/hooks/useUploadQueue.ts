@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { uploadApi } from "@/lib/api/upload";
 import {
+  isVideoFile,
+  isVideoUrl,
   validateFileMagicBytes,
   validateImageFile,
   type PresignedUrlResponse,
@@ -16,11 +18,15 @@ export interface UseUploadQueueOptions {
   maxFiles: number;
   maxSize: number;
   presignFn: (file: File) => Promise<PresignedUrlResponse>;
+  allowVideo?: boolean;
+  maxVideoSize?: number;
+  maxVideoCount?: number;
 }
 
 export interface UseUploadQueueResult {
   slots: UploadSlot[];
   isUploading: boolean;
+  hasErrors: boolean;
   addFiles: (files: FileList | File[]) => void;
   removeUpload: (id: string) => void;
   retryUpload: (id: string) => void;
@@ -70,6 +76,9 @@ export function useUploadQueue({
   maxFiles,
   maxSize,
   presignFn,
+  allowVideo = false,
+  maxVideoSize,
+  maxVideoCount,
 }: UseUploadQueueOptions): UseUploadQueueResult {
   const [slots, setSlots] = useState<UploadSlot[]>(() => buildUrlSlots(value));
   const slotsRef = useRef<UploadSlot[]>(slots);
@@ -123,7 +132,10 @@ export function useUploadQueue({
       });
 
       try {
-        const magicError = await validateFileMagicBytes(file);
+        const magicError = await validateFileMagicBytes(file, {
+          allowVideo,
+          maxVideoSize,
+        });
         if (controller.signal.aborted) return;
         if (magicError) {
           patchItem(id, {
@@ -174,7 +186,7 @@ export function useUploadQueue({
         }
       }
     },
-    [applySlots, patchItem]
+    [applySlots, patchItem, allowVideo, maxVideoSize]
   );
 
   const addFiles = useCallback(
@@ -186,6 +198,10 @@ export function useUploadQueue({
       const available = Math.max(0, maxFiles - current.length);
       if (available === 0) return;
 
+      let existingVideoCount = current.filter((slot) =>
+        slot.kind === "url" ? isVideoUrl(slot.url) : isVideoFile(slot.item.file)
+      ).length;
+
       const next = [...current];
       const queued: Array<{ id: string; file: File }> = [];
 
@@ -195,7 +211,20 @@ export function useUploadQueue({
         previewsRef.current.set(id, previewUrl);
         filesRef.current.set(id, file);
 
-        const errorMessage = validateImageFile(file, maxSize);
+        const isVideo = isVideoFile(file);
+        let errorMessage = validateImageFile(file, maxSize, {
+          allowVideo,
+          maxVideoSize,
+        });
+
+        if (!errorMessage && allowVideo && isVideo && maxVideoCount !== undefined) {
+          if (existingVideoCount >= maxVideoCount) {
+            errorMessage = `Chỉ được tải lên tối đa ${maxVideoCount} video.`;
+          } else {
+            existingVideoCount += 1;
+          }
+        }
+
         const item: UploadQueueItem = {
           id,
           file,
@@ -216,7 +245,7 @@ export function useUploadQueue({
         void startUpload(id, file);
       });
     },
-    [applySlots, maxFiles, maxSize, startUpload]
+    [applySlots, maxFiles, maxSize, allowVideo, maxVideoSize, maxVideoCount, startUpload]
   );
 
   const removeUpload = useCallback(
@@ -241,15 +270,33 @@ export function useUploadQueue({
       const file = filesRef.current.get(id);
       if (!file) return;
 
-      const validationError = validateImageFile(file, maxSize);
+      const validationError = validateImageFile(file, maxSize, {
+        allowVideo,
+        maxVideoSize,
+      });
       if (validationError) {
         patchItem(id, { status: "error", errorMessage: validationError });
         return;
       }
 
+      if (allowVideo && isVideoFile(file) && maxVideoCount !== undefined) {
+        const otherActiveVideos = slotsRef.current.filter((slot) => {
+          if (slot.key === id) return false;
+          if (slot.kind === "url") return isVideoUrl(slot.url);
+          return slot.item.status !== "error" && isVideoFile(slot.item.file);
+        }).length;
+        if (otherActiveVideos >= maxVideoCount) {
+          patchItem(id, {
+            status: "error",
+            errorMessage: `Chỉ được tải lên tối đa ${maxVideoCount} video.`,
+          });
+          return;
+        }
+      }
+
       void startUpload(id, file);
     },
-    [maxSize, patchItem, startUpload]
+    [maxSize, allowVideo, maxVideoSize, maxVideoCount, patchItem, startUpload]
   );
 
   const removeUrl = useCallback(
@@ -336,9 +383,14 @@ export function useUploadQueue({
     (slot) => slot.kind === "upload" && slot.item.status === "uploading"
   );
 
+  const hasErrors = slots.some(
+    (slot) => slot.kind === "upload" && slot.item.status === "error"
+  );
+
   return {
     slots,
     isUploading,
+    hasErrors,
     addFiles,
     removeUpload,
     retryUpload,

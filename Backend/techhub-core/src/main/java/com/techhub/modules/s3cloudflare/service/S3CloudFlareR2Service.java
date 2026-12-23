@@ -26,12 +26,15 @@ public class S3CloudFlareR2Service {
     }
 
     public PresignedUrlResponse generateUploadUrl(String folder, String prefix, String originalFileName, String contentType) {
-        // 1. Tách đuôi file và sinh key duy nhất (tránh ghi đè file nhau)
+        // 1. Extract and sanitize extension, generate unique key to avoid collisions
         String extension = "";
         if (originalFileName != null && originalFileName.contains(".")) {
             int dotIndex = originalFileName.lastIndexOf(".");
             if (dotIndex >= 0) {
-                extension = originalFileName.substring(dotIndex);
+                String candidate = originalFileName.substring(dotIndex).trim().toLowerCase();
+                if (candidate.matches("^\\.[a-z0-9]{1,10}$")) {
+                    extension = candidate;
+                }
             }
         }
 

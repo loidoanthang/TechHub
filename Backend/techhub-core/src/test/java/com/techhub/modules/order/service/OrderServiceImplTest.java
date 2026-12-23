@@ -77,6 +77,9 @@ class OrderServiceImplTest {
     private OrderItemRepository orderItemRepository;
 
     @Mock
+    private com.techhub.modules.review.repository.ReviewRepository reviewRepository;
+
+    @Mock
     private PaymentRepository paymentRepository;
 
     @Mock

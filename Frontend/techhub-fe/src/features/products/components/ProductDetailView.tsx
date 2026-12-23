@@ -26,6 +26,7 @@ import {
   MapPin,
   Store,
   ImageIcon,
+  Play,
 } from "lucide-react";
 import { ProductCard, UserAvatar, ImageLightboxModal } from "@/components/shared";
 import { Pagination } from "@/components/shared/Pagination";
@@ -1441,20 +1442,43 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                     {/* Media Attachments */}
                     {highlightedReview.mediaList && highlightedReview.mediaList.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-1">
-                        {highlightedReview.mediaList.map((m) => (
-                          <div
-                            key={m.id || m.mediaUrl}
-                            className="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200/80 bg-white shrink-0"
-                          >
-                            <Image
-                              src={m.mediaUrl}
-                              alt="Ảnh đánh giá"
-                              fill
-                              className="object-cover"
-                              unoptimized
-                            />
-                          </div>
-                        ))}
+                        {highlightedReview.mediaList.map((m) => {
+                          const isVideo = m.mediaType === "VIDEO";
+                          return (
+                            <button
+                              key={m.id || m.mediaUrl}
+                              type="button"
+                              onClick={() => setPreviewMediaUrl(m.mediaUrl)}
+                              className="relative w-16 h-16 rounded-xl overflow-hidden border border-slate-200/80 bg-white group cursor-pointer hover:ring-2 hover:ring-primary transition-all shrink-0"
+                              aria-label={isVideo ? "Xem video đánh giá" : "Xem ảnh đánh giá"}
+                            >
+                              {isVideo ? (
+                                <>
+                                  <video
+                                    src={m.mediaUrl}
+                                    muted
+                                    preload="metadata"
+                                    playsInline
+                                    className="w-full h-full object-cover bg-slate-900"
+                                  />
+                                  <span className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                                    <span className="w-6 h-6 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow group-hover:scale-110 transition-transform">
+                                      <Play className="w-3 h-3 fill-slate-900 ml-0.5" />
+                                    </span>
+                                  </span>
+                                </>
+                              ) : (
+                                <Image
+                                  src={m.mediaUrl}
+                                  alt="Ảnh đánh giá"
+                                  fill
+                                  className="object-cover group-hover:scale-105 transition-transform"
+                                  unoptimized
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
 
@@ -1535,25 +1559,46 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
                     </p>
                   )}
 
-                  {/* Review Media Images */}
+                  {/* Review Media Images & Videos */}
                   {rev.mediaList && rev.mediaList.length > 0 && (
                     <div className="flex items-center gap-2 pt-1 flex-wrap">
-                      {rev.mediaList.map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setPreviewMediaUrl(m.mediaUrl)}
-                          className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-slate-200 bg-white group cursor-pointer hover:ring-2 hover:ring-primary transition-all shrink-0"
-                        >
-                          <Image
-                            src={m.mediaUrl}
-                            alt="Ảnh đánh giá"
-                            fill
-                            className="object-cover group-hover:scale-105 transition-transform"
-                            unoptimized
-                          />
-                        </button>
-                      ))}
+                      {rev.mediaList.map((m) => {
+                        const isVideo = m.mediaType === "VIDEO";
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setPreviewMediaUrl(m.mediaUrl)}
+                            className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-slate-200 bg-white group cursor-pointer hover:ring-2 hover:ring-primary transition-all shrink-0"
+                            aria-label={isVideo ? "Xem video đánh giá" : "Xem ảnh đánh giá"}
+                          >
+                            {isVideo ? (
+                              <>
+                                <video
+                                  src={m.mediaUrl}
+                                  muted
+                                  preload="metadata"
+                                  playsInline
+                                  className="w-full h-full object-cover bg-slate-900"
+                                />
+                                <span className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                                  <span className="w-7 h-7 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow group-hover:scale-110 transition-transform">
+                                    <Play className="w-3.5 h-3.5 fill-slate-900 ml-0.5" />
+                                  </span>
+                                </span>
+                              </>
+                            ) : (
+                              <Image
+                                src={m.mediaUrl}
+                                alt="Ảnh đánh giá"
+                                fill
+                                className="object-cover group-hover:scale-105 transition-transform"
+                                unoptimized
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
 

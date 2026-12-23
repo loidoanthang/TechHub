@@ -14,7 +14,8 @@ export const UPLOAD_LIMITS = {
   SHOP_AVATAR: 2 * 1024 * 1024, // 2 MB
   SHOP_BANNER: 4 * 1024 * 1024, // 4 MB
   PRODUCT_IMAGE: 5 * 1024 * 1024, // 5 MB
-  REVIEW_MEDIA: 5 * 1024 * 1024, // 5 MB (Images only for current phase)
+  REVIEW_MEDIA: 5 * 1024 * 1024, // 5 MB for images
+  REVIEW_VIDEO: 20 * 1024 * 1024, // 20 MB for mp4 video clips
   RETURN_PROOF: 5 * 1024 * 1024, // 5 MB
 } as const;
 
@@ -23,6 +24,15 @@ export const ALLOWED_IMAGE_TYPES = [
   "image/png",
   "image/webp",
 ] as const;
+
+export const ALLOWED_VIDEO_TYPES = [
+  "video/mp4",
+] as const;
+
+export interface MediaValidationOptions {
+  allowVideo?: boolean;
+  maxVideoSize?: number;
+}
 
 export type UploadStatus = "idle" | "uploading" | "success" | "error";
 
@@ -59,7 +69,8 @@ export type UploadSlot = UploadUrlSlot | UploadPendingSlot;
 export function normalizeMimeType(file: File): string {
   if (
     file.type &&
-    (ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type)
+    ((ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type) ||
+      (ALLOWED_VIDEO_TYPES as readonly string[]).includes(file.type))
   ) {
     return file.type;
   }
@@ -72,6 +83,8 @@ export function normalizeMimeType(file: File): string {
       return "image/png";
     case "webp":
       return "image/webp";
+    case "mp4":
+      return "video/mp4";
     case "heic":
     case "heif":
       return "image/heic";
@@ -80,24 +93,53 @@ export function normalizeMimeType(file: File): string {
   }
 }
 
+export function isVideoMimeType(mimeType: string): boolean {
+  return (ALLOWED_VIDEO_TYPES as readonly string[]).includes(mimeType);
+}
+
+export function isVideoFile(file: File): boolean {
+  return isVideoMimeType(normalizeMimeType(file));
+}
+
+export function isVideoUrl(url: string): boolean {
+  const cleanUrl = url.split("?")[0].split("#")[0].toLowerCase();
+  return cleanUrl.endsWith(".mp4");
+}
+
 /**
- * Validates an image before it is sent to the presign endpoint.
+ * Validates an image (or optional MP4 video) before calling the presign endpoint.
  * Returns an error message, or null when the file is acceptable.
  */
-export function validateImageFile(file: File, maxSize: number): string | null {
+export function validateImageFile(
+  file: File,
+  maxSize: number,
+  options?: MediaValidationOptions
+): string | null {
   const normalizedType = normalizeMimeType(file);
+  const allowVideo = Boolean(options?.allowVideo);
+
+  if (allowVideo && isVideoMimeType(normalizedType)) {
+    const maxVideoSize = options?.maxVideoSize ?? UPLOAD_LIMITS.REVIEW_VIDEO;
+    if (file.size > maxVideoSize) {
+      const maxMb = Math.round((maxVideoSize / (1024 * 1024)) * 10) / 10;
+      return `Dung lượng video vượt quá giới hạn ${maxMb} MB.`;
+    }
+    return null;
+  }
 
   if (normalizedType === "image/heic" || normalizedType === "image/heif") {
-    return "HEIC format is not supported. Please select JPG, PNG, or WEBP.";
+    return "Định dạng HEIC không được hỗ trợ. Vui lòng chọn JPG, PNG hoặc WEBP.";
   }
 
   if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(normalizedType)) {
-    return "Unsupported image format. Please select JPG, PNG, or WEBP.";
+    return allowVideo
+      ? "Định dạng không được hỗ trợ. Vui lòng chọn JPG, PNG, WEBP hoặc MP4."
+      : "Định dạng ảnh không được hỗ trợ. Vui lòng chọn JPG, PNG hoặc WEBP.";
   }
 
   if (file.size > maxSize) {
     const maxMb = Math.round((maxSize / (1024 * 1024)) * 10) / 10;
-    return `File size exceeds ${maxMb} MB limit.`;
+    return `Dung lượng ảnh vượt quá giới hạn ${maxMb} MB.`;
   }
 
   return null;
@@ -136,31 +178,49 @@ function matchesMagicBytes(bytes: Uint8Array, mimeType: string): boolean {
         bytes[10] === 0x42 &&
         bytes[11] === 0x50
       );
+    case "video/mp4":
+      // ISO Base Media File Format signature: 'ftyp' at byte offset 4..7
+      return (
+        bytes.length >= 8 &&
+        bytes[4] === 0x66 &&
+        bytes[5] === 0x74 &&
+        bytes[6] === 0x79 &&
+        bytes[7] === 0x70
+      );
     default:
       return false;
   }
 }
 
 /**
- * Validates the file header magic bytes against the normalized image MIME type.
+ * Validates the file header magic bytes against the normalized media MIME type.
  * Returns an error message, or null when the signature is valid.
  */
 export async function validateFileMagicBytes(
-  file: File
+  file: File,
+  options?: MediaValidationOptions
 ): Promise<string | null> {
   const normalizedType = normalizeMimeType(file);
-  if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(normalizedType)) {
-    return "Unsupported image format. Please select JPG, PNG, or WEBP.";
+  const allowVideo = Boolean(options?.allowVideo);
+  const isAllowedImage = (ALLOWED_IMAGE_TYPES as readonly string[]).includes(normalizedType);
+  const isAllowedVideo = allowVideo && isVideoMimeType(normalizedType);
+
+  if (!isAllowedImage && !isAllowedVideo) {
+    return allowVideo
+      ? "Định dạng không được hỗ trợ. Vui lòng chọn JPG, PNG, WEBP hoặc MP4."
+      : "Định dạng ảnh không được hỗ trợ. Vui lòng chọn JPG, PNG hoặc WEBP.";
   }
 
   try {
     const buffer = await file.slice(0, 12).arrayBuffer();
     const bytes = new Uint8Array(buffer);
     if (!matchesMagicBytes(bytes, normalizedType)) {
-      return "Invalid image file signature. File content does not match JPG, PNG, or WEBP.";
+      return allowVideo
+        ? "Chữ ký tệp không hợp lệ. Nội dung không khớp JPG, PNG, WEBP hoặc MP4."
+        : "Chữ ký ảnh không hợp lệ. Nội dung tệp không khớp JPG, PNG hoặc WEBP.";
     }
     return null;
   } catch {
-    return "Unable to read image file signature.";
+    return "Không thể đọc chữ ký tệp để kiểm tra.";
   }
 }

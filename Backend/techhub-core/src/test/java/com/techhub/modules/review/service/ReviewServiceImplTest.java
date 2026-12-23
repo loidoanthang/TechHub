@@ -69,6 +69,9 @@ class ReviewServiceImplTest {
     @Mock
     private com.techhub.modules.notification.service.NotificationDispatcher notificationDispatcher;
 
+    @Mock
+    private com.techhub.config.properties.CloudFlareR2Properties cloudFlareR2Properties;
+
     @InjectMocks
     private ReviewServiceImpl reviewService;
 
@@ -82,6 +85,7 @@ class ReviewServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(cloudFlareR2Properties.getPublicUrl()).thenReturn("https://cdn.techhub.com");
         userId = UUID.randomUUID();
         activeUser = new User();
         activeUser.setId(userId);
@@ -992,5 +996,61 @@ class ReviewServiceImplTest {
         assertEquals(reviewId, response.reviewId());
         assertTrue(response.isHelpful());
         assertEquals(1L, response.helpfulCount());
+    }
+
+    @Test
+    @DisplayName("TC-41: createReview_MoreThanOneVideo_ThrowsInvalidInputData")
+    void createReview_MoreThanOneVideo_ThrowsInvalidInputData() {
+        List<ReviewMediaRequest> media = List.of(
+                new ReviewMediaRequest("https://cdn.techhub.com/reviews/v1.mp4", ReviewMediaType.VIDEO, 0),
+                new ReviewMediaRequest("https://cdn.techhub.com/reviews/v2.mp4", ReviewMediaType.VIDEO, 1)
+        );
+        CreateReviewRequest request = new CreateReviewRequest(orderItemId, 5, "Two videos", media);
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+        when(orderItemRepository.findWithOrderAndProductById(orderItemId)).thenReturn(Optional.of(orderItem));
+        when(reviewRepository.existsByOrderItemId(orderItemId)).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> reviewService.createReview(userId, request));
+        assertEquals(ErrorCode.INVALID_INPUT_DATA, ex.getErrorCode());
+        verify(reviewRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("TC-42: createReview_SpoofedMp4AsImage_CountsTowardsVideoLimit")
+    void createReview_SpoofedMp4AsImage_CountsTowardsVideoLimit() {
+        List<ReviewMediaRequest> media = List.of(
+                new ReviewMediaRequest("https://cdn.techhub.com/reviews/v1.mp4", ReviewMediaType.VIDEO, 0),
+                new ReviewMediaRequest("https://cdn.techhub.com/reviews/v2.mp4", ReviewMediaType.IMAGE, 1)
+        );
+        CreateReviewRequest request = new CreateReviewRequest(orderItemId, 5, "Spoofed video", media);
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+        when(orderItemRepository.findWithOrderAndProductById(orderItemId)).thenReturn(Optional.of(orderItem));
+        when(reviewRepository.existsByOrderItemId(orderItemId)).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> reviewService.createReview(userId, request));
+        assertEquals(ErrorCode.INVALID_INPUT_DATA, ex.getErrorCode());
+        verify(reviewRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("TC-43: createReview_MediaUrlOutsideConfiguredStorage_ThrowsInvalidInputData")
+    void createReview_MediaUrlOutsideConfiguredStorage_ThrowsInvalidInputData() {
+        List<ReviewMediaRequest> media = List.of(
+                new ReviewMediaRequest("https://evil.example.com/reviews/img.png", ReviewMediaType.IMAGE, 0)
+        );
+        CreateReviewRequest request = new CreateReviewRequest(orderItemId, 5, "External url", media);
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+        when(orderItemRepository.findWithOrderAndProductById(orderItemId)).thenReturn(Optional.of(orderItem));
+        when(reviewRepository.existsByOrderItemId(orderItemId)).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> reviewService.createReview(userId, request));
+        assertEquals(ErrorCode.INVALID_INPUT_DATA, ex.getErrorCode());
+        verify(reviewRepository, never()).save(any());
     }
 }

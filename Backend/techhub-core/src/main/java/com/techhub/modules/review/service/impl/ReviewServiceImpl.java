@@ -1,5 +1,6 @@
 package com.techhub.modules.review.service.impl;
 
+import com.techhub.config.properties.CloudFlareR2Properties;
 import com.techhub.exception.BusinessException;
 import com.techhub.exception.ErrorCode;
 import com.techhub.modules.review.dto.request.CreateReviewRequest;
@@ -7,6 +8,7 @@ import com.techhub.modules.review.dto.request.ReviewMediaRequest;
 import com.techhub.modules.review.dto.request.UpdateReviewRequest;
 import com.techhub.modules.review.dto.response.HelpfulVoteResponse;
 import com.techhub.modules.review.dto.response.ReviewResponse;
+import com.techhub.modules.review.enums.ReviewMediaType;
 import com.techhub.modules.order.enums.OrderStatus;
 import com.techhub.modules.user.enums.UserStatus;
 import com.techhub.modules.review.service.ReviewService;
@@ -48,8 +50,68 @@ public class ReviewServiceImpl implements ReviewService {
     private final ReviewMediaRepository reviewMediaRepository;
     private final ReviewHelpfulRepository reviewHelpfulRepository;
     private final NotificationDispatcher notificationDispatcher;
+    private final CloudFlareR2Properties cloudFlareR2Properties;
 
     private static final int MAX_MEDIA_FILES = 5;
+    private static final int MAX_VIDEO_FILES = 1;
+
+    private static boolean isVideoMedia(ReviewMediaRequest media) {
+        if (media.mediaType() == ReviewMediaType.VIDEO) {
+            return true;
+        }
+        String url = media.mediaUrl().trim().toLowerCase();
+        int queryIdx = url.indexOf('?');
+        if (queryIdx >= 0) {
+            url = url.substring(0, queryIdx);
+        }
+        int hashIdx = url.indexOf('#');
+        if (hashIdx >= 0) {
+            url = url.substring(0, hashIdx);
+        }
+        return url.endsWith(".mp4");
+    }
+
+    private void validateMediaList(List<ReviewMediaRequest> mediaList) {
+        if (mediaList == null || mediaList.isEmpty()) {
+            return;
+        }
+        if (mediaList.size() > MAX_MEDIA_FILES) {
+            log.warn("Media limit exceeded: count={}", mediaList.size());
+            throw new BusinessException(ErrorCode.REVIEW_MEDIA_LIMIT_EXCEEDED);
+        }
+
+        long videoCount = mediaList.stream()
+                .filter(ReviewServiceImpl::isVideoMedia)
+                .count();
+        if (videoCount > MAX_VIDEO_FILES) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT_DATA,
+                    "Mỗi đánh giá chỉ được đính kèm tối đa 1 video."
+            );
+        }
+
+        String publicBaseUrl = cloudFlareR2Properties.getPublicUrl();
+        if (publicBaseUrl == null || publicBaseUrl.isBlank()) {
+            log.error("Missing cloudflare.r2.public-url configuration for review media validation");
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT_DATA,
+                    "Chưa cấu hình hệ thống lưu trữ media để xác thực đường dẫn."
+            );
+        }
+
+        String normalizedBase = publicBaseUrl.endsWith("/")
+                ? publicBaseUrl
+                : publicBaseUrl + "/";
+        for (ReviewMediaRequest media : mediaList) {
+            String url = media.mediaUrl().trim();
+            if (!url.startsWith(normalizedBase)) {
+                throw new BusinessException(
+                        ErrorCode.INVALID_INPUT_DATA,
+                        "Đường dẫn media không hợp lệ hoặc không thuộc hệ thống lưu trữ."
+                );
+            }
+        }
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -91,11 +153,8 @@ public class ReviewServiceImpl implements ReviewService {
             throw new BusinessException(ErrorCode.ORDER_ITEM_ALREADY_REVIEWED);
         }
 
-        // 6. Validate Media limit
-        if (request.mediaList() != null && request.mediaList().size() > MAX_MEDIA_FILES) {
-            log.warn("Media limit exceeded: count={}", request.mediaList().size());
-            throw new BusinessException(ErrorCode.REVIEW_MEDIA_LIMIT_EXCEEDED);
-        }
+        // 6. Validate Media limit, video count, and allowed storage origin
+        validateMediaList(request.mediaList());
 
         // 7. Create Review entity
         String trimmedComment = (request.comment() != null && !request.comment().isBlank())
@@ -185,11 +244,8 @@ public class ReviewServiceImpl implements ReviewService {
             throw new BusinessException(ErrorCode.REVIEW_EDIT_WINDOW_EXPIRED);
         }
 
-        // 6. Validate Media limit
-        if (request.mediaList() != null && request.mediaList().size() > MAX_MEDIA_FILES) {
-            log.warn("Media limit exceeded: count={}", request.mediaList().size());
-            throw new BusinessException(ErrorCode.REVIEW_MEDIA_LIMIT_EXCEEDED);
-        }
+        // 6. Validate Media limit, video count, and allowed storage origin
+        validateMediaList(request.mediaList());
 
         // 7. Update rating & comment
         review.setRating(request.rating());

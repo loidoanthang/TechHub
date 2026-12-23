@@ -15,6 +15,9 @@ public interface ReviewRepository extends JpaRepository<Review, UUID>, JpaSpecif
 
     boolean existsByOrderItemId(UUID orderItemId);
 
+    @org.springframework.data.jpa.repository.Query("SELECT r.orderItem.id FROM Review r WHERE r.orderItem.id IN :orderItemIds")
+    java.util.Set<UUID> findReviewedOrderItemIds(@org.springframework.data.repository.query.Param("orderItemIds") java.util.Collection<UUID> orderItemIds);
+
     Optional<Review> findByOrderItemId(UUID orderItemId);
 
     @EntityGraph(attributePaths = {"orderItem", "orderItem.order", "orderItem.productVariant", "orderItem.productVariant.product", "user", "mediaList"})

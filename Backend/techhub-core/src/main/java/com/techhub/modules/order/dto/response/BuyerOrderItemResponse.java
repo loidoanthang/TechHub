@@ -16,5 +16,6 @@ public record BuyerOrderItemResponse(
         int quantity,
         BigDecimal itemDiscountAmount,
         BigDecimal discountedUnitPrice,
-        BigDecimal finalSubtotal
+        BigDecimal finalSubtotal,
+        boolean hasReviewed
 ) {}

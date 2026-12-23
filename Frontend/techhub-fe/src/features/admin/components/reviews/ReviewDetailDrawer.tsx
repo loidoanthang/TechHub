@@ -14,11 +14,13 @@ import {
   Trash2,
   Maximize2,
   ExternalLink,
+  Play,
 } from "lucide-react";
 import type { AdminReviewResponse } from "@/types/review";
 import { useAdminDialogA11y } from "../../hooks/useAdminDialogA11y";
 import { formatDate } from "@/lib/utils";
 import { StatusChip } from "@/components/shared";
+import { isVideoUrl } from "@/features/uploads/types";
 
 interface ReviewDetailDrawerProps {
   review: AdminReviewResponse | null;
@@ -222,27 +224,49 @@ export function ReviewDetailDrawer({
               {review.mediaList && review.mediaList.length > 0 && (
                 <div className="pt-2 border-t border-slate-100 space-y-2">
                   <p className="text-xs font-semibold text-slate-600">
-                    Ảnh đính kèm ({review.mediaList.length}):
+                    Ảnh / Video đính kèm ({review.mediaList.length}):
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {review.mediaList.map((media) => (
-                      <div
-                        key={media.id}
-                        onClick={() => setActiveMediaUrl(media.mediaUrl)}
-                        className="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 cursor-pointer group hover:ring-2 hover:ring-primary transition-all shrink-0 bg-slate-50"
-                      >
-                        <Image
-                          src={media.mediaUrl}
-                          alt="Đính kèm"
-                          fill
-                          className="object-cover group-hover:scale-105 transition-transform"
-                          sizes="80px"
-                        />
-                        <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
-                          <Maximize2 className="w-4 h-4" />
+                    {review.mediaList.map((media) => {
+                      const isVideo = media.mediaType === "VIDEO";
+                      return (
+                        <div
+                          key={media.id}
+                          onClick={() => setActiveMediaUrl(media.mediaUrl)}
+                          className="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-200 cursor-pointer group hover:ring-2 hover:ring-primary transition-all shrink-0 bg-slate-50"
+                        >
+                          {isVideo ? (
+                            <>
+                              <video
+                                src={media.mediaUrl}
+                                muted
+                                preload="metadata"
+                                playsInline
+                                className="w-full h-full object-cover bg-slate-900"
+                              />
+                              <div className="absolute inset-0 bg-black/25 flex items-center justify-center text-white">
+                                <span className="w-7 h-7 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow">
+                                  <Play className="w-3.5 h-3.5 fill-slate-900 ml-0.5" />
+                                </span>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <Image
+                                src={media.mediaUrl}
+                                alt="Đính kèm"
+                                fill
+                                className="object-cover group-hover:scale-105 transition-transform"
+                                sizes="80px"
+                              />
+                              <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
+                                <Maximize2 className="w-4 h-4" />
+                              </div>
+                            </>
+                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -296,14 +320,27 @@ export function ReviewDetailDrawer({
           className="fixed inset-0 z-60 bg-black/80 flex items-center justify-center p-4 animate-in fade-in"
           onClick={() => setActiveMediaUrl(null)}
         >
-          <div className="relative max-w-2xl max-h-[85vh] w-full h-[70vh] flex items-center justify-center">
-            <Image
-              src={activeMediaUrl}
-              alt="Media phóng to"
-              fill
-              className="object-contain"
-              sizes="100vw"
-            />
+          <div
+            className="relative max-w-2xl max-h-[85vh] w-full h-[70vh] flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {isVideoUrl(activeMediaUrl) ? (
+              <video
+                src={activeMediaUrl}
+                controls
+                autoPlay
+                playsInline
+                className="w-full max-h-[70vh] object-contain rounded-xl bg-black"
+              />
+            ) : (
+              <Image
+                src={activeMediaUrl}
+                alt="Media phóng to"
+                fill
+                className="object-contain"
+                sizes="100vw"
+              />
+            )}
           </div>
           <button
             type="button"

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { ProductThumbnail } from "@/components/shared";
 import { GalleryImageUploader } from "@/components/shared/upload/GalleryImageUploader";
 import { uploadApi } from "@/lib/api/upload";
-import { UPLOAD_LIMITS } from "@/features/uploads/types";
+import { isVideoUrl, UPLOAD_LIMITS } from "@/features/uploads/types";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -69,6 +69,7 @@ export function ReviewProductModal({
   const [hoverRating, setHoverRating] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [hasUploadErrors, setHasUploadErrors] = useState(false);
 
   const createReviewMutation = useCreateReviewMutation();
   const updateReviewMutation = useUpdateReviewMutation();
@@ -144,7 +145,7 @@ export function ReviewProductModal({
   const handleMediaChange = (urls: string[]) => {
     const updated = urls.map((url, idx) => ({
       mediaUrl: url,
-      mediaType: "IMAGE" as const,
+      mediaType: isVideoUrl(url) ? ("VIDEO" as const) : ("IMAGE" as const),
       displayOrder: idx,
     }));
     setValue("mediaList", updated, { shouldValidate: true });
@@ -324,28 +325,48 @@ export function ReviewProductModal({
             )}
           </div>
 
-          {/* Photo Uploader */}
+          {/* Photo & Video Uploader */}
           <div className="space-y-2">
             <div className="flex justify-between items-center text-xs">
               <label className="font-semibold text-[#0b1c30] flex items-center gap-1.5">
                 <ImagePlus className="w-4 h-4 text-[#0045cc]" />
-                <span>Thêm hình ảnh thực tế</span>
+                <span>Thêm hình ảnh / video thực tế</span>
               </label>
               <span className="text-[11px] text-[#737688] font-mono">
-                {currentUrls.length}/5 ảnh
+                {currentUrls.length}/5 tệp
               </span>
             </div>
+            <p className="text-[11px] text-[#737688]">
+              Ảnh JPG, PNG, WEBP (tối đa 5MB) • Tối đa 1 video MP4 (tối đa 20MB).
+            </p>
 
             <GalleryImageUploader
               value={currentUrls}
               onChange={handleMediaChange}
               maxFiles={5}
               maxSize={UPLOAD_LIMITS.REVIEW_MEDIA}
+              allowVideo
+              maxVideoSize={UPLOAD_LIMITS.REVIEW_VIDEO}
+              maxVideoCount={1}
               presignFn={uploadApi.getReviewMediaPresignedUrl}
               onUploadingChange={setIsUploading}
+              onHasErrorChange={setHasUploadErrors}
               isCoverSelectorEnabled={false}
               disabled={isPending}
             />
+            {hasUploadErrors && (
+              <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  Còn tệp tải lên bị lỗi. Vui lòng bấm Thử lại hoặc Xóa tệp lỗi trước khi gửi đánh giá.
+                </span>
+              </p>
+            )}
+            {errors.mediaList && (
+              <p className="text-[11px] text-rose-500 font-medium">
+                {errors.mediaList.message}
+              </p>
+            )}
           </div>
 
           {/* Error Message */}
@@ -368,13 +389,13 @@ export function ReviewProductModal({
             </button>
             <button
               type="submit"
-              disabled={isPending || isUploading}
+              disabled={isPending || isUploading || hasUploadErrors}
               className="px-5 py-2 rounded-xl bg-[#0045cc] hover:bg-[#0037a3] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {isUploading ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Đang tải ảnh...</span>
+                  <span>Đang tải tệp...</span>
                 </>
               ) : isPending ? (
                 <>

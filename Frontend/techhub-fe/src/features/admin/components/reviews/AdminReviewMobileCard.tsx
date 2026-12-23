@@ -85,7 +85,7 @@ export function AdminReviewMobileCard({
           {review.mediaList && review.mediaList.length > 0 && (
             <span className="inline-flex items-center gap-1 ml-auto text-[10px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
               <ImageIcon className="w-3 h-3 text-slate-400" />
-              {review.mediaList.length} ảnh
+              {review.mediaList.length} media
             </span>
           )}
         </div>

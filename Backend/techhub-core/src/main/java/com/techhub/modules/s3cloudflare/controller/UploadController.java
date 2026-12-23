@@ -1,6 +1,8 @@
 package com.techhub.modules.s3cloudflare.controller;
 
 import com.techhub.common.ApiResponse;
+import com.techhub.exception.BusinessException;
+import com.techhub.exception.ErrorCode;
 import com.techhub.modules.s3cloudflare.dto.PresignedUrlResponse;
 import com.techhub.modules.s3cloudflare.dto.UploadFileRequest;
 import com.techhub.modules.s3cloudflare.service.S3CloudFlareR2Service;
@@ -10,6 +12,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -17,6 +22,13 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Validated
 public class UploadController {
+
+    private static final Map<String, Set<String>> ALLOWED_REVIEW_MEDIA = Map.of(
+            "image/jpeg", Set.of(".jpg", ".jpeg"),
+            "image/png", Set.of(".png"),
+            "image/webp", Set.of(".webp"),
+            "video/mp4", Set.of(".mp4")
+    );
 
     private final S3CloudFlareR2Service r2Service;
 
@@ -90,12 +102,31 @@ public class UploadController {
      */
     @PostMapping("/reviews")
     public ApiResponse<PresignedUrlResponse> generateUploadReviewMedia(@Valid @RequestBody UploadFileRequest request) {
+        String normalizedContentType = request.contentType().trim().toLowerCase(Locale.ROOT);
+        Set<String> allowedExtensions = ALLOWED_REVIEW_MEDIA.get(normalizedContentType);
+        if (allowedExtensions == null) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT_DATA,
+                    "Định dạng tệp không được hỗ trợ. Chỉ chấp nhận JPG, PNG, WEBP hoặc MP4."
+            );
+        }
+
+        String trimmedFileName = request.fileName().trim().toLowerCase(Locale.ROOT);
+        int dotIndex = trimmedFileName.lastIndexOf('.');
+        String extension = dotIndex >= 0 ? trimmedFileName.substring(dotIndex) : "";
+        if (!allowedExtensions.contains(extension)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT_DATA,
+                    "Phần mở rộng tệp không khớp với loại nội dung (" + normalizedContentType + ")."
+            );
+        }
+
         UUID currentUserId = SecurityUtils.getCurrentUserId();
         PresignedUrlResponse response = r2Service.generateUploadUrl(
                 "reviews",
                 "review_user_" + currentUserId,
                 request.fileName(),
-                request.contentType()
+                normalizedContentType
         );
         return ApiResponse.success(response, "Khởi tạo link upload media review thành công.", null);
     }
